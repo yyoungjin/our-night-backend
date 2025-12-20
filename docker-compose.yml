@@ -1,0 +1,22 @@
+version: '3.8'
+
+services:
+  # 1. PostgreSQL (메인 DB)
+  postgres:
+    image: postgres:18
+    container_name: postgres
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_DB: postgres
+      POSTGRES_USER: postgres     # 아이디
+      POSTGRES_PASSWORD: postgres # 비밀번호
+    volumes:
+      - ./data/postgres:/var/lib/postgresql/data # 데이터 유지용
+
+  # 2. Redis (소켓/캐시용)
+  redis:
+    image: redis:8
+    container_name: redis
+    ports:
+      - "6379:6379"

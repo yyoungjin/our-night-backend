@@ -1,0 +1,28 @@
+spring:
+  application:
+    name: api-server
+  # 1. 데이터베이스 설정 (PostgreSQL)
+  datasource:
+    url: jdbc:postgresql://localhost:5432/postgres
+    username: postgres     # docker-compose에서 설정한 ID
+    password: postgres     # docker-compose에서 설정한 PW
+    driver-class-name: org.postgresql.Driver
+  # 2. JPA (ORM) 설정
+  jpa:
+    hibernate:
+      ddl-auto: update     # 서버 켜질 때 DB 테이블 자동 생성 (개발용)
+    properties:
+      hibernate:
+        format_sql: true   # 실행되는 SQL을 예쁘게 보여줌
+        show_sql: true     # 실행되는 SQL을 로그에 찍음
+    database-platform: org.hibernate.dialect.PostgreSQLDialect
+  # 3. Redis 설정
+  data:
+    redis:
+      host: localhost
+      port: 6379
+
+# 로깅 설정 (선택사항)
+logging:
+  level:
+    org.hibernate.SQL: debug
