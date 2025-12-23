@@ -1,4 +1,4 @@
-package com.hyfes.api_server
+package com.ournight.api_server
 
 import org.springframework.boot.autoconfigure.SpringBootApplication
 import org.springframework.boot.runApplication
