@@ -12,7 +12,7 @@ services:
       POSTGRES_USER: postgres     # 아이디
       POSTGRES_PASSWORD: postgres # 비밀번호
     volumes:
-      - ./data/postgres:/var/lib/postgresql/data # 데이터 유지용
+      - ./data/postgres:/var/lib/postgresql # PostgreSQL 18+ 호환 경로
 
   # 2. Redis (소켓/캐시용)
   redis:
