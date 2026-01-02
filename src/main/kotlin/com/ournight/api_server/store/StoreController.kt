@@ -32,9 +32,14 @@ class StoreController(
 			id = null,
 			name = request.name,
 			description = request.description,
-			address = request.address,
-			phone = request.phone,
-			isActive = request.isActive
+			category = request.category,
+			universityId = request.universityId,
+			affiliation = request.affiliation,
+			bankName = request.bankName,
+			accountNumber = request.accountNumber,
+			isActive = request.isActive,
+			latitude = request.latitude,
+			longitude = request.longitude
 		)
 		return ResponseEntity.status(HttpStatus.CREATED).body(storeService.createStore(store))
 	}
@@ -49,9 +54,14 @@ class StoreController(
 			id,
 			request.name,
 			request.description,
-			request.address,
-			request.phone,
-			request.isActive
+			request.category,
+			request.universityId,
+			request.affiliation,
+			request.bankName,
+			request.accountNumber,
+			request.isActive,
+			request.latitude,
+			request.longitude
 		)?.let {
 			ResponseEntity.ok(it)
 		} ?: ResponseEntity.notFound().build()

@@ -1,7 +1,6 @@
 package com.ournight.api_server.store
 
 import jakarta.persistence.*
-import java.time.LocalDateTime
 
 @Entity
 @Table(name = "stores")
@@ -16,24 +15,28 @@ class Store(
 	@Column(length = 500)
 	var description: String? = null,
 
-	@Column(nullable = false, length = 200)
-	var address: String,
+	@Column(length = 50)
+	var category: String? = null,
 
-	@Column(length = 20)
-	var phone: String? = null,
+	@Column(name = "university_id")
+	var universityId: Long? = null,
 
-	@Column(nullable = false)
+	@Column(length = 100)
+	var affiliation: String? = null,
+
+	@Column(name = "bank_name", length = 50)
+	var bankName: String? = null,
+
+	@Column(name = "account_number", length = 50)
+	var accountNumber: String? = null,
+
+	@Column(name = "is_active", nullable = false)
 	var isActive: Boolean = true,
 
-	@Column(nullable = false, updatable = false)
-	val createdAt: LocalDateTime = LocalDateTime.now(),
+	@Column(name = "latitude", columnDefinition = "DECIMAL(10,8)")
+	var latitude: Double? = null,
 
-	@Column(nullable = false)
-	var updatedAt: LocalDateTime = LocalDateTime.now()
-) {
-	@PreUpdate
-	fun preUpdate() {
-		updatedAt = LocalDateTime.now()
-	}
-}
+	@Column(name = "longitude", columnDefinition = "DECIMAL(11,8)")
+	var longitude: Double? = null
+)
 
