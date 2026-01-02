@@ -3,6 +3,10 @@ package com.ournight.api_server.store
 import jakarta.persistence.*
 import jakarta.persistence.AttributeConverter
 import jakarta.persistence.Converter
+import org.hibernate.annotations.CreationTimestamp
+import org.hibernate.annotations.UpdateTimestamp
+import java.time.LocalDateTime
+import java.util.UUID
 
 enum class StoreCategory(val value: String) {
 	FESTIVAL("F"),
@@ -26,14 +30,18 @@ class StoreCategoryConverter : AttributeConverter<StoreCategory, String> {
 @Table(name = "stores")
 class Store(
 	@Id
-	@GeneratedValue(strategy = GenerationType.IDENTITY)
-	val id: Long? = null,
+	@GeneratedValue(strategy = GenerationType.UUID)
+	@Column(name = "id", columnDefinition = "UUID")
+	val id: UUID? = null,
 
 	@Column(nullable = false, length = 100)
 	var name: String,
 
 	@Column(nullable = false, length = 500)
 	var description: String = "",
+
+	@Column(nullable = false, length = 200)
+	var address: String = "",
 
 	@Column(nullable = false, length = 1)
 	@Convert(converter = StoreCategoryConverter::class)
@@ -58,6 +66,14 @@ class Store(
 	var latitude: Double = 0.0,
 
 	@Column(name = "longitude", nullable = false, columnDefinition = "DECIMAL(11,8)")
-	var longitude: Double = 0.0
+	var longitude: Double = 0.0,
+
+	@Column(name = "created_at", nullable = false, updatable = false)
+	@CreationTimestamp
+	val createdAt: LocalDateTime = LocalDateTime.now(),
+
+	@Column(name = "updated_at", nullable = false)
+	@UpdateTimestamp
+	var updatedAt: LocalDateTime = LocalDateTime.now()
 )
 

@@ -2,6 +2,7 @@ package com.ournight.api_server.store
 
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
+import java.util.UUID
 
 @Service
 @Transactional(readOnly = true)
@@ -12,7 +13,7 @@ class StoreService(
 		return storeRepository.findAll()
 	}
 
-	fun getStoreById(id: Long): Store? {
+	fun getStoreById(id: UUID): Store? {
 		return storeRepository.findById(id).orElse(null)
 	}
 
@@ -31,9 +32,10 @@ class StoreService(
 
 	@Transactional
 	fun updateStore(
-		id: Long,
+		id: UUID,
 		name: String,
 		description: String = "",
+		address: String = "",
 		category: StoreCategory = StoreCategory.FESTIVAL,
 		universityId: Long? = null,
 		affiliation: String = "",
@@ -47,6 +49,7 @@ class StoreService(
 		
 		store.name = name
 		store.description = description
+		store.address = address
 		store.category = category
 		store.universityId = universityId
 		store.affiliation = affiliation
@@ -60,7 +63,7 @@ class StoreService(
 	}
 
 	@Transactional
-	fun deleteStore(id: Long): Boolean {
+	fun deleteStore(id: UUID): Boolean {
 		return if (storeRepository.existsById(id)) {
 			storeRepository.deleteById(id)
 			true

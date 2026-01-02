@@ -6,6 +6,7 @@ import com.ournight.api_server.store.dto.StoreUpdateRequest
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.*
+import java.util.UUID
 
 @RestController
 @RequestMapping("/api/stores")
@@ -20,7 +21,7 @@ class StoreController(
 
 	// 단건 조회
 	@GetMapping("/{id}")
-	fun getStoreById(@PathVariable id: Long): ResponseEntity<Store> {
+	fun getStoreById(@PathVariable id: UUID): ResponseEntity<Store> {
 		return storeService.getStoreById(id)?.let {
 			ResponseEntity.ok(it)
 		} ?: ResponseEntity.notFound().build()
@@ -33,6 +34,7 @@ class StoreController(
 			id = null,
 			name = request.name,
 			description = request.description,
+			address = request.address,
 			category = request.category,
 			universityId = request.universityId,
 			affiliation = request.affiliation,
@@ -48,13 +50,14 @@ class StoreController(
 	// 수정
 	@PutMapping("/{id}")
 	fun updateStore(
-		@PathVariable id: Long,
+		@PathVariable id: UUID,
 		@RequestBody request: StoreUpdateRequest
 	): ResponseEntity<Store> {
 		return storeService.updateStore(
 			id,
 			request.name,
 			request.description,
+			request.address,
 			request.category,
 			request.universityId,
 			request.affiliation,
@@ -70,7 +73,7 @@ class StoreController(
 
 	// 삭제
 	@DeleteMapping("/{id}")
-	fun deleteStore(@PathVariable id: Long): ResponseEntity<Void> {
+	fun deleteStore(@PathVariable id: UUID): ResponseEntity<Void> {
 		return if (storeService.deleteStore(id)) {
 			ResponseEntity.noContent().build()
 		} else {

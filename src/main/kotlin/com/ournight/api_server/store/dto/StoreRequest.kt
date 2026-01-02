@@ -5,6 +5,7 @@ import com.ournight.api_server.store.StoreCategory
 data class StoreCreateRequest(
 	val name: String,
 	val description: String = "",
+	val address: String = "",
 	val category: StoreCategory = StoreCategory.FESTIVAL,
 	val universityId: Long? = null,
 	val affiliation: String = "",
@@ -18,6 +19,7 @@ data class StoreCreateRequest(
 data class StoreUpdateRequest(
 	val name: String,
 	val description: String = "",
+	val address: String = "",
 	val category: StoreCategory = StoreCategory.FESTIVAL,
 	val universityId: Long? = null,
 	val affiliation: String = "",

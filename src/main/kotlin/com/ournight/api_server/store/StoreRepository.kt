@@ -4,8 +4,9 @@ import com.ournight.api_server.store.QStore
 import com.querydsl.jpa.impl.JPAQueryFactory
 import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.stereotype.Repository
+import java.util.UUID
 
-interface StoreRepository : JpaRepository<Store, Long>, StoreRepositoryCustom
+interface StoreRepository : JpaRepository<Store, UUID>, StoreRepositoryCustom
 
 interface StoreRepositoryCustom {
 	fun findActiveStores(): List<Store>
