@@ -29,6 +29,7 @@ class StoreController(
 	@PostMapping
 	fun createStore(@RequestBody request: StoreCreateRequest): ResponseEntity<Store> {
 		val store = Store(
+			id = null,
 			name = request.name,
 			description = request.description,
 			address = request.address,
@@ -45,12 +46,12 @@ class StoreController(
 		@RequestBody request: StoreUpdateRequest
 	): ResponseEntity<Store> {
 		return storeService.updateStore(
-			id = id,
-			name = request.name,
-			description = request.description,
-			address = request.address,
-			phone = request.phone,
-			isActive = request.isActive
+			id,
+			request.name,
+			request.description,
+			request.address,
+			request.phone,
+			request.isActive
 		)?.let {
 			ResponseEntity.ok(it)
 		} ?: ResponseEntity.notFound().build()
