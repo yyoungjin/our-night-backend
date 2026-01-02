@@ -29,8 +29,9 @@ class Menu(
 	@Column(name = "id", columnDefinition = "UUID")
 	val id: UUID? = null,
 
-	@Column(name = "store_id", nullable = false, columnDefinition = "UUID")
-	val storeId: UUID,
+	@ManyToOne(fetch = FetchType.LAZY)
+	@JoinColumn(name = "store_id", nullable = false, columnDefinition = "UUID")
+	val store: Store,
 
 	@Column(nullable = false)
 	var name: String,
