@@ -65,8 +65,13 @@ class Menu(
 	@Column(nullable = false)
 	var status: MenuStatus = MenuStatus.ON_SALE,
 
-	@Column(name = "badge_id")
-	var badgeId: Long? = null,
+	@ManyToMany
+	@JoinTable(
+		name = "menu_badges",
+		joinColumns = [JoinColumn(name = "menu_id", columnDefinition = "UUID")],
+		inverseJoinColumns = [JoinColumn(name = "badge_id")]
+	)
+	var badges: MutableList<Badge> = mutableListOf(),
 
 	@CreatedDate
 	@Column(name = "created_at", nullable = false, updatable = false)
