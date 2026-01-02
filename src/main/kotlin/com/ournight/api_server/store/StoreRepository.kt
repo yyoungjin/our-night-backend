@@ -1,7 +1,6 @@
-package com.ournight.api_server.domain.repository
+package com.ournight.api_server.store
 
-import com.ournight.api_server.domain.entity.QStore
-import com.ournight.api_server.domain.entity.Store
+import com.ournight.api_server.store.QStore
 import com.querydsl.jpa.impl.JPAQueryFactory
 import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.stereotype.Repository

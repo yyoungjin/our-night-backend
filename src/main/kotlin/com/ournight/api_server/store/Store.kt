@@ -1,4 +1,4 @@
-package com.ournight.api_server.domain.entity
+package com.ournight.api_server.store
 
 import jakarta.persistence.*
 import java.time.LocalDateTime
