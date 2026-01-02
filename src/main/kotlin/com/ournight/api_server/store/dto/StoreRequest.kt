@@ -1,28 +1,30 @@
 package com.ournight.api_server.store.dto
 
+import com.ournight.api_server.store.StoreCategory
+
 data class StoreCreateRequest(
 	val name: String,
-	val description: String? = null,
-	val category: String? = null,
+	val description: String = "",
+	val category: StoreCategory = StoreCategory.FESTIVAL,
 	val universityId: Long? = null,
-	val affiliation: String? = null,
-	val bankName: String? = null,
-	val accountNumber: String? = null,
+	val affiliation: String = "",
+	val bankName: String = "",
+	val accountNumber: String = "",
 	val isActive: Boolean = true,
-	val latitude: Double? = null,
-	val longitude: Double? = null
+	val latitude: Double = 0.0,
+	val longitude: Double = 0.0
 )
 
 data class StoreUpdateRequest(
-	val name: String? = null,
-	val description: String? = null,
-	val category: String? = null,
+	val name: String,
+	val description: String = "",
+	val category: StoreCategory = StoreCategory.FESTIVAL,
 	val universityId: Long? = null,
-	val affiliation: String? = null,
-	val bankName: String? = null,
-	val accountNumber: String? = null,
-	val isActive: Boolean? = null,
-	val latitude: Double? = null,
-	val longitude: Double? = null
+	val affiliation: String = "",
+	val bankName: String = "",
+	val accountNumber: String = "",
+	val isActive: Boolean = true,
+	val latitude: Double = 0.0,
+	val longitude: Double = 0.0
 )
 

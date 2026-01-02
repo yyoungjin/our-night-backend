@@ -32,29 +32,29 @@ class StoreService(
 	@Transactional
 	fun updateStore(
 		id: Long,
-		name: String? = null,
-		description: String? = null,
-		category: String? = null,
+		name: String,
+		description: String = "",
+		category: StoreCategory = StoreCategory.FESTIVAL,
 		universityId: Long? = null,
-		affiliation: String? = null,
-		bankName: String? = null,
-		accountNumber: String? = null,
-		isActive: Boolean? = null,
-		latitude: Double? = null,
-		longitude: Double? = null
+		affiliation: String = "",
+		bankName: String = "",
+		accountNumber: String = "",
+		isActive: Boolean = true,
+		latitude: Double = 0.0,
+		longitude: Double = 0.0
 	): Store? {
 		val store = storeRepository.findById(id).orElse(null) ?: return null
 		
-		name?.let { store.name = it }
-		description?.let { store.description = it }
-		category?.let { store.category = it }
-		universityId?.let { store.universityId = it }
-		affiliation?.let { store.affiliation = it }
-		bankName?.let { store.bankName = it }
-		accountNumber?.let { store.accountNumber = it }
-		isActive?.let { store.isActive = it }
-		latitude?.let { store.latitude = it }
-		longitude?.let { store.longitude = it }
+		store.name = name
+		store.description = description
+		store.category = category
+		store.universityId = universityId
+		store.affiliation = affiliation
+		store.bankName = bankName
+		store.accountNumber = accountNumber
+		store.isActive = isActive
+		store.latitude = latitude
+		store.longitude = longitude
 		
 		return storeRepository.save(store)
 	}

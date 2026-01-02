@@ -1,5 +1,6 @@
 package com.ournight.api_server.store
 
+import com.ournight.api_server.store.StoreCategory
 import com.ournight.api_server.store.dto.StoreCreateRequest
 import com.ournight.api_server.store.dto.StoreUpdateRequest
 import org.springframework.http.HttpStatus
