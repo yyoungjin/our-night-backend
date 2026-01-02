@@ -10,7 +10,7 @@ spring:
   # 2. JPA (ORM) 설정
   jpa:
     hibernate:
-      ddl-auto: update     # 서버 켜질 때 DB 테이블 자동 생성 (개발용)
+      ddl-auto: create     # 서버 켜질 때 DB 테이블 초기화 (개발용)
     properties:
       hibernate:
         format_sql: true   # 실행되는 SQL을 예쁘게 보여줌

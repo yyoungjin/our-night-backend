@@ -1,6 +1,6 @@
-package com.ournight.api_server.controller
+package com.ournight.api_server.common.controller
 
-import com.ournight.api_server.dto.HealthCheckResponse
+import com.ournight.api_server.common.dto.HealthCheckResponse
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.RequestMapping
@@ -18,12 +18,13 @@ class HealthCheckController {
      */
     @GetMapping("/health")
     fun health(): ResponseEntity<HealthCheckResponse> {
-        val response = HealthCheckResponse(
-            status = "healthy",
-            message = "All systems operational",
-            timestamp = LocalDateTime.now()
+        return ResponseEntity.ok(
+            HealthCheckResponse(
+                "healthy",
+                "All systems operational",
+                LocalDateTime.now()
+            )
         )
-        return ResponseEntity.ok(response)
     }
 }
 
