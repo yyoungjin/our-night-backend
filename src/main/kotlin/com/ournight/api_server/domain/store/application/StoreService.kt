@@ -1,8 +1,8 @@
-package com.ournight.api.domain.store.application
+package com.ournight.api_server.domain.store.application
 
-import com.ournight.api.domain.store.dao.StoreRepository
-import com.ournight.api.domain.store.domain.Store
-import com.ournight.api.domain.store.domain.StoreCategory
+import com.ournight.api_server.domain.store.dao.StoreRepository
+import com.ournight.api_server.domain.store.domain.Store
+import com.ournight.api_server.domain.store.domain.StoreCategory
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.util.UUID

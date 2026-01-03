@@ -1,6 +1,6 @@
-package com.ournight.api.domain.order.domain
+package com.ournight.api_server.domain.order.domain
 
-import com.ournight.api.domain.store.domain.Menu
+import com.ournight.api_server.domain.store.domain.Menu
 import jakarta.persistence.*
 import java.util.UUID
 

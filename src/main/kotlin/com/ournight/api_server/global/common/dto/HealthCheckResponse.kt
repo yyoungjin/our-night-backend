@@ -1,4 +1,4 @@
-package com.ournight.api.global.common.dto
+package com.ournight.api_server.global.common.dto
 
 import com.fasterxml.jackson.annotation.JsonFormat
 import java.time.LocalDateTime

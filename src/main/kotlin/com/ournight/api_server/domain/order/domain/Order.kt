@@ -1,7 +1,7 @@
-package com.ournight.api.domain.order.domain
+package com.ournight.api_server.domain.order.domain
 
-import com.ournight.api.domain.store.domain.Store
-import com.ournight.api.domain.store.domain.StoreTable
+import com.ournight.api_server.domain.store.domain.Store
+import com.ournight.api_server.domain.store.domain.StoreTable
 import jakarta.persistence.*
 import org.hibernate.annotations.CreationTimestamp
 import org.hibernate.annotations.UpdateTimestamp

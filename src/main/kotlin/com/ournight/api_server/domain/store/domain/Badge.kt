@@ -1,4 +1,4 @@
-package com.ournight.api.domain.store.domain
+package com.ournight.api_server.domain.store.domain
 
 import jakarta.persistence.*
 import org.hibernate.annotations.CreationTimestamp

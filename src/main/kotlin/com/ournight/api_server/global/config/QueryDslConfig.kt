@@ -1,4 +1,4 @@
-package com.ournight.api.global.config
+package com.ournight.api_server.global.config
 
 import com.querydsl.jpa.impl.JPAQueryFactory
 import jakarta.persistence.EntityManager

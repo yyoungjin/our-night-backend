@@ -1,6 +1,6 @@
-package com.ournight.api.global.common
+package com.ournight.api_server.global.common
 
-import com.ournight.api.global.common.dto.HealthCheckResponse
+import com.ournight.api_server.global.common.dto.HealthCheckResponse
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.RequestMapping
