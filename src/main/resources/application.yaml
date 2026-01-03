@@ -10,7 +10,7 @@ spring:
   # 2. JPA (ORM) 설정
   jpa:
     hibernate:
-      ddl-auto: create
+      ddl-auto: update
     properties:
       hibernate:
         format_sql: true   # 실행되는 SQL을 예쁘게 보여줌
