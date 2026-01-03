@@ -7,7 +7,15 @@ import java.time.LocalDateTime
 import java.util.UUID
 
 @Entity
-@Table(name = "store_tables")
+@Table(
+	name = "store_tables",
+	uniqueConstraints = [
+		UniqueConstraint(
+			name = "uk_store_table_number",
+			columnNames = ["store_id", "table_number"]
+		)
+	]
+)
 class StoreTable(
 	@Id
 	@GeneratedValue(strategy = GenerationType.UUID)

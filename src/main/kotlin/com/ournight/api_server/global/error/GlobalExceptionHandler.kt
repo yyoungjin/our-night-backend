@@ -68,6 +68,19 @@ class GlobalExceptionHandler {
 				))
 		}
 		
+		// table_number unique constraint 위반 확인
+		if (message.contains("uk_store_table_number") || 
+			(message.contains("duplicate key value") && message.contains("table_number"))) {
+			return ResponseEntity
+				.status(ErrorCode.DUPLICATE_TABLE_NUMBER.status)
+				.body(buildErrorResponse(
+					ErrorCode.DUPLICATE_TABLE_NUMBER.message,
+					ErrorCode.DUPLICATE_TABLE_NUMBER.name,
+					e,
+					request
+				))
+		}
+		
 		// 기타 DataIntegrityViolationException
 		return ResponseEntity
 			.status(ErrorCode.DATA_INTEGRITY_VIOLATION.status)
