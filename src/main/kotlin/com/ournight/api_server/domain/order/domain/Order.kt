@@ -1,6 +1,7 @@
 package com.ournight.api.domain.order.domain
 
 import com.ournight.api.domain.store.domain.Store
+import com.ournight.api.domain.store.domain.StoreTable
 import jakarta.persistence.*
 import org.hibernate.annotations.CreationTimestamp
 import org.hibernate.annotations.UpdateTimestamp
@@ -25,6 +26,10 @@ class Order(
 	@ManyToOne(fetch = FetchType.LAZY)
 	@JoinColumn(name = "store_id", nullable = false, columnDefinition = "UUID")
 	val store: Store,
+
+	@ManyToOne(fetch = FetchType.LAZY)
+	@JoinColumn(name = "store_table_id", nullable = false, columnDefinition = "UUID")
+	val storeTable: StoreTable,
 
 	@Column(name = "depositor_name", nullable = false, length = 100)
 	var depositorName: String,
