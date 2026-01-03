@@ -31,7 +31,7 @@ class StoreTable(
 	var floor: Int = 1,
 
 	@Column(nullable = false)
-	var capacity: Int = 1,
+	var capacity: Int = 4,
 
 	@Column(name = "qr_link", length = 500)
 	var qrLink: String? = null,
