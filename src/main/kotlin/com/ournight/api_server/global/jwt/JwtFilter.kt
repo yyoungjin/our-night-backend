@@ -17,7 +17,6 @@ class JwtFilter(
         response: HttpServletResponse,
         filterChain: FilterChain
     ) {
-        //1. token 꺼내기
         val token = jwtTokenProvider.resolveToken(request)
 
         if (token != null && jwtTokenProvider.validateToken(token)) {

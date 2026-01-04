@@ -53,9 +53,14 @@ class JwtTokenProvider(
     fun getAuthentication(token: String): UsernamePasswordAuthenticationToken {
         val claims = parseClaims(token)
         val userId = claims.subject
-        val role = claims["roles"] as UserRole
+        val roleString = claims["roles"] as? String ?: "USER"
+        val role = try {
+            UserRole.valueOf(roleString)
+        } catch (e: IllegalArgumentException) {
+            UserRole.USER
+        }
 
-        val authorities = listOf(SimpleGrantedAuthority("ROLE_USER"))
+        val authorities = listOf(SimpleGrantedAuthority("ROLE_${role.name}"))
 
         return UsernamePasswordAuthenticationToken(userId, "", authorities)
     }
@@ -68,6 +73,14 @@ class JwtTokenProvider(
         } else null
     }
 
+    fun resolveToken(bearerToken: String): String {
+        return if (bearerToken.startsWith("Bearer ")) {
+            bearerToken.substring(7)
+        } else {
+            bearerToken
+        }
+    }
+
     // 토큰 유효성 검증
     fun validateToken(token: String): Boolean {
         return try {
@@ -76,6 +89,11 @@ class JwtTokenProvider(
         } catch (e: Exception) {
             false
         }
+    }
+
+    fun getUserIdFromToken(token: String): Long {
+        val claims = parseClaims(token)
+        return claims.subject.toLong()
     }
 
     private fun parseClaims(token: String): Claims {

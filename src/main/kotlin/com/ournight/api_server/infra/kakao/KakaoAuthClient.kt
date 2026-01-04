@@ -6,7 +6,7 @@ import org.springframework.web.bind.annotation.RequestParam
 
 @FeignClient(name = "KakaoApiClient", url = "https://kauth.kakao.com")
 interface KakaoAuthClient {
-    @PostMapping("/oauth2/token")
+    @PostMapping("/oauth/token")
     fun getAccessToken(
         @RequestParam("grant_type") grantType: String = "authorization_code",
         @RequestParam("client_id") clientId: String,

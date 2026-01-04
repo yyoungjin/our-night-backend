@@ -6,7 +6,7 @@ import org.springframework.web.bind.annotation.RequestHeader
 
 @FeignClient(name = "kakaoApiClient", url = "https://kapi.kakao.com")
 interface KakaoApiClient {
-    @GetMapping("/user/me")
+    @GetMapping("/v2/user/me")
     fun getUserInfo(
         @RequestHeader("Authorization") accessToken: String
     ): KakaoDtos.KakaoUserInfoResponse

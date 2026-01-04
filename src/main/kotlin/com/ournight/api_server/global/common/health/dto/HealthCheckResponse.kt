@@ -1,8 +1,4 @@
-<<<<<<<< HEAD:src/main/kotlin/com/ournight/api_server/common/health/dto/HealthCheckResponse.kt
 package com.ournight.api_server.common.health.dto
-========
-package com.ournight.api.global.common.dto
->>>>>>>> origin/alpha:src/main/kotlin/com/ournight/api_server/global/common/dto/HealthCheckResponse.kt
 
 import com.fasterxml.jackson.annotation.JsonFormat
 import java.time.LocalDateTime

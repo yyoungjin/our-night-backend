@@ -34,5 +34,5 @@ jwt:
 
 kakao:
   client-id: "REDACTED"
-  redirect-url: "http://localhost:3000/auth/callback"
+  redirect-uri: "http://localhost:3000/auth/callback"
   client-secret: "REDACTED"
