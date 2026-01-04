@@ -1,4 +1,4 @@
-package com.ournight.api_server.store
+package com.ournight.api.domain.store.domain
 
 import jakarta.persistence.*
 import jakarta.persistence.AttributeConverter

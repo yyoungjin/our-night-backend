@@ -1,6 +1,6 @@
-package com.ournight.api_server.store.dto
+package com.ournight.api.domain.store.dto
 
-import com.ournight.api_server.store.StoreCategory
+import com.ournight.api.domain.store.domain.StoreCategory
 
 data class StoreCreateRequest(
 	val name: String,

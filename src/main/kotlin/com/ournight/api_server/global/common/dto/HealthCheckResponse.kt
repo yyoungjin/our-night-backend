@@ -1,4 +1,4 @@
-package com.ournight.api_server.common.dto
+package com.ournight.api.global.common.dto
 
 import com.fasterxml.jackson.annotation.JsonFormat
 import java.time.LocalDateTime
@@ -11,9 +11,9 @@ import java.time.LocalDateTime
  * @property timestamp 응답 생성 시각
  */
 data class HealthCheckResponse(
-    val status: String,
-    val message: String,
-    @JsonFormat(pattern = "yyyy-MM-dd'T'HH:mm:ss")
-    val timestamp: LocalDateTime
+	val status: String,
+	val message: String,
+	@JsonFormat(pattern = "yyyy-MM-dd'T'HH:mm:ss")
+	val timestamp: LocalDateTime
 )
 
