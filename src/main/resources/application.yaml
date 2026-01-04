@@ -26,3 +26,13 @@ spring:
 logging:
   level:
     org.hibernate.SQL: debug
+
+jwt:
+  secret: "REDACTED"
+  access-token-validity: 3600000       # 1시간 (ms)
+  refresh-token-validity: 604800000    # 7일 (ms)
+
+kakao:
+  client-id: "REDACTED"
+  redirect-url: "http://localhost:3000/auth/callback"
+  client-secret: "REDACTED"

@@ -1,6 +1,6 @@
-package com.ournight.api_server.common.controller
+package com.ournight.api_server.common.health.controller
 
-import com.ournight.api_server.common.dto.HealthCheckResponse
+import com.ournight.api_server.common.health.dto.HealthCheckResponse
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.RequestMapping
