@@ -1,4 +1,4 @@
-package com.ournight.api_server.common.jwt
+package com.ournight.api_server.global.jwt
 
 import com.ournight.api_server.domain.user.model.UserRole
 import io.jsonwebtoken.Claims

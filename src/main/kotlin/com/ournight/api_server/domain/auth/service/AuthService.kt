@@ -1,6 +1,6 @@
 package com.ournight.api_server.domain.auth.service
 
-import com.ournight.api_server.common.jwt.JwtTokenProvider
+import com.ournight.api_server.global.jwt.JwtTokenProvider
 import com.ournight.api_server.domain.auth.dto.AuthDtos
 import com.ournight.api_server.domain.auth.model.RefreshToken
 import com.ournight.api_server.domain.auth.repository.RefreshTokenRepository

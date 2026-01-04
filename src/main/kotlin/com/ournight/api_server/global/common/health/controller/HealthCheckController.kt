@@ -1,4 +1,4 @@
-package com.ournight.api_server.common.health.controller
+package com.ournight.api_server.global.common.health.controller
 
 import com.ournight.api_server.common.health.dto.HealthCheckResponse
 import org.springframework.http.ResponseEntity

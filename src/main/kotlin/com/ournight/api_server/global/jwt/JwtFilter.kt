@@ -1,4 +1,4 @@
-package com.ournight.api_server.common.jwt
+package com.ournight.api_server.global.jwt
 
 import jakarta.servlet.FilterChain
 import jakarta.servlet.http.HttpServletRequest
