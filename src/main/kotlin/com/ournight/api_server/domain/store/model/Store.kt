@@ -1,4 +1,4 @@
-package com.ournight.api.domain.store.domain
+package com.ournight.api_server.domain.store.domain
 
 import jakarta.persistence.*
 import jakarta.persistence.AttributeConverter
@@ -56,7 +56,7 @@ class Store(
 	@Column(name = "bank_name", nullable = false, length = 50)
 	var bankName: String = "",
 
-	@Column(name = "account_number", nullable = false, length = 50)
+	@Column(name = "account_number", nullable = false, length = 50, unique = true)
 	var accountNumber: String = "",
 
 	@Column(name = "is_active", nullable = false)

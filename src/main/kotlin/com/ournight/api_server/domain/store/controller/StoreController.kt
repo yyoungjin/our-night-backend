@@ -1,9 +1,9 @@
-package com.ournight.api.domain.store.api
+package com.ournight.api_server.domain.store.api
 
-import com.ournight.api.domain.store.application.StoreService
-import com.ournight.api.domain.store.domain.Store
-import com.ournight.api.domain.store.dto.StoreCreateRequest
-import com.ournight.api.domain.store.dto.StoreUpdateRequest
+import com.ournight.api_server.domain.store.application.StoreService
+import com.ournight.api_server.domain.store.domain.Store
+import com.ournight.api_server.domain.store.dto.StoreCreateRequest
+import com.ournight.api_server.domain.store.dto.StoreUpdateRequest
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.*
