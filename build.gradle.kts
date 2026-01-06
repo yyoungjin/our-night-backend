@@ -12,6 +12,14 @@ version = "0.0.1-SNAPSHOT"
 description = "Backend service for Festival"
 val springCloudVersion by extra("2023.0.0")
 val jjwtVersion = "0.11.5"
+val querydslDir = "$buildDir/generated/source/kapt/main"
+
+sourceSets {
+	getByName("main") {
+		java.srcDir(querydslDir)
+		kotlin.srcDir(querydslDir)
+	}
+}
 
 java {
 	toolchain {

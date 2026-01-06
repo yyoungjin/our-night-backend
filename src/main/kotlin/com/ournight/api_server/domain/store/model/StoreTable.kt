@@ -36,20 +36,10 @@ class StoreTable(
 	var yPosition: Double = 0.0,
 
 	@Column(nullable = false)
-	var floor: Int = 1,
-
-	@Column(nullable = false)
 	var capacity: Int = 4,
 
 	@Column(name = "qr_link", length = 500)
 	var qrLink: String? = null,
 
-	@Column(name = "created_at", nullable = false, updatable = false)
-	@CreationTimestamp
-	val createdAt: LocalDateTime = LocalDateTime.now(),
-
-	@Column(name = "updated_at", nullable = false)
-	@UpdateTimestamp
-	var updatedAt: LocalDateTime = LocalDateTime.now()
 )
 

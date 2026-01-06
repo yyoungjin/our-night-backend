@@ -1,18 +1,8 @@
 package com.ournight.api_server.domain.store.domain
 
 import jakarta.persistence.*
-import org.springframework.data.annotation.CreatedDate
-import org.springframework.data.annotation.LastModifiedDate
 import org.springframework.data.jpa.domain.support.AuditingEntityListener
-import java.time.LocalDateTime
 import java.util.UUID
-
-enum class MenuCategory {
-	FOOD,
-	DRINK,
-	DESSERT,
-	ETC
-}
 
 enum class MenuStatus {
 	ON_SALE,      // 판매 중
@@ -21,9 +11,9 @@ enum class MenuStatus {
 }
 
 @Entity
-@Table(name = "menus")
+@Table(name = "store_menus")
 @EntityListeners(AuditingEntityListener::class)
-class Menu(
+class StoreMenu(
 	@Id
 	@GeneratedValue(strategy = GenerationType.UUID)
 	@Column(name = "id", columnDefinition = "UUID")
@@ -33,11 +23,14 @@ class Menu(
 	@JoinColumn(name = "store_id", nullable = false, columnDefinition = "UUID")
 	val store: Store,
 
+//	@Column(name = "venue_menu_id", nullable = true)
+//	val venueMenu: VenueMenu,
+
 	@Column(nullable = false)
 	var name: String,
 
 	@Column(nullable = false)
-	var price: Int,
+	var salePrice: Int,
 
 	@Column(length = 500)
 	var description: String? = null,
@@ -45,21 +38,17 @@ class Menu(
 	@Column(name = "image_url")
 	var imageUrl: String? = null,
 
-	@Enumerated(EnumType.STRING)
-	@Column(nullable = false)
-	var category: MenuCategory,
-
 	@Column(nullable = false)
 	var sequence: Int = 0,
 
 	@Column(name = "is_recommended", nullable = false)
 	var isRecommended: Boolean = false,
 
-	@Column(nullable = false)
-	var quantity: Int = 0,
-
 	@Column(name = "is_unlimited", nullable = false)
 	var isUnlimited: Boolean = false,
+
+	@Column(name = "is_soldout", nullable = false)
+	var isSoldOut: Boolean = false,
 
 	@Enumerated(EnumType.STRING)
 	@Column(nullable = false)
@@ -73,12 +62,5 @@ class Menu(
 	)
 	var badges: MutableList<Badge> = mutableListOf(),
 
-	@CreatedDate
-	@Column(name = "created_at", nullable = false, updatable = false)
-	var createdAt: LocalDateTime? = null,
-
-	@LastModifiedDate
-	@Column(name = "updated_at", nullable = false)
-	var updatedAt: LocalDateTime? = null
 )
 

@@ -20,13 +20,5 @@ class Badge(
 
 	@Column(nullable = false, length = 50)
 	var color: String = "",
-
-	@Column(name = "created_at", nullable = false, updatable = false)
-	@CreationTimestamp
-	val createdAt: LocalDateTime = LocalDateTime.now(),
-
-	@Column(name = "updated_at", nullable = false)
-	@UpdateTimestamp
-	var updatedAt: LocalDateTime = LocalDateTime.now()
 )
 

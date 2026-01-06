@@ -1,4 +1,4 @@
-package com.ournight.api_server.domain.auth.controller
+package com.ournight.api_server.api.auth.controller
 
 import com.ournight.api_server.domain.auth.dto.AuthDtos
 import com.ournight.api_server.domain.auth.service.AuthService

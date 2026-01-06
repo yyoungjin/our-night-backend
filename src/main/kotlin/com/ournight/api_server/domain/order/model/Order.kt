@@ -1,19 +1,14 @@
 package com.ournight.api_server.domain.order.domain
 
+import com.ournight.api_server.domain.order.model.OrderStatus
 import com.ournight.api_server.domain.store.domain.Store
 import com.ournight.api_server.domain.store.domain.StoreTable
 import jakarta.persistence.*
 import org.hibernate.annotations.CreationTimestamp
 import org.hibernate.annotations.UpdateTimestamp
+import java.math.BigDecimal
 import java.time.LocalDateTime
 import java.util.UUID
-
-enum class OrderStatus {
-	PENDING,   // 접수대기
-	COOKING,   // 조리중
-	SERVED,    // 완료
-	CANCELED   // 취소
-}
 
 @Entity
 @Table(name = "orders")
@@ -27,12 +22,12 @@ class Order(
 	@JoinColumn(name = "store_id", nullable = false, columnDefinition = "UUID")
 	val store: Store,
 
+	@Column(name = "user_id", nullable = false, columnDefinition = "UUID")
+	val userId: UUID,
+
 	@ManyToOne(fetch = FetchType.LAZY)
 	@JoinColumn(name = "store_table_id", nullable = false, columnDefinition = "UUID")
 	val storeTable: StoreTable,
-
-	@Column(name = "depositor_name", nullable = false, length = 100)
-	var depositorName: String,
 
 	@Column(name = "request_note", length = 500)
 	var requestNote: String? = null,
@@ -43,16 +38,27 @@ class Order(
 	@Column(name = "completed_at")
 	var completedAt: LocalDateTime? = null,
 
+	@Column("total_amount")
+	var totalAmount: BigDecimal = BigDecimal.ZERO,
+
 	@Enumerated(EnumType.STRING)
 	@Column(nullable = false)
-	var status: OrderStatus = OrderStatus.PENDING,
+	var status: OrderStatus = OrderStatus.PENDING_PAYMENT,
 
-	@Column(name = "created_at", nullable = false, updatable = false)
-	@CreationTimestamp
-	val createdAt: LocalDateTime = LocalDateTime.now(),
+	@OneToMany(mappedBy = "order", cascade = [CascadeType.ALL], fetch = FetchType.LAZY, orphanRemoval = true)
+	val orderItems: MutableList<OrderItem> = mutableListOf()
 
-	@Column(name = "updated_at", nullable = false)
-	@UpdateTimestamp
-	var updatedAt: LocalDateTime = LocalDateTime.now()
-)
+) {
+
+	fun addOrderItem(item: OrderItem) {
+		this.orderItems.add(item)
+	}
+
+	fun approvePayment() {
+		if (this.status != OrderStatus.PENDING_PAYMENT) {
+			throw IllegalArgumentException("입금 대기 상태가 아닙니다.")
+		}
+		this.status = OrderStatus.COOKING
+	}
+}
 

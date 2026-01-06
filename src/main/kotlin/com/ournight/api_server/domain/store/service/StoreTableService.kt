@@ -1,6 +1,6 @@
 package com.ournight.api_server.domain.store.application
 
-import com.ournight.api_server.domain.store.dao.MenuRepository
+import com.ournight.api_server.domain.store.dao.StoreMenuRepository
 import com.ournight.api_server.domain.store.dao.StoreRepository
 import com.ournight.api_server.domain.store.dao.StoreTableRepository
 import com.ournight.api_server.domain.store.domain.StoreTable
@@ -15,7 +15,7 @@ import java.util.UUID
 class StoreTableService(
 	private val storeTableRepository: StoreTableRepository,
 	private val storeRepository: StoreRepository,
-	private val menuRepository: MenuRepository
+	private val storeMenuRepository: StoreMenuRepository
 ) {
 	fun getStoreTablesByStoreId(storeId: UUID): List<StoreTable> {
 		return storeTableRepository.findByStoreId(storeId)
@@ -33,7 +33,7 @@ class StoreTableService(
 		val store = storeTable.store
 		
 		// 해당 Store의 Menu 리스트 가져오기
-		val menus = menuRepository.findByStoreId(store.id!!)
+		val menus = storeMenuRepository.findByStoreId(store.id!!)
 		
 		val storeInfo = StoreInfo(
 			id = store.id,

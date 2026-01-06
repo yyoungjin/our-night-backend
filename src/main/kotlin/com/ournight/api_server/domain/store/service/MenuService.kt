@@ -1,6 +1,6 @@
 package com.ournight.api_server.domain.store.application
 
-import com.ournight.api_server.domain.store.dao.MenuRepository
+import com.ournight.api_server.domain.store.dao.StoreMenuRepository
 import com.ournight.api_server.domain.store.dao.StoreRepository
 import com.ournight.api_server.domain.store.domain.Menu
 import com.ournight.api_server.domain.store.domain.MenuCategory
@@ -12,15 +12,15 @@ import java.util.UUID
 @Service
 @Transactional(readOnly = true)
 class MenuService(
-	private val menuRepository: MenuRepository,
+	private val storeMenuRepository: StoreMenuRepository,
 	private val storeRepository: StoreRepository
 ) {
 	fun getMenusByStoreId(storeId: UUID): List<Menu> {
-		return menuRepository.findByStoreId(storeId)
+		return storeMenuRepository.findByStoreId(storeId)
 	}
 
 	fun getMenuById(id: UUID): Menu? {
-		return menuRepository.findById(id).orElse(null)
+		return storeMenuRepository.findById(id).orElse(null)
 	}
 
 	@Transactional
@@ -54,7 +54,7 @@ class MenuService(
 			status = status
 		)
 		
-		return menuRepository.save(menu)
+		return storeMenuRepository.save(menu)
 	}
 
 	@Transactional
@@ -71,7 +71,7 @@ class MenuService(
 		isUnlimited: Boolean = false,
 		status: MenuStatus = MenuStatus.ON_SALE
 	): Menu? {
-		val menu = menuRepository.findById(id).orElse(null) ?: return null
+		val menu = storeMenuRepository.findById(id).orElse(null) ?: return null
 		
 		menu.name = name
 		menu.price = price
@@ -84,13 +84,13 @@ class MenuService(
 		menu.isUnlimited = isUnlimited
 		menu.status = status
 		
-		return menuRepository.save(menu)
+		return storeMenuRepository.save(menu)
 	}
 
 	@Transactional
 	fun deleteMenu(id: UUID): Boolean {
-		return if (menuRepository.existsById(id)) {
-			menuRepository.deleteById(id)
+		return if (storeMenuRepository.existsById(id)) {
+			storeMenuRepository.deleteById(id)
 			true
 		} else {
 			false

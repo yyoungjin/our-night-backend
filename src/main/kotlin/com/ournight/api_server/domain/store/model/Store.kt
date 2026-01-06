@@ -1,5 +1,7 @@
 package com.ournight.api_server.domain.store.domain
 
+import com.ournight.api_server.domain.user.model.User
+import com.ournight.api_server.domain.venue.model.Venue
 import jakarta.persistence.*
 import jakarta.persistence.AttributeConverter
 import jakarta.persistence.Converter
@@ -8,20 +10,20 @@ import org.hibernate.annotations.UpdateTimestamp
 import java.time.LocalDateTime
 import java.util.UUID
 
-enum class StoreCategory(val value: String) {
-	FESTIVAL("F"),
-	RESTAURANT("R")
+enum class StoreType(val value: String) {
+	FESTIVAL("축제주점"),
+	RENTAL("일일호프")
 }
 
 @Converter(autoApply = true)
-class StoreCategoryConverter : AttributeConverter<StoreCategory, String> {
-	override fun convertToDatabaseColumn(attribute: StoreCategory?): String? {
+class StoreCategoryConverter : AttributeConverter<StoreType, String> {
+	override fun convertToDatabaseColumn(attribute: StoreType?): String? {
 		return attribute?.value
 	}
 
-	override fun convertToEntityAttribute(dbData: String?): StoreCategory? {
+	override fun convertToEntityAttribute(dbData: String?): StoreType? {
 		return dbData?.let {
-			StoreCategory.values().find { category -> category.value == it }
+			StoreType.values().find { category -> category.value == it }
 		}
 	}
 }
@@ -40,18 +42,17 @@ class Store(
 	@Column(nullable = false, length = 500)
 	var description: String = "",
 
-	@Column(nullable = false, length = 200)
-	var address: String = "",
+	@Enumerated(EnumType.STRING)
+	@Column(name = "type", nullable = false, length = 20)
+	var type: StoreType,
 
-	@Column(nullable = false, length = 1)
-	@Convert(converter = StoreCategoryConverter::class)
-	var category: StoreCategory = StoreCategory.FESTIVAL,
+	@OneToOne(fetch = FetchType.LAZY)
+	@JoinColumn(name = "user_id", nullable = false, columnDefinition = "UUID")
+	var host: User,
 
-	@Column(name = "university_id")
-	var universityId: Long? = null,
-
-	@Column(nullable = false, length = 100)
-	var affiliation: String = "",
+	@ManyToOne(fetch = FetchType.LAZY, cascade = [CascadeType.PERSIST, CascadeType.MERGE])
+	@JoinColumn(name = "venue_id", nullable = false)
+	var venue: Venue,
 
 	@Column(name = "bank_name", nullable = false, length = 50)
 	var bankName: String = "",
@@ -61,12 +62,6 @@ class Store(
 
 	@Column(name = "is_active", nullable = false)
 	var isActive: Boolean = true,
-
-	@Column(name = "latitude", nullable = false, columnDefinition = "DECIMAL(10,8)")
-	var latitude: Double = 0.0,
-
-	@Column(name = "longitude", nullable = false, columnDefinition = "DECIMAL(11,8)")
-	var longitude: Double = 0.0,
 
 	@Column(name = "created_at", nullable = false, updatable = false)
 	@CreationTimestamp

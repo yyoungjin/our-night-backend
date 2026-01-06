@@ -1,7 +1,8 @@
 package com.ournight.api_server.domain.order.domain
 
-import com.ournight.api_server.domain.store.domain.Menu
+import com.ournight.api_server.domain.store.domain.StoreMenu
 import jakarta.persistence.*
+import java.math.BigDecimal
 import java.util.UUID
 
 @Entity
@@ -17,14 +18,14 @@ class OrderItem(
 	val order: Order,
 
 	@ManyToOne(fetch = FetchType.LAZY)
-	@JoinColumn(name = "menu_id", nullable = false, columnDefinition = "UUID")
-	val menu: Menu,
+	@JoinColumn(name = "store_menu_id", nullable = false, columnDefinition = "UUID")
+	val menu: StoreMenu,
 
 	@Column(nullable = false)
 	var quantity: Int,
 
 	@Column(nullable = false)
-	var price: Int,
+	var price: BigDecimal,
 
 	@Column(nullable = false, length = 100)
 	var name: String
