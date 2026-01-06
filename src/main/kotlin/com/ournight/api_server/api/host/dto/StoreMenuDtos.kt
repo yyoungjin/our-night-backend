@@ -1,31 +1,37 @@
 package com.ournight.api_server.domain.store.dto
 
-import com.ournight.api_server.domain.store.domain.MenuCategory
 import com.ournight.api_server.domain.store.domain.MenuStatus
+import java.util.UUID
 
-data class MenuCreateRequest(
+data class StoreMenuCreateRequest(
 	val name: String,
-	val price: Int,
+	val salePrice: Int,
 	val description: String? = null,
 	val imageUrl: String? = null,
-	val category: MenuCategory,
 	val sequence: Int = 0,
 	val isRecommended: Boolean = false,
-	val quantity: Int = 0,
 	val isUnlimited: Boolean = false,
 	val status: MenuStatus = MenuStatus.ON_SALE
 )
 
-data class MenuUpdateRequest(
+data class StoreMenuUpdateRequest(
 	val name: String,
-	val price: Int,
+	val salePrice: Int,
 	val description: String? = null,
 	val imageUrl: String? = null,
-	val category: MenuCategory,
 	val sequence: Int = 0,
 	val isRecommended: Boolean = false,
-	val quantity: Int = 0,
 	val isUnlimited: Boolean = false,
-	val status: MenuStatus = MenuStatus.ON_SALE
+	val status: MenuStatus
 )
+
+data class StoreMenuResponse(
+	val id: UUID,
+	val name: String,
+	val salePrice: Int,
+	val imageUrl: String?,
+	val status: MenuStatus
+)
+
+
 
