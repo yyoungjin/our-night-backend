@@ -13,6 +13,7 @@ import jakarta.servlet.http.HttpServletRequest
 import jakarta.transaction.Transactional
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.stereotype.Service
+import java.util.UUID
 
 @Service
 class AuthService (
@@ -61,7 +62,8 @@ class AuthService (
         if (!jwtTokenProvider.validateToken(refreshToken)) {
             throw IllegalArgumentException("Invalid refresh token")
         }
-        val userId = jwtTokenProvider.getUserIdFromToken(refreshToken)
+        val userId: UUID = jwtTokenProvider.getUserIdFromToken(refreshToken)
+
         val savedToken = refreshTokenRepository.findById(userId.toString())
             .orElseThrow { IllegalArgumentException("Refresh token not found") }
         if (savedToken.token != refreshToken) {
@@ -88,7 +90,7 @@ class AuthService (
         val userId = try {
             jwtTokenProvider.getUserIdFromToken(accessToken)
         } catch (e: ExpiredJwtException) {
-            e.claims.subject.toLong()
+            UUID.fromString(e.claims.subject)
         } catch (e: Exception) {
             throw IllegalArgumentException("유효하지 않은 Access Token입니다.")
         }

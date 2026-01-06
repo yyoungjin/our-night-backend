@@ -1,4 +1,4 @@
-package com.ournight.api_server.domain.store.dto
+package com.ournight.api_server.api.host.dto
 
 import java.util.UUID
 
@@ -24,4 +24,14 @@ data class StoreTableResponse(
 	val tableNumber: Int,
 	val capacity: Int,
 	val qrLink: String?
+)
+
+data class StoreTableDetailResponse(
+	val id: UUID,
+	val storeName: String,
+	val tableNumber: Int,
+	val capacity: Int,
+	val qrLink: String?,
+	val xPosition: Double,
+	val yPosition: Double
 )

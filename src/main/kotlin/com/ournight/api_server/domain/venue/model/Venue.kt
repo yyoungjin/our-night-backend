@@ -25,7 +25,13 @@ class Venue (
     @Column(nullable = false, length = 200)
     var address: String = "",
 
+    @Column(nullable = false, length = 100)
+    var name: String,
+
     // 일일호프용 제휴 가게면 true, 축제용 임시 장소면 false
     @Column(name = "is_partner", nullable = false)
-    var isPartner: Boolean = false
+    var isPartner: Boolean = false,
+
+    @Column(name = "detail_location", length = 200)
+    var detailLocation: String? = null, // 예: "부스 번호 10~12번"
 )

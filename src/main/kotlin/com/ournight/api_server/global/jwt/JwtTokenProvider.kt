@@ -12,6 +12,7 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.authority.SimpleGrantedAuthority
 import org.springframework.stereotype.Component
 import java.util.Date
+import java.util.UUID
 import javax.crypto.SecretKey
 
 @Component
@@ -23,8 +24,9 @@ class JwtTokenProvider(
     private val key: SecretKey = Keys.hmacShaKeyFor(secretKeyRaw.toByteArray())
 
     // access token 생성
-    fun createAccessToken(userId: Long, role: UserRole): String {
-        val claims = Jwts.claims().setSubject(userId.toString())
+
+    fun createAccessToken(userId: UUID, role: UserRole): String {
+        val claims = Jwts.claims().setSubject(userId.toString()) // UUID를 String으로 변환
         claims["roles"] = role.name
         val now = Date()
         val validity = Date(now.time + accessTokenValidity)
@@ -38,12 +40,12 @@ class JwtTokenProvider(
     }
 
     // refresh token 생성
-    fun createRefreshToken(userId: Long): String {
+    fun createRefreshToken(userId: UUID): String {
         val now = Date()
         val validity = Date(now.time + refreshTokenValidity)
 
         return Jwts.builder()
-            .setSubject(userId.toString())
+            .setSubject(userId.toString()) // UUID를 String으로 변환
             .setIssuedAt(now)
             .setExpiration(validity)
             .signWith(key, SignatureAlgorithm.HS256)
@@ -91,9 +93,9 @@ class JwtTokenProvider(
         }
     }
 
-    fun getUserIdFromToken(token: String): Long {
+    fun getUserIdFromToken(token: String): UUID {
         val claims = parseClaims(token)
-        return claims.subject.toLong()
+        return UUID.fromString(claims.subject)
     }
 
     private fun parseClaims(token: String): Claims {

@@ -1,7 +1,9 @@
 package com.ournight.api_server.domain.store.domain
 
+import com.ournight.api_server.domain.venue.model.VenueMenu
 import jakarta.persistence.*
 import org.springframework.data.jpa.domain.support.AuditingEntityListener
+import java.math.BigDecimal
 import java.util.UUID
 
 enum class MenuStatus {
@@ -23,14 +25,15 @@ class StoreMenu(
 	@JoinColumn(name = "store_id", nullable = false, columnDefinition = "UUID")
 	val store: Store,
 
-//	@Column(name = "venue_menu_id", nullable = true)
-//	val venueMenu: VenueMenu,
+	@ManyToOne(fetch = FetchType.LAZY)
+	@JoinColumn(name = "venue_menu_id", nullable = true)
+	val venueMenu: VenueMenu? = null,
 
 	@Column(nullable = false)
 	var name: String,
 
 	@Column(nullable = false)
-	var salePrice: Int,
+	var salePrice: BigDecimal,
 
 	@Column(length = 500)
 	var description: String? = null,
@@ -47,9 +50,6 @@ class StoreMenu(
 	@Column(name = "is_unlimited", nullable = false)
 	var isUnlimited: Boolean = false,
 
-	@Column(name = "is_soldout", nullable = false)
-	var isSoldOut: Boolean = false,
-
 	@Enumerated(EnumType.STRING)
 	@Column(nullable = false)
 	var status: MenuStatus = MenuStatus.ON_SALE,
@@ -62,5 +62,5 @@ class StoreMenu(
 	)
 	var badges: MutableList<Badge> = mutableListOf(),
 
-)
+	)
 

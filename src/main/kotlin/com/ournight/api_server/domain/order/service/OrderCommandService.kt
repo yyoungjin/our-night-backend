@@ -56,7 +56,7 @@ class OrderCommandService(
                 ?: throw IllegalArgumentException("Menu not found map: ${itemDto.menuId}")
 
             // 품절/상태 체크
-            if (menu.isSoldOut || menu.status != MenuStatus.ON_SALE) {
+            if (menu.status != MenuStatus.ON_SALE) {
                 throw IllegalStateException("메뉴 '${menu.name}'은(는) 현재 주문할 수 없습니다.")
             }
 
