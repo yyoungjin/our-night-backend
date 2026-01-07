@@ -15,8 +15,7 @@ import java.util.UUID
 @Table(name = "users")
 class User (
     @Id
-    @GeneratedValue(generator = "UUID")
-    @GenericGenerator(name = "UUID", strategy = "org.hibernate.id.UUIDGenerator")
+    @GeneratedValue(strategy = GenerationType.UUID)
     @Column(updatable = false, nullable = false)
     val id: UUID? = null,
 

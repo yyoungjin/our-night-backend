@@ -58,7 +58,7 @@ class Order(
 		if (this.status != OrderStatus.PENDING_PAYMENT) {
 			throw IllegalArgumentException("입금 대기 상태가 아닙니다.")
 		}
-		this.status = OrderStatus.COOKING
+		this.status = OrderStatus.CONFIRMED
 	}
 }
 

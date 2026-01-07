@@ -1,11 +1,15 @@
 package com.ournight.api_server.common.config
 
+import com.ournight.api_server.infra.redis.CartRedisSubscriber
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.data.redis.connection.RedisConnectionFactory
 import org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory
 import org.springframework.data.redis.core.RedisTemplate
+import org.springframework.data.redis.core.StringRedisTemplate
+import org.springframework.data.redis.listener.ChannelTopic
+import org.springframework.data.redis.listener.RedisMessageListenerContainer
 import org.springframework.data.redis.repository.configuration.EnableRedisRepositories
 import org.springframework.data.redis.serializer.StringRedisSerializer
 
@@ -29,5 +33,28 @@ class RedisConfig(
         template.valueSerializer = StringRedisSerializer()
 
         return template
+    }
+
+    @Bean
+    fun stringRedisTemplate(connectionFactory: RedisConnectionFactory): StringRedisTemplate {
+        return StringRedisTemplate(connectionFactory)
+    }
+
+    @Bean
+    fun cartUpdateTopic(): ChannelTopic {
+        return ChannelTopic("cart-updates")
+    }
+
+    @Bean
+    fun redisMessageListenerContainer(
+        connectionFactory: RedisConnectionFactory,
+        cartRedisSubscriber: CartRedisSubscriber,
+        topic: ChannelTopic
+    ): RedisMessageListenerContainer {
+        val container = RedisMessageListenerContainer()
+        container.setConnectionFactory(connectionFactory)
+
+        container.addMessageListener(cartRedisSubscriber, topic)
+        return container
     }
 }

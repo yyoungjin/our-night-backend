@@ -50,7 +50,7 @@ class Store(
 	@JoinColumn(name = "user_id", nullable = false, columnDefinition = "UUID")
 	var host: User,
 
-	@ManyToOne(fetch = FetchType.LAZY, cascade = [CascadeType.PERSIST, CascadeType.MERGE])
+	@ManyToOne(fetch = FetchType.LAZY, cascade = [CascadeType.MERGE])
 	@JoinColumn(name = "venue_id", nullable = false)
 	var venue: Venue,
 
