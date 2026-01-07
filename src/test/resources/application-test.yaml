@@ -12,6 +12,11 @@ spring:
     redis:
       host: localhost
       port: 6379
+  datasource:
+    hikari:
+      maximum-pool-size: 50
+      connection-timeout: 30000
+      minimum-idle: 10
 
 logging:
   level:

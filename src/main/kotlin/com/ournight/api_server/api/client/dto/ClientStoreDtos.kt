@@ -19,6 +19,6 @@ data class ClientStoreDetailResponse(
     val name: String,
     val description: String?,
     val address: String,        // 상세 주소
-    val bankName: String?,      // 계좌 정보 (없을 수 있으므로 nullable 권장)
+    val bankName: String?,      // 계좌 정보 
     val accountNumber: String?  // 계좌 번호
 )
