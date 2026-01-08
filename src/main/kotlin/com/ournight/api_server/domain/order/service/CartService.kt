@@ -29,6 +29,8 @@ class CartService(
 ) {
     @Transactional
     fun addItemToCart(tableId: UUID, menuId: UUID, quantity: Int, userId: UUID) {
+        // 0. [Pass 검증] TODO: 이 유저가 유효한 입장권을 가지고 있는가?
+
         // 1. [Fetch Join] 메뉴와 가게 정보를 한 번에 조회하여 상태 검증
         val menu = storeMenuRepository.findByIdWithStore(menuId)
             ?: throw IllegalArgumentException("존재하지 않는 메뉴입니다.")

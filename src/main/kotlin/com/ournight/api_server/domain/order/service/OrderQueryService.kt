@@ -8,7 +8,7 @@ import org.springframework.stereotype.Service
 import java.util.UUID
 
 @Service
-@Transactional(readOnly = true) // 읽기 전용 트랜잭션 (성능 최적화)
+@Transactional(readOnly = true)
 class OrderQueryService(
     private val orderRepository: OrderRepository
 ) {

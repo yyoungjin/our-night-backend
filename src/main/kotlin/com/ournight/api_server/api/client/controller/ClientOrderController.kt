@@ -6,6 +6,7 @@ import com.ournight.api_server.domain.order.service.OrderCommandService
 import com.ournight.api_server.domain.order.service.OrderQueryService
 import com.ournight.api_server.domain.user.model.User
 import jakarta.validation.Valid
+import org.springframework.http.ResponseEntity
 import org.springframework.security.core.annotation.AuthenticationPrincipal
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestBody
@@ -19,16 +20,19 @@ class ClientOrderController(
     private val orderQueryService: OrderQueryService
 ) {
 
+
     @PostMapping
     fun createOrder(
         @AuthenticationPrincipal user: User,
         @RequestBody @Valid request: OrderRequest
-    ): OrderResponse {
-        val orderId = orderCommandService.createOrder(
+    ): ResponseEntity<OrderResponse> {
+
+        val orderId = orderCommandService.createOrderFromCart(
             userId = user.id!!,
-            tableId = request.tableId,
-            items = request.items
+            tableId = request.tableId
         )
-        return orderQueryService.getOrderDetails(orderId)
+
+        val response = orderQueryService.getOrderDetails(orderId)
+        return ResponseEntity.ok(response)
     }
 }
