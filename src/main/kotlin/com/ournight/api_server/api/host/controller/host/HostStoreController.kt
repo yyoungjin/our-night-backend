@@ -1,7 +1,6 @@
-package com.ournight.api_server.api.host.controller
+package com.ournight.api_server.api.host.controller.host
 
 import com.ournight.api_server.domain.store.application.StoreService
-import com.ournight.api_server.domain.store.domain.Store
 import com.ournight.api_server.api.host.dto.StoreCreateRequest
 import com.ournight.api_server.api.host.dto.StoreResponse
 import com.ournight.api_server.api.host.dto.StoreUpdateRequest

@@ -3,11 +3,16 @@ package com.ournight.api_server.domain.order.service
 import com.ournight.api_server.api.client.dto.OrderItemDto
 import com.ournight.api_server.domain.order.domain.Order
 import com.ournight.api_server.domain.order.domain.OrderItem
+import com.ournight.api_server.domain.order.model.OrderItemStatus
 import com.ournight.api_server.domain.order.model.OrderStatus
+import com.ournight.api_server.domain.order.repository.OrderItemRepository
 import com.ournight.api_server.domain.order.repository.OrderRepository
 import com.ournight.api_server.domain.store.dao.StoreMenuRepository
 import com.ournight.api_server.domain.store.dao.StoreTableRepository
 import com.ournight.api_server.domain.store.domain.MenuStatus
+import org.springframework.orm.ObjectOptimisticLockingFailureException
+import org.springframework.retry.annotation.Backoff
+import org.springframework.retry.annotation.Retryable
 import org.springframework.transaction.annotation.Transactional
 import org.springframework.stereotype.Service
 import java.math.BigDecimal
@@ -18,6 +23,7 @@ import java.util.UUID
 class OrderCommandService(
     private val cartService: CartService,
     private val orderRepository: OrderRepository,
+    private val orderItemRepository: OrderItemRepository,
     private val storeTableRepository: StoreTableRepository,
     private val storeMenuRepository: StoreMenuRepository
     //private val passRepository: PassRepository
@@ -94,11 +100,65 @@ class OrderCommandService(
         return savedOrder.id!!
     }
 
-    fun confirmOrderPayment(orderId: UUID) {
-        val order = orderRepository.findById(orderId)
-            .orElseThrow { IllegalArgumentException("Order not found: $orderId") }
 
-        order.approvePayment() // 상태 변경: PENDING -> COOKING
-        // TODO:
+    fun notifyPaymentComplete(orderId: UUID) {
+        val order = orderRepository.findById(orderId)
+            .orElseThrow { IllegalArgumentException("주문을 찾을 수 없습니다.") }
+
+        order.markPaymentVerifying()
+
+        // TODO: 홀 스탭에게 알림 이벤트 발행 (SSE/Socket)
+        // eventPublisher.publishEvent(OrderPaymentVerifiedEvent(orderId, order.storeTable.id))
+    }
+
+    fun confirmOrder(orderId: UUID) {
+        val order = orderRepository.findById(orderId)
+            .orElseThrow { IllegalArgumentException("주문을 찾을 수 없습니다.") }
+
+        order.confirmOrder()
+
+        val instantServeItems = order.orderItems.filter {
+            it.status == OrderItemStatus.COOKED
+        }
+
+        if (instantServeItems.isNotEmpty()) {
+            // TODO: 주방 스탭에게 "신규 주문 접수" 알림 발행
+        }
+
+    }
+
+    fun startCookingItem(orderItemId: UUID) {
+        val item = orderItemRepository.findById(orderItemId)
+            .orElseThrow { IllegalArgumentException("주문 항목을 찾을 수 없습니다.") }
+
+        item.startCooking()
+    }
+
+    fun completeCookingItem(orderItemId: UUID) {
+        val item = orderItemRepository.findById(orderItemId)
+            .orElseThrow { IllegalArgumentException("주문 항목을 찾을 수 없습니다.") }
+
+        item.completeCooking()
+
+        // TODO: 홀 스탭에게 "T-N번 테이블 [메뉴명] 조리 완료" 알림 발행
+    }
+
+    @Transactional
+    @Retryable(
+        value = [ObjectOptimisticLockingFailureException::class],
+        maxAttempts = 3,
+        backoff = Backoff(delay = 50)
+    )
+    fun completeServingItem(orderItemId: UUID) {
+        val item = orderItemRepository.findByIdWithOrder(orderItemId)
+
+        // 1. 아이템 상태 변경 (SERVED)
+        item.completeServing()
+
+        // 2. 부모 주문(Order)의 상태 체크 (전체 완료 여부)
+        val order = item.order
+        order.checkAndCompleteOrder()
+
+        // dirty checking으로 인해 item과 order의 변경사항이 자동 저장됨
     }
 }

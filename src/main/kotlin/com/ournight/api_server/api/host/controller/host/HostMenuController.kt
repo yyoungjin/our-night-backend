@@ -1,7 +1,6 @@
-package com.ournight.api_server.api.host.controller
+package com.ournight.api_server.api.host.controller.host
 
 import com.ournight.api_server.domain.store.application.StoreMenuService
-import com.ournight.api_server.domain.store.domain.StoreMenu
 import com.ournight.api_server.api.host.dto.StoreMenuCreateRequest
 import com.ournight.api_server.api.host.dto.StoreMenuResponse
 import com.ournight.api_server.api.host.dto.StoreMenuUpdateRequest

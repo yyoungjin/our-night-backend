@@ -54,13 +54,18 @@ class StoreMenu(
 	@Column(nullable = false)
 	var status: MenuStatus = MenuStatus.ON_SALE,
 
-	@ManyToMany
-	@JoinTable(
-		name = "menu_badges",
-		joinColumns = [JoinColumn(name = "menu_id", columnDefinition = "UUID")],
-		inverseJoinColumns = [JoinColumn(name = "badge_id")]
-	)
-	var badges: MutableList<Badge> = mutableListOf(),
+	@Column(name = "requires_cooking", nullable = false)
+	var requiresCooking: Boolean = true,
+
+//	@ManyToMany
+//	@JoinTable(
+//		name = "menu_badges",
+//		joinColumns = [JoinColumn(name = "menu_id", columnDefinition = "UUID")],
+//		inverseJoinColumns = [JoinColumn(name = "badge_id")]
+//	)
+//	var badges: MutableList<Badge> = mutableListOf(),
+
+
 
 	)
 

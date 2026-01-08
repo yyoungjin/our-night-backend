@@ -2,8 +2,9 @@ package com.ournight.api_server.domain.order.service
 
 import com.ournight.api_server.api.client.dto.CartDto
 import com.ournight.api_server.api.client.dto.CartItemDto
-import com.ournight.api_server.domain.order.event.CartUpdatedEvent
-import com.ournight.api_server.domain.order.model.CartItem
+import com.ournight.api_server.domain.order.event.CartClearedEvent
+import com.ournight.api_server.domain.order.event.CartItemRemovedEvent
+import com.ournight.api_server.domain.order.event.CartItemUpdatedEvent
 import com.ournight.api_server.domain.order.repository.CartItemRepository
 import com.ournight.api_server.domain.order.repository.CartRepository
 import org.springframework.context.ApplicationEventPublisher
@@ -11,11 +12,7 @@ import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import com.ournight.api_server.domain.store.dao.StoreMenuRepository
 import com.ournight.api_server.domain.store.domain.MenuStatus
-import org.springframework.dao.CannotAcquireLockException
-import org.springframework.dao.PessimisticLockingFailureException
-import org.springframework.orm.jpa.JpaSystemException
-import org.springframework.retry.annotation.Backoff
-import org.springframework.retry.annotation.Retryable
+import com.ournight.api_server.global.annotation.Idempotent
 import java.math.BigDecimal
 import java.util.UUID
 
@@ -28,7 +25,8 @@ class CartService(
     private val eventPublisher: ApplicationEventPublisher,
 ) {
     @Transactional
-    fun addItemToCart(tableId: UUID, menuId: UUID, quantity: Int, userId: UUID) {
+    @Idempotent(key = "#requestId", ttlSeconds = 5)
+    fun addItemToCart(tableId: UUID, menuId: UUID, quantity: Int, userId: UUID, requestId: String) {
         // 0. [Pass 검증] TODO: 이 유저가 유효한 입장권을 가지고 있는가?
 
         // 1. [Fetch Join] 메뉴와 가게 정보를 한 번에 조회하여 상태 검증
@@ -47,7 +45,7 @@ class CartService(
         val cart = cartCreationService.getOrCreateCart(tableId)
 
         // 4. Native Upsert 실행
-        cartItemRepository.upsertItem(
+        val updatedQuantity = cartItemRepository.upsertItem(
             id = UUID.randomUUID(),
             cartId = cart.id!!,
             menuId = menuId,
@@ -56,7 +54,14 @@ class CartService(
         )
 
         // 4. 이벤트 발행
-        eventPublisher.publishEvent(CartUpdatedEvent(tableId, cart.id!!))
+        eventPublisher.publishEvent(
+            CartItemUpdatedEvent(
+                tableId = tableId,
+                cartId = cart.id!!,
+                menuId = menuId,
+                quantity = updatedQuantity
+            )
+        )
     }
 
 
@@ -71,18 +76,32 @@ class CartService(
         val cart = cartRepository.findByTableId(tableId)
             ?: throw IllegalArgumentException("장바구니가 존재하지 않습니다.")
 
-        cartItemRepository.updateQuantity(cart.id!!, menuId, quantity)
+        val updatedQuantity = cartItemRepository.updateQuantity(cart.id!!, menuId, quantity)
+            ?: throw IllegalArgumentException("해당 메뉴가 장바구니에 없습니다.")
 
-        eventPublisher.publishEvent(CartUpdatedEvent(tableId, cart.id!!))
+        eventPublisher.publishEvent(
+            CartItemUpdatedEvent(
+                tableId = tableId,
+                cartId = cart.id!!,
+                menuId = menuId,
+                quantity = updatedQuantity
+            )
+        )
     }
 
     @Transactional
     fun removeItemFromCart(tableId: UUID, menuId: UUID) {
-        val cart = cartRepository.findByTableId(tableId) ?: return // 장바구니 없으면 무시
+        val cart = cartRepository.findByTableId(tableId) ?: return
 
         cartItemRepository.deleteItem(cart.id!!, menuId)
 
-        eventPublisher.publishEvent(CartUpdatedEvent(tableId, cart.id!!))
+        eventPublisher.publishEvent(
+            CartItemRemovedEvent(
+                tableId = tableId,
+                cartId = cart.id!!,
+                menuId = menuId
+            )
+        )
     }
 
     @Transactional
@@ -91,14 +110,13 @@ class CartService(
 
         cartItemRepository.clearCart(cart.id!!)
 
-        eventPublisher.publishEvent(CartUpdatedEvent(tableId, cart.id!!))
+        eventPublisher.publishEvent(CartClearedEvent(tableId, cart.id!!))
     }
 
     @Transactional(readOnly = true)
     fun getCart(tableId: UUID): CartDto {
         // 1. 장바구니 조회
-        val cart = cartRepository.findByTableId(tableId)
-            ?: return CartDto.empty(tableId)
+        val cart = cartRepository.findByTableIdWithItems(tableId) ?: return CartDto.empty(tableId)
 
         if (cart.items.isEmpty()) {
             return CartDto.empty(tableId)

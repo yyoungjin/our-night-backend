@@ -19,8 +19,7 @@ class CartCreationService(
                 cartRepository.save(Cart(tableId = tableId))
             } catch (e: DataIntegrityViolationException) {
                 // 동시 생성 충돌 시 재조회
-                cartRepository.findByTableId(tableId)
-                    ?: throw IllegalStateException("Cart creation failed concurrently")
+                cartRepository.findByTableId(tableId) ?: throw IllegalStateException("Cart creation failed concurrently")
             }
     }
 }

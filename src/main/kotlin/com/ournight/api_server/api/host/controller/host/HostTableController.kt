@@ -1,11 +1,9 @@
-package com.ournight.api_server.api.host.controller
+package com.ournight.api_server.api.host.controller.host
 
-import com.ournight.api_server.domain.store.application.StoreTableService
-import com.ournight.api_server.domain.store.domain.StoreTable
 import com.ournight.api_server.api.host.dto.StoreTableCreateRequest
-import com.ournight.api_server.api.host.dto.StoreTableDetailResponse
 import com.ournight.api_server.api.host.dto.StoreTableResponse
 import com.ournight.api_server.api.host.dto.StoreTableUpdateRequest
+import com.ournight.api_server.domain.store.application.StoreTableService
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.GetMapping

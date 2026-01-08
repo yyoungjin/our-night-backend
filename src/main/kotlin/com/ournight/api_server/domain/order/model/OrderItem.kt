@@ -1,5 +1,6 @@
 package com.ournight.api_server.domain.order.domain
 
+import com.ournight.api_server.domain.order.model.OrderItemStatus
 import com.ournight.api_server.domain.store.domain.StoreMenu
 import jakarta.persistence.*
 import java.math.BigDecimal
@@ -28,6 +29,57 @@ class OrderItem(
 	var price: BigDecimal,
 
 	@Column(nullable = false, length = 100)
-	var name: String
-)
+	var name: String,
+
+	@Enumerated(EnumType.STRING)
+	var status: OrderItemStatus = OrderItemStatus.WAITING
+) {
+	// 주문 확정 시 호출
+	fun readyToCook() {
+		if (this.status == OrderItemStatus.CANCELED) return
+
+		if (this.status == OrderItemStatus.WAITING) {
+			if (this.menu.requiresCooking) {
+				// Case A: 조리 필요 -> 주방 스탭 화면(READY)으로 보냄
+				this.status = OrderItemStatus.READY
+			} else {
+				// Case B: 조리 불필요(음료 등) -> 바로 서빙 대기(COOKED) 상태로 직행
+				// 주방 스탭은 이 메뉴를 신경 쓸 필요 없이, 홀 스탭의 '서빙 대기' 목록에 바로 ㄸㅡ게
+				this.status = OrderItemStatus.COOKED
+			}
+		}
+	}
+
+	// 취소 기능
+	fun cancel() {
+		if (this.status == OrderItemStatus.SERVED) {
+			throw IllegalStateException("이미 서빙된 메뉴는 취소할 수 없습니다.")
+		}
+		this.status = OrderItemStatus.CANCELED
+	}
+
+	// 주방: 조리 시작
+	fun startCooking() {
+		if (this.status != OrderItemStatus.READY) {
+			throw IllegalStateException("조리 대기 상태에서만 시작할 수 있습니다.")
+		}
+		this.status = OrderItemStatus.COOKING
+	}
+
+	// 주방: 조리 완료
+	fun completeCooking() {
+		if (this.status != OrderItemStatus.COOKING) {
+			throw IllegalStateException("조리 중인 메뉴만 완료 처리할 수 있습니다.")
+		}
+		this.status = OrderItemStatus.COOKED
+	}
+
+	// 홀: 서빙 완료
+	fun completeServing() {
+		if (this.status != OrderItemStatus.COOKED) {
+			throw IllegalStateException("조리 완료된 메뉴만 서빙 처리할 수 있습니다.")
+		}
+		this.status = OrderItemStatus.SERVED
+	}
+}
 

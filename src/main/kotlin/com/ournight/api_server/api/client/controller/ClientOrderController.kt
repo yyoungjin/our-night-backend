@@ -8,10 +8,13 @@ import com.ournight.api_server.domain.user.model.User
 import jakarta.validation.Valid
 import org.springframework.http.ResponseEntity
 import org.springframework.security.core.annotation.AuthenticationPrincipal
+import org.springframework.web.bind.annotation.GetMapping
+import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
+import java.util.UUID
 
 @RestController
 @RequestMapping("api/client/orders")
@@ -32,6 +35,22 @@ class ClientOrderController(
             tableId = request.tableId
         )
 
+        val response = orderQueryService.getOrderDetails(orderId)
+        return ResponseEntity.ok(response)
+    }
+
+    // 입금 완료 ("입금했어요" 버튼)
+    @PostMapping("/{orderId}/payment-verification")
+    fun notifyPaymentComplete(
+        @PathVariable orderId: UUID
+    ): ResponseEntity<Void> {
+        orderCommandService.notifyPaymentComplete(orderId)
+        return ResponseEntity.ok().build()
+    }
+
+    // 내 주문 내역 조회
+    @GetMapping("/{orderId}")
+    fun getOrderDetails(@PathVariable orderId: UUID): ResponseEntity<OrderResponse> {
         val response = orderQueryService.getOrderDetails(orderId)
         return ResponseEntity.ok(response)
     }
