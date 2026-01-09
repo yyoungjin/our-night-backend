@@ -28,10 +28,26 @@ data class StoreTableResponse(
 
 data class StoreTableDetailResponse(
 	val id: UUID,
-	val storeName: String,
+	val store: StoreInfo, // 가게 정보 + 메뉴판
 	val tableNumber: Int,
 	val capacity: Int,
 	val qrLink: String?,
 	val xPosition: Double,
 	val yPosition: Double
 )
+
+data class StoreInfo(
+	val id: UUID,
+	val name: String,
+	val description: String?,
+	val address: String,
+	val category: String,
+	val bankName: String?,
+	val accountNumber: String?,
+	val isActive: Boolean,
+	val latitude: Double,
+	val longitude: Double,
+	val menus: List<StoreMenuResponse>
+)
+
+

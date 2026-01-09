@@ -6,10 +6,14 @@ import com.ournight.api_server.domain.store.application.StoreService
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
+import org.springframework.web.bind.annotation.RequestMapping
+import org.springframework.web.bind.annotation.RestController
 import java.util.UUID
 
+@RestController
+@RequestMapping("/api/client/stores")
 class ClientStoreController(
-    val storeService: StoreService,
+    private val storeService: StoreService,
 ) {
     // 1. 주점 목록 조회 (지도나 리스트용 - 가벼운 정보)
     @GetMapping

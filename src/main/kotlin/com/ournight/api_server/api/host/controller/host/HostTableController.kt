@@ -6,6 +6,7 @@ import com.ournight.api_server.api.host.dto.StoreTableUpdateRequest
 import com.ournight.api_server.domain.store.application.StoreTableService
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
+import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
@@ -30,12 +31,12 @@ class HostTableController(
         )
     }
 
-    @PutMapping("/{id}")
+    @PutMapping("/{tableId}")
     fun updateStoreTable(
-        @PathVariable id: UUID,
+        @PathVariable tableId: UUID,
         @RequestBody request: StoreTableUpdateRequest
     ): ResponseEntity<StoreTableResponse> {
-        val table = storeTableService.updateStoreTable(id, request) ?: return ResponseEntity.notFound().build()
+        val table = storeTableService.updateStoreTable(tableId, request) ?: return ResponseEntity.notFound().build()
 
         return ResponseEntity.ok(
             StoreTableResponse(table.id!!, table.tableNumber, table.capacity, table.qrLink)
@@ -43,22 +44,19 @@ class HostTableController(
     }
 
     @GetMapping
-    fun getStoreTablesByStoreId(@RequestParam storeId: UUID): ResponseEntity<List<StoreTableResponse>> {
-        val storeTables = storeTableService.getStoreTablesByStoreId(storeId)
-        val response = storeTables.map { table ->
-            StoreTableResponse(
-                id = table.id!!,
-                tableNumber = table.tableNumber,
-                capacity = table.capacity,
-                qrLink = table.qrLink
-            )
-        }
+    fun getStoreTables(
+        @PathVariable storeId: UUID
+    ): ResponseEntity<List<StoreTableResponse>> {
+        val response = storeTableService.getStoreTablesByStoreId(storeId)
         return ResponseEntity.ok(response)
     }
 
-    // 단건 조회 (Store 정보와 Menu 리스트 포함)
-//    @GetMapping("/{id}")
-//    fun getStoreTableById(@PathVariable id: UUID): ResponseEntity<StoreTableDetailResponse> {
-//
-//    }
+    @DeleteMapping("/{tableId}")
+    fun deleteStoreTable(
+        @PathVariable storeId: UUID,
+        @PathVariable tableId: UUID
+    ): ResponseEntity<Void> {
+        val deleted = storeTableService.deleteStoreTable(tableId)
+        return if (deleted) ResponseEntity.ok().build() else ResponseEntity.notFound().build()
+    }
 }

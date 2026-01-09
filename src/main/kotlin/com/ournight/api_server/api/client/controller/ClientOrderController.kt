@@ -17,7 +17,7 @@ import org.springframework.web.bind.annotation.RestController
 import java.util.UUID
 
 @RestController
-@RequestMapping("api/client/orders")
+@RequestMapping("/api/client/orders")
 class ClientOrderController(
     private val orderCommandService: OrderCommandService,
     private val orderQueryService: OrderQueryService

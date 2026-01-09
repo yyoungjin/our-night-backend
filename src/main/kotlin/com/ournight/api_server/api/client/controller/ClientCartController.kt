@@ -26,7 +26,6 @@ import kotlin.collections.emptyList
 @RequestMapping("/api/client/carts")
 class ClientCartController(
     private val cartService: CartService,
-    private val cartRepository: CartRepository
 ) {
 
     @GetMapping("/{tableId}")
