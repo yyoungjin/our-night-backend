@@ -4,8 +4,8 @@ spring:
   # 1. 데이터베이스 설정 (PostgreSQL)
   datasource:
     url: jdbc:postgresql://localhost:5432/postgres
-    username: postgres     # docker-compose에서 설정한 ID
-    password: postgres     # docker-compose에서 설정한 PW
+    username: ${DB_USERNAME}     # docker-compose에서 설정한 ID
+    password: ${DB_PASSWORD}     # docker-compose에서 설정한 PW
     driver-class-name: org.postgresql.Driver
   # 2. JPA (ORM) 설정
   jpa:
@@ -28,11 +28,11 @@ logging:
     org.hibernate.SQL: debug
 
 jwt:
-  secret: "REDACTED"
+  secret: ${JWT_SECRET}
   access-token-validity: 3600000       # 1시간 (ms)
   refresh-token-validity: 604800000    # 7일 (ms)
 
 kakao:
-  client-id: "REDACTED"
+  client-id: ${KAKAO_CLIENT_ID}
   redirect-uri: "http://localhost:3000/auth/callback"
-  client-secret: "REDACTED"
+  client-secret: ${KAKAO_CLIENT_SECRET}
