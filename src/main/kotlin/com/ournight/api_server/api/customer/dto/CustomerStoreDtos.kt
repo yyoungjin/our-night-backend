@@ -3,7 +3,7 @@ package com.ournight.api_server.api.client.dto
 import java.util.UUID
 
 //주점 목록 조회용 DTO (가벼운 정보)
-data class ClientStoreSummaryResponse(
+data class CustomerStoreSummaryResponse(
     val id: UUID,
     val name: String,
     val description: String?,
@@ -14,7 +14,7 @@ data class ClientStoreSummaryResponse(
 )
 
 //주점 상세 조회용 DTO (상세 정보)
-data class ClientStoreDetailResponse(
+data class CustomerStoreDetailResponse(
     val id: UUID,
     val name: String,
     val description: String?,

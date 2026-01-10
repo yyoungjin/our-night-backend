@@ -11,7 +11,7 @@ import java.util.UUID
 
 @RestController
 @RequestMapping("/api/client/tables")
-class ClientTableController(
+class CustomerTableController(
     private val storeTableService: StoreTableService
 ) {
     @GetMapping("/{tableId}")

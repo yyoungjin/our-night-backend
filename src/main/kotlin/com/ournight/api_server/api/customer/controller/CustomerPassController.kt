@@ -1,4 +1,4 @@
 package com.ournight.api_server.api.client.controller
 
-class ClientPassController {
+class CustomerPassController {
 }

@@ -2,9 +2,7 @@ package com.ournight.api_server.api.client.controller
 
 import com.ournight.api_server.api.client.dto.AddCartItemRequest
 import com.ournight.api_server.api.client.dto.CartDto
-import com.ournight.api_server.api.client.dto.CartItemDto
 import com.ournight.api_server.api.client.dto.UpdateCartItemRequest
-import com.ournight.api_server.domain.order.repository.CartRepository
 import com.ournight.api_server.domain.order.service.CartService
 import com.ournight.api_server.domain.user.model.User
 import jakarta.validation.Valid
@@ -20,11 +18,10 @@ import org.springframework.web.bind.annotation.RequestHeader
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
 import java.util.UUID
-import kotlin.collections.emptyList
 
 @RestController
 @RequestMapping("/api/client/carts")
-class ClientCartController(
+class CustomerCartController(
     private val cartService: CartService,
 ) {
 

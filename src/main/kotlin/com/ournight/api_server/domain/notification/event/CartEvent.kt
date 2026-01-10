@@ -1,18 +1,12 @@
-package com.ournight.api_server.domain.order.event
+package com.ournight.api_server.domain.notification
 
 import java.util.UUID
 import com.fasterxml.jackson.databind.ObjectMapper
-import com.ournight.api_server.api.client.dto.CartDto
-import com.ournight.api_server.api.client.dto.CartItemDto
-import com.ournight.api_server.domain.order.repository.CartRepository
 import com.ournight.api_server.domain.order.service.CartService
 import org.slf4j.LoggerFactory
-import org.springframework.data.redis.core.RedisTemplate
 import org.springframework.data.redis.core.StringRedisTemplate
 import org.springframework.scheduling.annotation.Async
 import org.springframework.stereotype.Component
-import org.springframework.transaction.annotation.Propagation
-import org.springframework.transaction.annotation.Transactional
 import org.springframework.transaction.event.TransactionPhase
 import org.springframework.transaction.event.TransactionalEventListener
 

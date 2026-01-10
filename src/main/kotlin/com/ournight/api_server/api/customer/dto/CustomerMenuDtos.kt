@@ -3,7 +3,7 @@ package com.ournight.api_server.api.client.dto
 import java.math.BigDecimal
 import java.util.UUID
 
-data class ClientMenuDetailResponse(
+data class CustomerMenuDetailResponse(
     val id: UUID,
     val name: String,
     val price: BigDecimal,

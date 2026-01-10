@@ -18,7 +18,7 @@ import java.util.UUID
 
 @RestController
 @RequestMapping("/api/client/orders")
-class ClientOrderController(
+class CustomerOrderController(
     private val orderCommandService: OrderCommandService,
     private val orderQueryService: OrderQueryService
 ) {
