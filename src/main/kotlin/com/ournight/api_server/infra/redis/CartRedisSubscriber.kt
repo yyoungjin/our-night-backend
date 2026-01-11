@@ -1,7 +1,8 @@
 package com.ournight.api_server.infra.redis
 
 import com.fasterxml.jackson.databind.ObjectMapper
-import com.ournight.api_server.api.client.dto.CartDto
+import com.ournight.api_server.api.customer.dto.CartDto
+import com.ournight.api_server.domain.notification.event.CartUpdateEvent
 import org.springframework.data.redis.connection.Message
 import org.springframework.data.redis.connection.MessageListener
 import org.springframework.messaging.simp.SimpMessagingTemplate
@@ -18,16 +19,24 @@ class CartRedisSubscriber(
 
     override fun onMessage(message: Message, pattern: ByteArray?) {
         try {
+            // 1. Redis에서 온 메시지(JSON String) 읽기
             val bodyJson = String(message.body)
 
-            val cartDto = objectMapper.readValue(bodyJson, CartDto::class.java)
+            // 2. DTO로 변환
+            val event = objectMapper.readValue(bodyJson, CartUpdateEvent::class.java)
 
-            val destination = "/sub/tables/${cartDto.tableId}/cart"
+            // 3. 해당 테이블을 구독 중인 WebSocket 클라이언트들에게만 전송
+            val cartDto = event.payload
+
+            // Destination 생성
+            val destination = "/sub/tables/${event.tableId}/cart"
 
             messagingTemplate.convertAndSend(destination, cartDto)
 
+            log.info("Redis -> WebSocket Broadcast to $destination")
+
         } catch (e: Exception) {
-            log.error("Failed to handle Redis message: ${String(message.body)}", e)
+            log.error("Redis 메시지 처리 실패: ${String(message.body)}", e)
         }
     }
 }

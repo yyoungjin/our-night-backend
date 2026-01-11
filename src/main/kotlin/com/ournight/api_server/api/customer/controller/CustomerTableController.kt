@@ -1,4 +1,4 @@
-package com.ournight.api_server.api.client.controller
+package com.ournight.api_server.api.customer.controller
 
 import com.ournight.api_server.api.host.dto.StoreTableDetailResponse
 import com.ournight.api_server.domain.store.application.StoreTableService

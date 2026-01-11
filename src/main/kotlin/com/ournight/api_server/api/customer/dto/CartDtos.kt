@@ -1,4 +1,4 @@
-package com.ournight.api_server.api.client.dto
+package com.ournight.api_server.api.customer.dto
 
 import jakarta.validation.constraints.Min
 import java.math.BigDecimal
@@ -21,20 +21,19 @@ data class CartItemDto(
     val menuName: String,
     val price: BigDecimal,
     val quantity: Int,
-    val subTotal: BigDecimal, // price * quantity
-    val addedByUserId: UUID
+    val subTotal: BigDecimal // price * quantity
 )
 
 data class AddCartItemRequest(
     val tableId: UUID,
     val menuId: UUID,
-    @field:Min(value = 1, message = "수량은 1개 이상이어야 합니다.")
-    val quantity: Int
+    val storeId: UUID,
+    @field:Min(value = 1) val quantity: Int
 )
 
 data class UpdateCartItemRequest(
     val tableId: UUID,
     val menuId: UUID,
-    @field:Min(value = 0, message = "수량은 0개 이상이어야 합니다.")
-    val quantity: Int
+    val storeId: UUID,
+    val quantity: Int,
 )

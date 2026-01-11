@@ -1,7 +1,7 @@
 package com.ournight.api_server.domain.order.service
 
-import com.ournight.api_server.api.client.dto.OrderItemResponse
-import com.ournight.api_server.api.client.dto.OrderResponse
+import com.ournight.api_server.api.customer.dto.OrderItemResponse
+import com.ournight.api_server.api.customer.dto.OrderResponse
 import com.ournight.api_server.domain.order.repository.OrderRepository
 import org.springframework.transaction.annotation.Transactional
 import org.springframework.stereotype.Service

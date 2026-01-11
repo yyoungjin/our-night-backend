@@ -1,6 +1,6 @@
-package com.ournight.api_server.api.client.controller
+package com.ournight.api_server.api.customer.controller
 
-import com.ournight.api_server.api.client.dto.CustomerMenuDetailResponse
+import com.ournight.api_server.api.customer.dto.CustomerMenuDetailResponse
 import com.ournight.api_server.domain.store.application.StoreMenuService
 import com.ournight.api_server.domain.store.domain.MenuStatus
 import org.springframework.http.ResponseEntity

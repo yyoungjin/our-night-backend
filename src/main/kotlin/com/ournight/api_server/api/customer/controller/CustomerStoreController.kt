@@ -1,7 +1,7 @@
-package com.ournight.api_server.api.client.controller
+package com.ournight.api_server.api.customer.controller
 
-import com.ournight.api_server.api.client.dto.CustomerStoreDetailResponse
-import com.ournight.api_server.api.client.dto.CustomerStoreSummaryResponse
+import com.ournight.api_server.api.customer.dto.CustomerStoreDetailResponse
+import com.ournight.api_server.api.customer.dto.CustomerStoreSummaryResponse
 import com.ournight.api_server.domain.store.application.StoreService
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.GetMapping

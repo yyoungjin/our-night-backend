@@ -12,7 +12,7 @@ import org.springframework.transaction.event.TransactionalEventListener
 import java.util.UUID
 
 @Component
-class StoreNotificationPublisher(
+class PosNotificationPublisher(
     private val redisTemplate: StringRedisTemplate,
     private val objectMapper: ObjectMapper
 ) {

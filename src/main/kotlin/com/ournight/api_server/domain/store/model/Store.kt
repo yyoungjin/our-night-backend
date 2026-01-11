@@ -42,7 +42,7 @@ class Store(
 	@Column(nullable = false, length = 500)
 	var description: String = "",
 
-	@Enumerated(EnumType.STRING)
+	@Convert(converter = StoreCategoryConverter::class)
 	@Column(name = "type", nullable = false, length = 20)
 	var type: StoreType,
 
@@ -62,6 +62,9 @@ class Store(
 
 	@Column(name = "is_active", nullable = false)
 	var isActive: Boolean = true,
+
+	@Column("time_limit", nullable = false)
+	var timeLimit: Int = 120,
 
 	@Column(name = "created_at", nullable = false, updatable = false)
 	@CreationTimestamp

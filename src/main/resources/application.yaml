@@ -1,4 +1,6 @@
 spring:
+  profiles: # TODO: 나중에 지우기
+    active: stress, local
   application:
     name: api-server
   # 1. 데이터베이스 설정 (PostgreSQL)

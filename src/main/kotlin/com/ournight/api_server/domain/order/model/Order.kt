@@ -59,6 +59,11 @@ class Order(
 		this.orderItems.add(item)
 	}
 
+	fun addOrderItems(items: List<OrderItem>) {
+		this.orderItems.addAll(items)
+	}
+
+
 	fun approvePayment() {
 		if (this.status != OrderStatus.PENDING_PAYMENT) {
 			throw IllegalArgumentException("입금 대기 상태가 아닙니다.")

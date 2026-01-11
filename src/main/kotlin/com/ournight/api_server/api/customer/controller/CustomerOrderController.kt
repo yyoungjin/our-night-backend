@@ -1,7 +1,7 @@
-package com.ournight.api_server.api.client.controller
+package com.ournight.api_server.api.customer.controller
 
-import com.ournight.api_server.api.client.dto.OrderRequest
-import com.ournight.api_server.api.client.dto.OrderResponse
+import com.ournight.api_server.api.customer.dto.OrderRequest
+import com.ournight.api_server.api.customer.dto.OrderResponse
 import com.ournight.api_server.domain.order.service.OrderCommandService
 import com.ournight.api_server.domain.order.service.OrderQueryService
 import com.ournight.api_server.domain.user.model.User
@@ -17,12 +17,11 @@ import org.springframework.web.bind.annotation.RestController
 import java.util.UUID
 
 @RestController
-@RequestMapping("/api/client/orders")
+@RequestMapping("/api/customer/orders")
 class CustomerOrderController(
     private val orderCommandService: OrderCommandService,
     private val orderQueryService: OrderQueryService
 ) {
-
 
     @PostMapping
     fun createOrder(
@@ -32,7 +31,8 @@ class CustomerOrderController(
 
         val orderId = orderCommandService.createOrderFromCart(
             userId = user.id!!,
-            tableId = request.tableId
+            tableId = request.tableId,
+            storeId = request.storeId
         )
 
         val response = orderQueryService.getOrderDetails(orderId)

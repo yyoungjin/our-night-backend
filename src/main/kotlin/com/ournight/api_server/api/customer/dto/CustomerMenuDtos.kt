@@ -1,4 +1,4 @@
-package com.ournight.api_server.api.client.dto
+package com.ournight.api_server.api.customer.dto
 
 import java.math.BigDecimal
 import java.util.UUID

@@ -1,5 +1,6 @@
 package com.ournight.api_server.domain.store.domain
 
+import com.ournight.api_server.domain.store.service.StoreTableStatus
 import jakarta.persistence.*
 import org.hibernate.annotations.CreationTimestamp
 import org.hibernate.annotations.UpdateTimestamp
@@ -41,5 +42,28 @@ class StoreTable(
 	@Column(name = "qr_link", length = 500)
 	var qrLink: String? = null,
 
-)
+	@Column(name = "occupied_at")
+	var occupiedAt: LocalDateTime? = null,
+
+	@Enumerated(EnumType.STRING)
+	var status: StoreTableStatus = StoreTableStatus.VACANT,
+
+) {
+	fun isTimeExpired(): Boolean {
+		if (occupiedAt == null || store.timeLimit == 0) return false
+
+		val expirationTime = occupiedAt!!.plusMinutes(store.timeLimit.toLong())
+		return LocalDateTime.now().isAfter(expirationTime)
+	}
+
+	fun occupy() {
+		this.status = StoreTableStatus.OCCUPIED
+		this.occupiedAt = LocalDateTime.now()
+	}
+
+	fun clear() {
+		this.status = StoreTableStatus.VACANT
+		this.occupiedAt = null
+	}
+}
 

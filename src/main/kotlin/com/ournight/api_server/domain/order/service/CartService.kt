@@ -1,155 +1,157 @@
 package com.ournight.api_server.domain.order.service
 
-import com.ournight.api_server.api.client.dto.CartDto
-import com.ournight.api_server.api.client.dto.CartItemDto
-import com.ournight.api_server.domain.order.event.CartClearedEvent
-import com.ournight.api_server.domain.order.event.CartItemRemovedEvent
-import com.ournight.api_server.domain.order.event.CartItemUpdatedEvent
-import com.ournight.api_server.domain.order.repository.CartItemRepository
-import com.ournight.api_server.domain.order.repository.CartRepository
-import org.springframework.context.ApplicationEventPublisher
+import com.ournight.api_server.api.customer.dto.CartDto
+import com.ournight.api_server.api.customer.dto.CartItemDto
+import com.ournight.api_server.domain.notification.event.CartUpdateEvent
+import com.ournight.api_server.domain.order.repository.CachedMenuDto
+import com.ournight.api_server.domain.order.repository.CartRedisRepository
 import org.springframework.stereotype.Service
-import org.springframework.transaction.annotation.Transactional
 import com.ournight.api_server.domain.store.dao.StoreMenuRepository
-import com.ournight.api_server.domain.store.domain.MenuStatus
-import com.ournight.api_server.global.annotation.Idempotent
 import java.math.BigDecimal
 import java.util.UUID
 
 @Service
 class CartService(
-    private val cartRepository: CartRepository,
-    private val cartItemRepository: CartItemRepository,
-    private val cartCreationService: CartCreationService,
+    private val cartRedisRepository: CartRedisRepository,
     private val storeMenuRepository: StoreMenuRepository,
-    private val eventPublisher: ApplicationEventPublisher,
 ) {
-    @Transactional
-    @Idempotent(key = "#requestId", ttlSeconds = 5)
-    fun addItemToCart(tableId: UUID, menuId: UUID, quantity: Int, userId: UUID, requestId: String) {
-        // 0. [Pass 검증] TODO: 이 유저가 유효한 입장권을 가지고 있는가?
 
-        // 1. [Fetch Join] 메뉴와 가게 정보를 한 번에 조회하여 상태 검증
-        val menu = storeMenuRepository.findByIdWithStore(menuId)
-            ?: throw IllegalArgumentException("존재하지 않는 메뉴입니다.")
-
-        // 2. [Business Logic] 판매 가능 여부 체크
-        if (menu.status == MenuStatus.SOLD_OUT) {
-            throw IllegalStateException("품절된 메뉴입니다.")
-        }
-        if (!menu.store.isActive) {
-            throw IllegalStateException("현재 주문이 불가능한 가게입니다.")
-        }
-
-        // 3. 장바구니 조회 (없으면 생성)
-        val cart = cartCreationService.getOrCreateCart(tableId)
-
-        // 4. Native Upsert 실행
-        val updatedQuantity = cartItemRepository.upsertItem(
-            id = UUID.randomUUID(),
-            cartId = cart.id!!,
-            menuId = menuId,
-            quantity = quantity,
-            userId = userId
-        )
-
-        // 4. 이벤트 발행
-        eventPublisher.publishEvent(
-            CartItemUpdatedEvent(
-                tableId = tableId,
-                cartId = cart.id!!,
-                menuId = menuId,
-                quantity = updatedQuantity
-            )
-        )
-    }
-
-
-    @Transactional
-    fun updateItemQuantity(tableId: UUID, menuId: UUID, quantity: Int) {
-        // 수량이 0 이하면 삭제 로직으로 위임
-        if (quantity <= 0) {
-            removeItemFromCart(tableId, menuId)
-            return
-        }
-
-        val cart = cartRepository.findByTableId(tableId)
-            ?: throw IllegalArgumentException("장바구니가 존재하지 않습니다.")
-
-        val updatedQuantity = cartItemRepository.updateQuantity(cart.id!!, menuId, quantity)
-            ?: throw IllegalArgumentException("해당 메뉴가 장바구니에 없습니다.")
-
-        eventPublisher.publishEvent(
-            CartItemUpdatedEvent(
-                tableId = tableId,
-                cartId = cart.id!!,
-                menuId = menuId,
-                quantity = updatedQuantity
-            )
-        )
-    }
-
-    @Transactional
-    fun removeItemFromCart(tableId: UUID, menuId: UUID) {
-        val cart = cartRepository.findByTableId(tableId) ?: return
-
-        cartItemRepository.deleteItem(cart.id!!, menuId)
-
-        eventPublisher.publishEvent(
-            CartItemRemovedEvent(
-                tableId = tableId,
-                cartId = cart.id!!,
-                menuId = menuId
-            )
-        )
-    }
-
-    @Transactional
-    fun clearCart(tableId: UUID) {
-        val cart = cartRepository.findByTableId(tableId) ?: return
-
-        cartItemRepository.clearCart(cart.id!!)
-
-        eventPublisher.publishEvent(CartClearedEvent(tableId, cart.id!!))
-    }
-
-    @Transactional(readOnly = true)
     fun getCart(tableId: UUID): CartDto {
-        // 1. 장바구니 조회
-        val cart = cartRepository.findByTableIdWithItems(tableId) ?: return CartDto.empty(tableId)
+        // 1. Redis에서 장바구니 아이템(ID, 수량) 가져오기
+        val cartItemsMap = cartRedisRepository.getCartItems(tableId) // Map<String(MenuId), Int(Qty)>
 
-        if (cart.items.isEmpty()) {
-            return CartDto.empty(tableId)
+        if (cartItemsMap.isEmpty()) {
+            return CartDto(tableId = tableId, items = emptyList(), totalPrice = BigDecimal.ZERO)
         }
 
-        // 2. 메뉴 정보 일괄 조회
-        val menuIds = cart.items.map { it.menuId }
-        val menus = storeMenuRepository.findAllById(menuIds)
-            .associateBy { it.id }
+        // 2. 메뉴 상세 정보 조회 (Redis Cache 먼저 확인)
+        val menuIds = cartItemsMap.keys.map { UUID.fromString(it) }
+        val cachedMenus = cartRedisRepository.getCachedMenus(menuIds) // List<CachedMenuDto?> (순서 보장됨)
 
-        // 3. DTO 변환 및 데이터 조합
-        var totalPrice = BigDecimal.ZERO
-        val itemDtos = cart.items.mapNotNull { item ->
-            val menu = menus[item.menuId]
-            if (menu == null) return@mapNotNull null // 메뉴가 삭제된 경우 제외
+        // 3. 캐시에 없는(null인) 메뉴만 골라서 DB 조회
+        val cachedMenuMap = cachedMenus.filterNotNull().associateBy { it.menuId }
+        val missingMenuIds = menuIds.filter { !cachedMenuMap.containsKey(it) }
 
-            val subTotal = menu.salePrice.multiply(BigDecimal(item.quantity))
-            totalPrice = totalPrice.add(subTotal)
+        val finalMenuMap = if (missingMenuIds.isNotEmpty()) {
+            val dbMenus = storeMenuRepository.findAllById(missingMenuIds)
+            val newCachedMenus = dbMenus.map { CachedMenuDto(it.id!!, it.name, it.salePrice) }
+
+            // 캐시 저장
+            cartRedisRepository.cacheMenus(newCachedMenus)
+
+            cachedMenuMap + newCachedMenus.associateBy { it.menuId }
+        } else {
+            cachedMenuMap
+        }
+
+        // 3. DTO 조립
+        val cartItemDtos = menuIds.mapNotNull { menuId ->
+            val menuInfo = finalMenuMap[menuId] ?: return@mapNotNull null
+            val quantity = cartItemsMap[menuId.toString()] ?: 0
+            val subTotal = menuInfo.price.multiply(java.math.BigDecimal(quantity))
 
             CartItemDto(
-                menuId = item.menuId,
-                menuName = menu.name,
-                price = menu.salePrice,
-                quantity = item.quantity,
-                subTotal = subTotal,
-                addedByUserId = item.addedByUserId
+                menuId = menuId,
+                menuName = menuInfo.name,
+                price = menuInfo.price,
+                quantity = quantity,
+                subTotal = subTotal
             )
         }
 
         return CartDto(
-            tableId = cart.tableId,
-            items = itemDtos,
-            totalPrice = totalPrice
+            tableId = tableId,
+            items = cartItemDtos,
+            totalPrice = cartItemDtos.fold(java.math.BigDecimal.ZERO) { acc, item -> acc.add(item.subTotal) }
         )
+    }
+
+    // 장바구니 담기
+    fun addItemToCart(
+        tableId: UUID,
+        storeId: UUID,
+        menuId: UUID,
+        quantity: Int,
+        requestId: String,
+        clientTimestamp: Long
+    ) {
+        // 1. 멱등성 체크
+        if (!cartRedisRepository.checkAndSetIdempotency(requestId)) {
+            return
+        }
+
+        applyQuantityChange(tableId, storeId, menuId, quantity, clientTimestamp)
+    }
+
+    /**
+     * 수량 변경
+     * request.quantity가 +1이면 1개 증가, -1이면 1개 감소.
+     * 0 이하면 Lua Script 내부에서 알아서 삭제됨.
+     */
+    fun updateItemQuantity(
+        tableId: UUID,
+        storeId: UUID,
+        menuId: UUID,
+        delta: Int,
+        clientTimestamp: Long
+    ) {
+        applyQuantityChange(tableId, storeId, menuId, delta, clientTimestamp)
+    }
+
+    fun removeItemFromCart(tableId: UUID, storeId: UUID, menuId: UUID, clientTimestamp: Long) {
+        cartRedisRepository.removeItem(tableId, menuId, clientTimestamp)
+        publishCartUpdate(tableId, storeId)
+    }
+
+    fun clearCart(tableId: UUID, storeId: UUID, clientTimestamp: Long) {
+        cartRedisRepository.clearCart(tableId, clientTimestamp)
+        publishCartUpdate(tableId, storeId)
+    }
+
+    private fun applyQuantityChange(
+        tableId: UUID,
+        storeId: UUID,
+        menuId: UUID,
+        delta: Int,
+        clientTimestamp: Long
+    ) {
+        // 1. Redis Lua Script 실행 (타임스탬프 Guard 포함)
+        cartRedisRepository.modifyQuantity(tableId, menuId, delta, clientTimestamp)
+
+        // 2. 변경된 상태 WebSocket 전파 (Topic: storeId 기준)
+        publishCartUpdate(tableId, storeId)
+    }
+
+    private fun publishCartUpdate(tableId: UUID, storeId: UUID) {
+        // 변경 후 전체 장바구니 상태 조회 (캐시 적용된 getCart 재사용)
+        val updatedCartDto = getCart(tableId)
+
+        val event = CartUpdateEvent(
+            tableId = tableId,
+            payload = updatedCartDto
+        )
+        // Redis Pub/Sub으로 바로 쏘기
+        cartRedisRepository.publishEvent(storeId, event)
+    }
+
+
+    /**
+     * 테이블 오픈 시 호출: Redis 키 생성 및 TTL 설정
+     */
+    fun initializeSession(tableId: UUID, storeTimeLimitMinutes: Int) {
+        // 기존 데이터 확실히 날리기
+        cartRedisRepository.clearCart(tableId, System.currentTimeMillis())
+
+        // TTL 설정: 비즈니스 제한 시간 + 30분 버퍼 (정리 시간 고려)
+        val ttlMinutes = storeTimeLimitMinutes.toLong()
+
+        cartRedisRepository.createEmptyCartWithTtl(tableId, ttlMinutes)
+    }
+
+    /**
+     * 테이블 정리 시 호출: 데이터 즉시 삭제
+     */
+    fun clearCartSession(tableId: UUID) {
+        cartRedisRepository.clearCart(tableId, System.currentTimeMillis())
     }
 }

@@ -1,4 +1,4 @@
-package com.ournight.api_server.api.client.dto
+package com.ournight.api_server.api.customer.dto
 
 import com.ournight.api_server.domain.order.model.OrderStatus
 import java.math.BigDecimal
@@ -7,6 +7,7 @@ import java.util.UUID
 
 data class OrderRequest (
     val tableId: UUID,
+    val storeId: UUID,
     val items: List<OrderItemDto>,
 )
 

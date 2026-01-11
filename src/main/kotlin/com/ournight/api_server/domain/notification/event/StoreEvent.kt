@@ -1,4 +1,4 @@
-package com.ournight.api_server.domain.notification
+package com.ournight.api_server.domain.notification.event
 
 import java.math.BigDecimal
 import java.util.UUID

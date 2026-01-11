@@ -1,21 +1,28 @@
 package com.ournight.api_server.domain.order.service
 
-import com.ournight.api_server.api.client.dto.OrderItemDto
+import com.ournight.api_server.domain.notification.event.CookingRequestedEvent
+import com.ournight.api_server.domain.notification.event.PaymentVerificationNeededEvent
+import com.ournight.api_server.domain.notification.event.ServingRequestedEvent
 import com.ournight.api_server.domain.order.domain.Order
 import com.ournight.api_server.domain.order.domain.OrderItem
 import com.ournight.api_server.domain.order.model.OrderItemStatus
 import com.ournight.api_server.domain.order.model.OrderStatus
 import com.ournight.api_server.domain.order.repository.OrderItemRepository
 import com.ournight.api_server.domain.order.repository.OrderRepository
+import com.ournight.api_server.domain.store.application.StoreTableService
 import com.ournight.api_server.domain.store.dao.StoreMenuRepository
 import com.ournight.api_server.domain.store.dao.StoreTableRepository
 import com.ournight.api_server.domain.store.domain.MenuStatus
+import org.springframework.context.ApplicationEventPublisher
+import org.springframework.data.redis.core.RedisTemplate
+import org.springframework.data.redis.core.StringRedisTemplate
 import org.springframework.orm.ObjectOptimisticLockingFailureException
 import org.springframework.retry.annotation.Backoff
 import org.springframework.retry.annotation.Retryable
 import org.springframework.transaction.annotation.Transactional
 import org.springframework.stereotype.Service
 import java.math.BigDecimal
+import java.time.Duration
 import java.util.UUID
 
 @Service
@@ -25,79 +32,98 @@ class OrderCommandService(
     private val orderRepository: OrderRepository,
     private val orderItemRepository: OrderItemRepository,
     private val storeTableRepository: StoreTableRepository,
-    private val storeMenuRepository: StoreMenuRepository
-    //private val passRepository: PassRepository
+    private val storeTableService: StoreTableService,
+    private val storeMenuRepository: StoreMenuRepository,
+    private val eventPublisher: ApplicationEventPublisher,
+    private val redisTemplate: StringRedisTemplate,
 ) {
 
-    fun createOrderFromCart(userId: UUID, tableId: UUID): UUID {
-        // 0. [Pass 검증] TODO: 이 유저가 유효한 입장권을 가지고 있는가?
+    fun createOrderFromCart(userId: UUID, tableId: UUID, storeId: UUID): UUID {
 
-        // 1. [Cart 조회] 현재 테이블의 장바구니 내역 조회
-
-        val cartDto = cartService.getCart(tableId)
-
-        if (cartDto.items.isEmpty()) {
-            throw IllegalArgumentException("장바구니가 비어있어 주문할 수 없습니다.")
+        val lockKey = "order:lock:$tableId"
+        val acquired = redisTemplate.opsForValue().setIfAbsent(lockKey, "locked", Duration.ofSeconds(5))
+        if (acquired != true) {
+            throw IllegalStateException("현재 다른 사용자가 주문을 처리 중입니다. 잠시 후 다시 시도해주세요.")
         }
+        try {
+            // TODO: [Pass 검증] 유저가 유효한 입장권을 가지고 있는지 확인 (PassService 호출)
+            // validateUserPass(userId)
 
-        // 2. [Store & Table 검증]
-        val storeTable = storeTableRepository.findById(tableId)
-            .orElseThrow { IllegalStateException("Table $tableId not found") }
-        val store = storeTable.store
-
-        if (!store.isActive) {
-            throw IllegalArgumentException("현재 영업 중인 매장이 아닙니다.")
-        }
-
-        // 3. [Order 객체 생성] 초기 상태
-        val order = Order(
-            userId = userId,
-            store = store,
-            storeTable = storeTable,
-            status = OrderStatus.PENDING_PAYMENT
-        )
-
-        // 4. [CartItem -> OrderItem 변환] 및 재고/가격 검증
-        val menuIds = cartDto.items.map { it.menuId }.distinct()
-        val menus = storeMenuRepository.findAllById(menuIds).associateBy { it.id }
-
-        var calculatedTotalAmount = BigDecimal.ZERO
-
-        cartDto.items.forEach { cartItem ->
-            val menu = menus[cartItem.menuId]
-                ?: throw IllegalArgumentException("메뉴 정보가 변경되었습니다. 다시 담아주세요.")
-
-            // 품절 체크
-            if (menu.status != MenuStatus.ON_SALE) {
-                throw IllegalStateException("메뉴 '${menu.name}'은(는) 품절되어 주문할 수 없습니다.")
+            // 1. [Cart 조회] Redis에서 장바구니 조회
+            val cartDto = cartService.getCart(tableId)
+            if (cartDto.items.isEmpty()) {
+                throw IllegalArgumentException("장바구니가 비어있어 주문할 수 없습니다.")
             }
 
-            val currentPrice = BigDecimal.valueOf(menu.salePrice.toLong())
+            // 2. [Store & Table 검증]
+            storeTableService.validateTableStatusForOrder(tableId)
 
-            // 주문 총액 계산
-            calculatedTotalAmount = calculatedTotalAmount.add(
-                currentPrice.multiply(BigDecimal(cartItem.quantity))
+            val storeTable = storeTableRepository.findById(tableId).get()
+            if (storeTable.store.id != storeId) {
+                throw IllegalArgumentException("잘못된 매장 요청입니다.")
+            }
+
+            // 3. [Price & Stock Verification]
+            // 장바구니에 담긴 시점의 가격/상태와 현재 DB 상태 비교 (중요!)
+            val menuIds = cartDto.items.map { it.menuId }.distinct()
+            val dbMenus = storeMenuRepository.findAllById(menuIds).associateBy { it.id }
+
+            var calculatedTotalAmount = BigDecimal.ZERO
+            val orderItems = mutableListOf<OrderItem>()
+
+            // Order 객체 생성 (아직 저장 안함)
+            val order = Order(
+                userId = userId,
+                store = storeTable.store,
+                storeTable = storeTable,
+                status = OrderStatus.PENDING_PAYMENT
             )
 
-            // OrderItem 생성
-            val orderItem = OrderItem(
-                order = order,
-                menu = menu,
-                quantity = cartItem.quantity,
-                name = menu.name,
-                price = currentPrice
-            )
-            order.addOrderItem(orderItem)
+            cartDto.items.forEach { cartItem ->
+                val dbMenu = dbMenus[cartItem.menuId]
+                    ?: throw IllegalArgumentException("메뉴 정보가 변경되었습니다(삭제됨). 장바구니를 새로고침 해주세요.")
+
+                // A. 품절 체크
+                if (dbMenu.status != MenuStatus.ON_SALE) {
+                    throw IllegalStateException("메뉴 '${dbMenu.name}'은(는) 현재 주문할 수 없는 상태(${dbMenu.status})입니다.")
+                }
+
+                // B. 가격 변동 체크 (Redis Cart Price vs DB Price)
+                // 정책: 가격이 다르면 주문 거부 -> 사용자에게 재담기 유도
+                if (cartItem.price.compareTo(dbMenu.salePrice) != 0) {
+                    throw IllegalStateException("메뉴 '${dbMenu.name}'의 가격이 변경되었습니다. 장바구니를 비우고 다시 담아주세요.")
+                }
+
+                // 총액 계산
+                val lineTotal = dbMenu.salePrice.multiply(BigDecimal(cartItem.quantity))
+                calculatedTotalAmount = calculatedTotalAmount.add(lineTotal)
+
+                // OrderItem 생성
+                val orderItem = OrderItem(
+                    order = order,
+                    menu = dbMenu,
+                    quantity = cartItem.quantity,
+                    name = dbMenu.name,
+                    price = dbMenu.salePrice
+                )
+                orderItems.add(orderItem)
+            }
+
+            // 4. [주문 저장]
+            order.addOrderItems(orderItems) // 연관관계 편의 메서드 가정
+            order.totalAmount = calculatedTotalAmount
+            val savedOrder = orderRepository.save(order)
+
+            // 5. [장바구니 비우기]
+            // 주문이 정상적으로 DB에 들어갔을 때만 Redis 장바구니 삭제
+            cartService.clearCart(tableId, storeId, System.currentTimeMillis())
+
+            return savedOrder.id!!
+
+        } finally {
+            // 락 해제
+            redisTemplate.delete(lockKey)
         }
-
-        // 5. [주문 저장]
-        order.totalAmount = calculatedTotalAmount
-        val savedOrder = orderRepository.save(order)
-
-        // 6. [장바구니 비우기 (중요)]
-        cartService.clearCart(tableId)
-
-        return savedOrder.id!!
     }
 
 
@@ -105,10 +131,21 @@ class OrderCommandService(
         val order = orderRepository.findById(orderId)
             .orElseThrow { IllegalArgumentException("주문을 찾을 수 없습니다.") }
 
+        if (order.status != OrderStatus.PENDING_PAYMENT) {
+            throw IllegalStateException("입금 확인 요청을 할 수 없는 상태입니다.")
+        }
+
         order.markPaymentVerifying()
 
-        // TODO: 홀 스탭에게 알림 이벤트 발행 (SSE/Socket)
-        // eventPublisher.publishEvent(OrderPaymentVerifiedEvent(orderId, order.storeTable.id))
+        // TODO: 홀 스탭에게 알림 이벤트 발행
+        eventPublisher.publishEvent(
+            PaymentVerificationNeededEvent(
+                storeId = order.store.id!!,
+                orderId = order.id!!,
+                tableNumber = order.storeTable.tableNumber.toString(),
+                totalAmount = order.totalAmount
+            )
+        )
     }
 
     fun confirmOrder(orderId: UUID) {
@@ -123,6 +160,17 @@ class OrderCommandService(
 
         if (instantServeItems.isNotEmpty()) {
             // TODO: 주방 스탭에게 "신규 주문 접수" 알림 발행
+            val cookItems = order.orderItems.filter { it.status == OrderItemStatus.COOKING } // 상태 로직 확인 필요
+            cookItems.forEach { item ->
+                eventPublisher.publishEvent(
+                    CookingRequestedEvent(
+                        storeId = order.store.id!!,
+                        orderId = order.id!!,
+                        menuName = item.name,
+                        quantity = item.quantity
+                    )
+                )
+            }
         }
 
     }
@@ -141,6 +189,16 @@ class OrderCommandService(
         item.completeCooking()
 
         // TODO: 홀 스탭에게 "T-N번 테이블 [메뉴명] 조리 완료" 알림 발행
+
+        val order = item.order
+        eventPublisher.publishEvent(
+            ServingRequestedEvent(
+                storeId = order.store.id!!,
+                orderId = order.id!!,
+                menuName = item.name,
+                tableNumber = order.storeTable.tableNumber.toString()
+            )
+        )
     }
 
     @Transactional
@@ -161,4 +219,6 @@ class OrderCommandService(
 
         // dirty checking으로 인해 item과 order의 변경사항이 자동 저장됨
     }
+
+
 }

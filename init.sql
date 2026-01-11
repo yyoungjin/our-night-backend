@@ -1,48 +1,60 @@
--- init.sql
-
--- 1. Users 테이블 생성 및 데이터 주입
+-- 1. Users 테이블 생성
 CREATE TABLE IF NOT EXISTS users (
                                      id UUID PRIMARY KEY,
+                                     kakao_id BIGINT,
+                                     nickname VARCHAR(255),
                                      name VARCHAR(255),
-    email VARCHAR(255),
-    role VARCHAR(50),
-    created_at TIMESTAMP,
-    updated_at TIMESTAMP
-    );
+                                     email VARCHAR(255),
+                                     role VARCHAR(50),
+                                     created_at TIMESTAMP DEFAULT NOW(),
+                                     updated_at TIMESTAMP DEFAULT NOW()
+);
 
-INSERT INTO users (id, name, email, role, created_at, updated_at)
+INSERT INTO users (id, kakao_id, nickname, name, email, role)
 VALUES
-    ('4edc49c0-3ad2-4699-ba45-6d83068efc66', '테스트유저', 'test@test.com', 'USER', NOW(), NOW())
-    ON CONFLICT (id) DO NOTHING;
+    ('4edc49c0-3ad2-4699-ba45-6d83068efc66', 123456789, '테스트닉', '테스트유저', 'test@test.com', 'USER')
+ON CONFLICT (id) DO NOTHING;
 
 
--- 2. Store & Menu 테이블 생성
+-- 2. Stores 테이블 생성
 CREATE TABLE IF NOT EXISTS stores (
                                       id UUID PRIMARY KEY,
-                                      name VARCHAR(255),
-    is_active BOOLEAN,
-    created_at TIMESTAMP,
-    updated_at TIMESTAMP
-    );
+                                      user_id UUID NOT NULL,
+                                      venue_id UUID,
+                                      name VARCHAR(255) NOT NULL,
+                                      description TEXT DEFAULT '',
+                                      type VARCHAR(50) DEFAULT 'DEFAULT',
+                                      bank_name VARCHAR(50) DEFAULT '',
+                                      account_number VARCHAR(50) DEFAULT '',
+                                      is_active BOOLEAN DEFAULT true,
+                                      created_at TIMESTAMP DEFAULT NOW(),
+                                      updated_at TIMESTAMP DEFAULT NOW(),
+                                      CONSTRAINT fk_user FOREIGN KEY (user_id) REFERENCES users(id)
+);
 
+INSERT INTO stores (id, user_id, name, is_active)
+VALUES
+    ('11111111-1111-1111-1111-111111111111', '4edc49c0-3ad2-4699-ba45-6d83068efc66', '테스트가게', true)
+ON CONFLICT (id) DO NOTHING;
+
+
+-- 3. Store_Menus 테이블 생성
 CREATE TABLE IF NOT EXISTS store_menus (
                                            id UUID PRIMARY KEY,
-                                           store_id UUID,
-                                           name VARCHAR(255),
-    sale_price DECIMAL(19, 2),
-    status VARCHAR(50),
-    created_at TIMESTAMP,
-    updated_at TIMESTAMP
-    );
+                                           store_id UUID NOT NULL,
+                                           name VARCHAR(255) NOT NULL,
+                                           sale_price DECIMAL(19, 2) DEFAULT 0,
+                                           status VARCHAR(50) DEFAULT 'ON_SALE',
+                                           is_recommended BOOLEAN DEFAULT false,
+                                           is_unlimited BOOLEAN DEFAULT false,
+                                           requires_cooking BOOLEAN DEFAULT false,
+                                           sequence INT DEFAULT 0,
+                                           created_at TIMESTAMP DEFAULT NOW(),
+                                           updated_at TIMESTAMP DEFAULT NOW(),
+                                           CONSTRAINT fk_store FOREIGN KEY (store_id) REFERENCES stores(id)
+);
 
--- 테스트용 가게 (ID: gen_random_uuid()를 쓰거나 고정 UUID 사용)
-INSERT INTO stores (id, name, is_active, created_at, updated_at)
+INSERT INTO store_menus (id, store_id, name, sale_price, status)
 VALUES
-    ('11111111-1111-1111-1111-111111111111', '테스트가게', true, NOW(), NOW())
-    ON CONFLICT (id) DO NOTHING;
-
--- 테스트용 메뉴 (ID: 22222222-2222-2222-2222-222222222222) 
-INSERT INTO store_menus (id, store_id, name, sale_price, status, created_at, updated_at)
-VALUES
-    ('22222222-2222-2222-2222-222222222222', '11111111-1111-1111-1111-111111111111', '테스트메뉴', 10000, 'ON_SALE', NOW(), NOW())
-    ON CONFLICT (id) DO NOTHING;
+    ('22222222-2222-2222-2222-222222222222', '11111111-1111-1111-1111-111111111111', '테스트메뉴', 10000, 'ON_SALE')
+ON CONFLICT (id) DO NOTHING;
