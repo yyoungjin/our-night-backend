@@ -23,11 +23,12 @@ export const options = {
     },
 };
 
+// 테스트에 사용할 더미 데이터 (실제 DB에 존재하는 ID로 교체 필요)
 const VALID_MENU_ID = '22222222-2222-2222-2222-222222222222';
 
 export default function () {
     // 1. 가상 유저 데이터 생성
-    const tableId = uuidv4();
+    const tableId = uuidv4(); // 매번 새로운 테이블 ID (또는 미리 정의된 3000개 중 하나)
     const userId = uuidv4();
     const requestId = uuidv4(); // 멱등성 키
     const TOKEN = 'Bearer REDACTED_JWT';
@@ -45,7 +46,8 @@ export default function () {
         headers: {
             'Content-Type': 'application/json',
             'Authorization': TOKEN,
-            'Idempotency-Key': requestId
+            'Idempotency-Key': requestId,
+            'X-User-Id': userId
         },
         tags: {
             name: 'AddItemToCart',
@@ -54,6 +56,11 @@ export default function () {
 
     // 3. API 호출 (장바구니 담기)
     const res = http.post('http://localhost:8080/api/customer/carts/items', payload, params);
+
+    if (res.status !== 200) {
+        console.error(`❌ Error Status: ${res.status}`);
+        console.error(`❌ Error Body: ${res.body}`);
+    }
 
     // 4. 검증
     check(res, {

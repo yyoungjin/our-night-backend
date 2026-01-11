@@ -21,20 +21,15 @@ class SecurityConfig(
             .csrf { it.disable() }
             .sessionManagement { it.sessionCreationPolicy(SessionCreationPolicy.STATELESS) }
             .authorizeHttpRequests {
-                // 1. 인증(Auth) 관련은 모두 허용
                 it.requestMatchers("/api/auth/**").permitAll()
+
+                it.requestMatchers("/api/notifications/pos/subscribe").permitAll()
 
                 it.requestMatchers(
                     "/swagger-ui/**",
                     "/swagger-ui.html",
                     "/v3/api-docs/**"
                 ).permitAll()
-
-//                // 2. 팝업주점 기본 정보(상세 페이지)는 누구나 조회 가능
-//                it.requestMatchers(HttpMethod.GET, "/api/stores/{storeId}").permitAll()
-//
-//                // 3. 팝업주점 현황은 인증된 유저만 가능
-//                it.requestMatchers(HttpMethod.GET, "/api/stores/{storeId}/status").authenticated()
 
                 // 그 외 모든 요청 인증 필요
                 it.anyRequest().authenticated()

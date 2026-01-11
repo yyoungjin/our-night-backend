@@ -36,3 +36,7 @@ kakao:
   client-id: ${KAKAO_CLIENT_ID}
   redirect-uri: "http://localhost:3000/auth/callback"
   client-secret: ${KAKAO_CLIENT_SECRET}
+
+app:
+  client:
+    base-url: http://localhost:3000
