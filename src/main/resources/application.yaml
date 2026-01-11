@@ -6,8 +6,8 @@ spring:
   # 1. 데이터베이스 설정 (PostgreSQL)
   datasource:
     url: jdbc:postgresql://localhost:5432/postgres
-    username: ${DB_USERNAME}   # docker-compose에서 설정한 ID
-    password: ${DB_PASSWORD}    # docker-compose에서 설정한 PW
+    username: ${DB_USERNAME}     # docker-compose에서 설정한 ID
+    password: ${DB_PASSWORD}     # docker-compose에서 설정한 PW
     driver-class-name: org.postgresql.Driver
   # 2. JPA (ORM) 설정
   jpa:
