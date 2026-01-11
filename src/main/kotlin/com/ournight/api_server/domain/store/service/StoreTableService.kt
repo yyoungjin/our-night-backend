@@ -19,10 +19,6 @@ import org.springframework.transaction.annotation.Transactional
 import java.time.LocalDateTime
 import java.util.UUID
 
-/**
- * 테이블을 열어주는 것"이 아니라,
- * 손님이 다 먹고 나갔을 때 "테이블을 다시 빈 상태(VACANT)로 초기화"하여 다음 손님이 QR을 찍었을 때 새로운 세션이 시작되게 만드는 것으로 한정
- * */
 @Service
 @Transactional(readOnly = true)
 class StoreTableService(
@@ -92,7 +88,7 @@ class StoreTableService(
 		)
 	}
 
-	// [Client용] QR 스캔 후 초기 진입 (무거운 정보: 가게+메뉴+테이블)
+	// [customer용] QR 스캔 후 초기 진입 (무거운 정보: 가게+메뉴+테이블)
 
 	@Transactional
 	fun getStoreTableDetail(tableId: UUID): StoreTableDetailResponse {
