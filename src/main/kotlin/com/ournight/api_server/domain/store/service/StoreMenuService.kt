@@ -16,8 +16,6 @@ class StoreMenuService(
 	private val storeMenuRepository: StoreMenuRepository,
 	private val storeRepository: StoreRepository
 ) {
-
-
 	@Transactional
 	fun createMenu(storeId: UUID, request: StoreMenuCreateRequest): StoreMenu? {
 		val store = storeRepository.findById(storeId).orElse(null) ?: return null
@@ -61,6 +59,8 @@ class StoreMenuService(
 			false
 		}
 	}
+
+
 	fun getMenusByStoreId(storeId: UUID): List<StoreMenu> {
 		return storeMenuRepository.findByStoreId(storeId)
 	}

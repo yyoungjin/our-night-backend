@@ -44,11 +44,11 @@ class CartService(
             cachedMenuMap
         }
 
-        // 3. DTO 조립
+        // 4. dto
         val cartItemDtos = menuIds.mapNotNull { menuId ->
             val menuInfo = finalMenuMap[menuId] ?: return@mapNotNull null
             val quantity = cartItemsMap[menuId.toString()] ?: 0
-            val subTotal = menuInfo.price.multiply(java.math.BigDecimal(quantity))
+            val subTotal = menuInfo.price.multiply(BigDecimal(quantity))
 
             CartItemDto(
                 menuId = menuId,
@@ -62,7 +62,7 @@ class CartService(
         return CartDto(
             tableId = tableId,
             items = cartItemDtos,
-            totalPrice = cartItemDtos.fold(java.math.BigDecimal.ZERO) { acc, item -> acc.add(item.subTotal) }
+            totalPrice = cartItemDtos.fold(BigDecimal.ZERO) { acc, item -> acc.add(item.subTotal) }
         )
     }
 

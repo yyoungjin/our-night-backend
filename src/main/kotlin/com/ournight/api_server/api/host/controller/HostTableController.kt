@@ -1,7 +1,7 @@
-package com.ournight.api_server.api.host.controller.host
+package com.ournight.api_server.api.host.controller
 
+import com.ournight.api_server.api.host.dto.HostStoreTableResponse
 import com.ournight.api_server.api.host.dto.StoreTableCreateRequest
-import com.ournight.api_server.api.host.dto.StoreTableResponse
 import com.ournight.api_server.api.host.dto.StoreTableUpdateRequest
 import com.ournight.api_server.domain.store.application.StoreTableService
 import org.springframework.http.HttpStatus
@@ -13,7 +13,6 @@ import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.PutMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
-import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
 import java.util.UUID
 
@@ -23,11 +22,11 @@ class HostTableController(
     private val storeTableService: StoreTableService
 ) {
     @PostMapping
-    fun createStoreTable(@RequestBody request: StoreTableCreateRequest): ResponseEntity<StoreTableResponse> {
+    fun createStoreTable(@RequestBody request: StoreTableCreateRequest): ResponseEntity<HostStoreTableResponse> {
         val table = storeTableService.createStoreTable(request) ?: return ResponseEntity.notFound().build()
 
         return ResponseEntity.status(HttpStatus.CREATED).body(
-            StoreTableResponse(table.id!!, table.tableNumber, table.capacity, table.qrLink)
+            HostStoreTableResponse(table.id!!, table.tableNumber, table.capacity, table.status.name, table.qrLink)
         )
     }
 
@@ -35,18 +34,18 @@ class HostTableController(
     fun updateStoreTable(
         @PathVariable tableId: UUID,
         @RequestBody request: StoreTableUpdateRequest
-    ): ResponseEntity<StoreTableResponse> {
+    ): ResponseEntity<HostStoreTableResponse> {
         val table = storeTableService.updateStoreTable(tableId, request) ?: return ResponseEntity.notFound().build()
 
         return ResponseEntity.ok(
-            StoreTableResponse(table.id!!, table.tableNumber, table.capacity, table.qrLink)
+            HostStoreTableResponse(table.id!!, table.tableNumber, table.capacity, table.status.name, table.qrLink)
         )
     }
 
     @GetMapping
     fun getStoreTables(
         @PathVariable storeId: UUID
-    ): ResponseEntity<List<StoreTableResponse>> {
+    ): ResponseEntity<List<HostStoreTableResponse>> {
         val response = storeTableService.getStoreTablesByStoreId(storeId)
         return ResponseEntity.ok(response)
     }

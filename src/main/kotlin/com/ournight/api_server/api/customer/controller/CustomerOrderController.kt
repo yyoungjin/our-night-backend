@@ -42,16 +42,21 @@ class CustomerOrderController(
     // 입금 완료 ("입금했어요" 버튼)
     @PostMapping("/{orderId}/payment-verification")
     fun notifyPaymentComplete(
+        @AuthenticationPrincipal user: User,
         @PathVariable orderId: UUID
     ): ResponseEntity<Void> {
-        orderCommandService.notifyPaymentComplete(orderId)
+        orderCommandService.notifyPaymentComplete(orderId, user.id!!)
         return ResponseEntity.ok().build()
     }
 
     // 내 주문 내역 조회
     @GetMapping("/{orderId}")
-    fun getOrderDetails(@PathVariable orderId: UUID): ResponseEntity<OrderResponse> {
+    fun getOrderDetails(
+        @AuthenticationPrincipal user: User,
+        @PathVariable orderId: UUID
+    ): ResponseEntity<OrderResponse> {
         val response = orderQueryService.getOrderDetails(orderId)
         return ResponseEntity.ok(response)
     }
+
 }

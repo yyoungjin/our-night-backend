@@ -103,7 +103,6 @@ class SseNotificationService(
         }
     }
 
-
     private fun startRedisSubscription(storeId: String) {
         if (subscriptions.containsKey(storeId)) return
 

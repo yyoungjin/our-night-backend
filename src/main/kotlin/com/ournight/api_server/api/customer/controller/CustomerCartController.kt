@@ -4,6 +4,7 @@ import com.ournight.api_server.api.customer.dto.AddCartItemRequest
 import com.ournight.api_server.api.customer.dto.CartDto
 import com.ournight.api_server.api.customer.dto.UpdateCartItemRequest
 import com.ournight.api_server.domain.order.service.CartService
+import com.ournight.api_server.domain.store.application.StoreTableService
 import com.ournight.api_server.domain.user.model.User
 import jakarta.validation.Valid
 import org.springframework.http.ResponseEntity
@@ -22,26 +23,34 @@ import org.springframework.web.bind.annotation.RestController
 import java.util.UUID
 
 @RestController
-@RequestMapping("/api/customer/carts")
+@RequestMapping("/api/customer/tables/{tableId}/cart")
 class CustomerCartController(
     private val cartService: CartService,
+    private val storeTableService: StoreTableService
 ) {
 
-    @GetMapping("/{tableId}")
-    fun getCart(@PathVariable tableId: UUID): ResponseEntity<CartDto> {
+    @GetMapping
+    fun getCart(
+        @PathVariable tableId: UUID,
+        @AuthenticationPrincipal user: User
+    ): ResponseEntity<CartDto> {
+        storeTableService.validateOrOccupy(tableId, user.id!!)
         val cartDto = cartService.getCart(tableId)
         return ResponseEntity.ok(cartDto)
     }
 
     @PostMapping("/items")
     fun addItem(
+        @PathVariable tableId: UUID,
         @RequestHeader("Idempotency-Key") idempotencyKey: String,
         @RequestHeader("X-Timestamp") clientTimestamp: Long,
         @AuthenticationPrincipal user: User,
         @RequestBody @Valid request: AddCartItemRequest
     ): ResponseEntity<Void> {
+        storeTableService.validateOrOccupy(tableId, user.id!!)
+
         cartService.addItemToCart(
-            tableId = request.tableId,
+            tableId = tableId,
             storeId = request.storeId,
             menuId = request.menuId,
             quantity = request.quantity,
@@ -52,14 +61,19 @@ class CustomerCartController(
     }
 
 
-    @PatchMapping("/items")
+    @PatchMapping("/items/{menuId}")
     fun updateItemQuantity(
+        @PathVariable tableId: UUID,
+        @PathVariable menuId: UUID,
         @RequestHeader("X-Timestamp") clientTimestamp: Long,
+        @AuthenticationPrincipal user: User,
         @RequestBody @Valid request: UpdateCartItemRequest
     ): ResponseEntity<Void> {
+        storeTableService.validateOrOccupy(tableId, user.id!!)
+
         cartService.updateItemQuantity(
-            tableId = request.tableId,
-            menuId = request.menuId,
+            tableId = tableId,
+            menuId = menuId,
             delta = request.quantity,
             clientTimestamp = clientTimestamp,
             storeId = request.storeId
@@ -67,13 +81,16 @@ class CustomerCartController(
         return ResponseEntity.ok().build()
     }
 
-    @DeleteMapping("/{tableId}/items/{menuId}")
+    @DeleteMapping("/items/{menuId}")
     fun removeItem(
-        @RequestHeader("X-Timestamp") clientTimestamp: Long,
         @PathVariable tableId: UUID,
         @PathVariable menuId: UUID,
-        @RequestParam storeId: UUID
+        @RequestParam storeId: UUID,
+        @RequestHeader("X-Timestamp") clientTimestamp: Long,
+        @AuthenticationPrincipal user: User
     ): ResponseEntity<Void> {
+        storeTableService.validateOrOccupy(tableId, user.id!!)
+
         cartService.removeItemFromCart(
             tableId = tableId,
             storeId = storeId,
@@ -83,12 +100,15 @@ class CustomerCartController(
         return ResponseEntity.ok().build()
     }
 
-    @DeleteMapping("/{tableId}")
+    @DeleteMapping
     fun clearCart(
-        @RequestHeader("X-Timestamp") clientTimestamp: Long,
         @PathVariable tableId: UUID,
-        @RequestParam storeId: UUID
+        @RequestParam storeId: UUID,
+        @RequestHeader("X-Timestamp") clientTimestamp: Long,
+        @AuthenticationPrincipal user: User
     ): ResponseEntity<Void> {
+        storeTableService.validateOrOccupy(tableId, user.id!!)
+
         cartService.clearCart(
             tableId = tableId,
             storeId = storeId,

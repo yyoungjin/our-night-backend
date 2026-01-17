@@ -49,6 +49,9 @@ class OrderCommandService(
             // TODO: [Pass 검증] 유저가 유효한 입장권을 가지고 있는지 확인 (PassService 호출)
             // validateUserPass(userId)
 
+            // 이 유저가 이 테이블에 앉아있는 유저인지 + 세션 만료 확인
+            storeTableService.validateOrOccupy(tableId, userId)
+
             // 1. [Cart 조회] Redis에서 장바구니 조회
             val cartDto = cartService.getCart(tableId)
             if (cartDto.items.isEmpty()) {
@@ -127,13 +130,16 @@ class OrderCommandService(
     }
 
 
-    fun notifyPaymentComplete(orderId: UUID) {
+    fun notifyPaymentComplete(orderId: UUID, userId: UUID) {
         val order = orderRepository.findById(orderId)
             .orElseThrow { IllegalArgumentException("주문을 찾을 수 없습니다.") }
 
         if (order.status != OrderStatus.PENDING_PAYMENT) {
             throw IllegalStateException("입금 확인 요청을 할 수 없는 상태입니다.")
         }
+
+        // [검증] 이 주문의 테이블에 해당 유저가 접근 권한이 있는지 확인
+        storeTableService.validateTableAccess(order.storeTable.id!!, userId)
 
         order.markPaymentVerifying()
 
