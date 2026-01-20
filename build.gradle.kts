@@ -67,6 +67,10 @@ dependencies {
 	testImplementation("org.testcontainers:testcontainers")
 	testImplementation("org.testcontainers:postgresql")
 
+	testImplementation("com.squareup.okhttp3:okhttp:4.12.0")
+	testImplementation("com.squareup.okhttp3:okhttp-sse:4.12.0")
+	testImplementation("com.fasterxml.jackson.module:jackson-module-kotlin")
+
 	testImplementation("org.jetbrains.kotlin:kotlin-test-junit5")
 	testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }

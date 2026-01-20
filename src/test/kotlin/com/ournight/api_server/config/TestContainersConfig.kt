@@ -1,4 +1,4 @@
-package com.ournight.api_server.global.config
+package com.ournight.api_server.config
 
 import com.ournight.api_server.domain.user.model.User
 import com.ournight.api_server.domain.user.model.UserRole
@@ -21,7 +21,7 @@ import java.util.*
 @Configuration
 @EnableWebSecurity
 @Profile("stress") // 프로필 확인 필수!
-class TestSecurityConfig {
+class TestContainersConfig {
 
 	@Bean
 	fun filterChain(http: HttpSecurity): SecurityFilterChain {

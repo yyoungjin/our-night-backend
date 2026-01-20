@@ -18,17 +18,20 @@ import java.util.UUID
 class HallCallController(
     val callService: CallService
 ) {
+
     // 직원이 호출을 인지함
-    @PatchMapping("/{requestId}/accept")
-    fun acceptCall(@PathVariable requestId: UUID): ResponseEntity<Unit> {
-        callService.acceptCall(requestId)
+    @PatchMapping("/{callRequestId}/accept")
+    fun acceptCall(
+        @PathVariable callRequestId: UUID
+    ): ResponseEntity<Unit> {
+        callService.acceptCall(callRequestId)
         return ResponseEntity.noContent().build()
     }
 
     // 직원이 서비스 완료 처리
-    @PatchMapping("/{requestId}/complete")
-    fun completeCall(@PathVariable requestId: UUID): ResponseEntity<Unit> {
-        callService.completeCall(requestId)
+    @PatchMapping("/{callRequestId}/complete")
+    fun completeCall(@PathVariable callRequestId: UUID): ResponseEntity<Unit> {
+        callService.completeCall(callRequestId)
         return ResponseEntity.noContent().build()
     }
 }

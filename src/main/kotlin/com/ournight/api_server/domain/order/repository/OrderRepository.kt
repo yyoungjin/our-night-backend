@@ -19,7 +19,6 @@ interface OrderRepositoryCustom {
 
 interface OrderRepository : JpaRepository<Order, UUID>, OrderRepositoryCustom
 
-
 @Repository
 class OrderRepositoryImpl(
     private val queryFactory: JPAQueryFactory

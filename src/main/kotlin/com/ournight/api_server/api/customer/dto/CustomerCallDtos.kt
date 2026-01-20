@@ -10,5 +10,6 @@ data class CustomerCallOptionResponse(
 
 // 고객의 호출 발생 요청
 data class CustomerCallCreateRequest(
+    val tableId: UUID,
     val optionId: UUID
 )

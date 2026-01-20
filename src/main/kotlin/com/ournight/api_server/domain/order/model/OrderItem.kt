@@ -32,7 +32,11 @@ class OrderItem(
 	var name: String,
 
 	@Enumerated(EnumType.STRING)
-	var status: OrderItemStatus = OrderItemStatus.WAITING
+	var status: OrderItemStatus = OrderItemStatus.WAITING,
+
+	@Version
+	@Column(nullable = false)
+	var version: Long = 0L
 ) {
 	// 주문 확정 시 호출
 	fun readyToCook() {

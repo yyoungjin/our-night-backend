@@ -1,12 +1,15 @@
 package com.ournight.api_server.api.pos.controller
 
 import com.ournight.api_server.domain.order.service.OrderCommandService
+import com.ournight.api_server.domain.user.model.User
 import org.springframework.http.ResponseEntity
+import org.springframework.security.core.annotation.AuthenticationPrincipal
 import org.springframework.web.bind.annotation.PatchMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
+import java.security.Principal
 import java.util.UUID
 
 @RestController
@@ -16,7 +19,11 @@ class HallOrderController(
 ) {
     // 1. 입금 확인 및 주문 확정
     @PostMapping("/{orderId}/confirm")
-    fun confirmOrder(@PathVariable orderId: UUID): ResponseEntity<Void> {
+    fun confirmOrder(
+        @PathVariable orderId: UUID,
+        @PathVariable storeId: UUID,
+        @AuthenticationPrincipal user: User
+    ): ResponseEntity<Void> {
         orderCommandService.confirmOrder(orderId)
         return ResponseEntity.ok().build()
     }

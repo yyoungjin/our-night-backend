@@ -26,7 +26,8 @@ class CustomerCallController(
         @AuthenticationPrincipal user: User,
         @RequestParam storeId: UUID
     ): ResponseEntity<List<CustomerCallOptionResponse>> {
-        return ResponseEntity.ok(emptyList())
+        val options = callService.getAvailableOptions(storeId)
+        return ResponseEntity.ok(options)
     }
 
     // 2. 고객이 특정 옵션으로 호출 수행
@@ -35,7 +36,7 @@ class CustomerCallController(
         @AuthenticationPrincipal user: User,
         @RequestBody request: CustomerCallCreateRequest
     ): ResponseEntity<Unit> {
-        // 현재 고객의 테이블 정보와 옵션을 결합하여 CallRequest 생성
+        callService.makeCall(request)
         return ResponseEntity.status(HttpStatus.CREATED).build()
     }
 }
