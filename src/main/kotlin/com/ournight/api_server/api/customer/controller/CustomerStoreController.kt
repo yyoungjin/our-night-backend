@@ -2,16 +2,20 @@ package com.ournight.api_server.api.customer.controller
 
 import com.ournight.api_server.api.customer.dto.CustomerStoreDetailResponse
 import com.ournight.api_server.api.customer.dto.CustomerStoreSummaryResponse
-import com.ournight.api_server.api.customer.dto.CustomerMenuResponse
+import com.ournight.api_server.api.customer.dto.StoreMenuCategoryResponse
 import com.ournight.api_server.domain.store.application.StoreMenuService
 import com.ournight.api_server.domain.store.application.StoreService
-import com.ournight.api_server.domain.store.domain.MenuStatus
-import com.ournight.api_server.domain.store.domain.StoreMenu
+import org.springframework.http.CacheControl
+import java.nio.charset.StandardCharsets
+import java.security.MessageDigest
+import org.springframework.http.HttpHeaders
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
+import org.springframework.web.bind.annotation.RequestHeader
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
+import java.time.Instant
 import java.util.UUID
 
 @RestController
@@ -60,12 +64,34 @@ class CustomerStoreController(
     }
 
     // 메뉴리스트 조회
-    // 비대면 주문을 위한 QR 스캔시 2nd step -> browser caching 필요
     @GetMapping("/{storeId}/menus")
-    fun getStoreMenus(@PathVariable storeId: UUID): ResponseEntity<List<CustomerMenuResponse>> {
-        val menuEntities = storeMenuService.getMenusByStoreId(storeId)
-        val response = menuEntities.map { CustomerMenuResponse.from(it) }
-        return ResponseEntity.ok(response)
+    fun getStoreMenus(
+            @PathVariable storeId: UUID,
+            @RequestHeader(HttpHeaders.IF_NONE_MATCH, required = false) ifNoneMatch: String?
+    ): ResponseEntity<List<StoreMenuCategoryResponse>> {
+        val latest = storeMenuService.getLastUpdatedAtForStoreMenus(storeId)
+        val etag = buildEtag(storeId, latest)
+
+        if (ifNoneMatch == etag) {
+            return ResponseEntity.status(304)
+                .cacheControl(CacheControl.noCache().mustRevalidate())
+                .eTag(etag)
+                .build()
+        }
+
+        val response = storeMenuService.getMenuAndCategoriesByStoreId(storeId)
+
+        return ResponseEntity.ok()
+            .cacheControl(CacheControl.noCache().mustRevalidate())
+            .eTag(etag)
+            .body(response)
     }
-    
+
+    private fun buildEtag(storeId: UUID, latest: Instant): String {
+        val raw = "$storeId:${latest.toEpochMilli()}"
+        val digest = MessageDigest.getInstance("SHA-256")
+            .digest(raw.toByteArray(StandardCharsets.UTF_8))
+        val hex = digest.joinToString("") { "%02x".format(it) }
+        return "\"$hex\""
+    }
 }

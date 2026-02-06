@@ -24,27 +24,20 @@ data class CustomerStoreInfo(
     val accountNumber: String?
 )
 
+// 메뉴
+data class StoreMenuCategoryResponse(
+    val categoryId: UUID,
+    val categoryName: String,
+    val items: List<CustomerMenuResponse>
+)
+
 data class CustomerMenuResponse(
-    val id: UUID,
+    val menuId: UUID,
     val name: String,
     val price: BigDecimal,
-    val description: String?,
     val imageUrl: String?,
-    val isSoldOut: Boolean,
-    val isRecommended: Boolean
-) {
-    // Companion object나 Extension Function 사용
-    companion object {
-        fun from(entity: StoreMenu): CustomerMenuResponse {
-            return CustomerMenuResponse(
-                id = entity.id!!,
-                name = entity.name,
-                price = entity.salePrice,
-                description = entity.description,
-                imageUrl = entity.imageUrl,
-                isSoldOut = entity.status == MenuStatus.NOT_AVAILABLE,
-                isRecommended = entity.isRecommended
-            )
-        }
-    }
-}
+    val description: String?,
+    val isRecommended: Boolean,
+    val isUnlimited: Boolean,
+    val status: String
+)

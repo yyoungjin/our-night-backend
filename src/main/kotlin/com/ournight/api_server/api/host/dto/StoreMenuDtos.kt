@@ -5,6 +5,7 @@ import java.math.BigDecimal
 import java.util.UUID
 
 data class StoreMenuCreateRequest(
+	val categoryId: UUID,
 	val name: String,
 	val salePrice: BigDecimal,
 	val description: String? = null,
@@ -16,6 +17,7 @@ data class StoreMenuCreateRequest(
 )
 
 data class StoreMenuUpdateRequest(
+	val categoryId: UUID?,
 	val name: String,
 	val salePrice: BigDecimal,
 	val description: String? = null,
@@ -28,10 +30,27 @@ data class StoreMenuUpdateRequest(
 
 data class StoreMenuResponse(
 	val id: UUID,
+	val categoryId: UUID,
 	val name: String,
 	val salePrice: BigDecimal,
 	val imageUrl: String?,
 	val status: MenuStatus
+)
+
+data class StoreMenuCategoryCreateRequest(
+	val name: String,
+	val sequence: Int
+)
+
+data class StoreMenuCategoryUpdateRequest(
+	val name: String,
+	val sequence: Int
+)
+
+data class StoreMenuCategoryResponse(
+	val id: UUID,
+	val name: String,
+	val sequence: Int
 )
 
 

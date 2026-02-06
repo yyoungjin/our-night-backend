@@ -17,36 +17,50 @@ import org.springframework.web.bind.annotation.RestController
 import java.util.UUID
 
 @RestController
-@RequestMapping("/api/host/stores/{storeId}/menus")
+@RequestMapping("/api/host/stores/{storeId}")
 class HostMenuController(
     private val storeMenuService: StoreMenuService
 ) {
-    @PostMapping
+    @PostMapping("/menus")
     fun createMenu(
         @PathVariable storeId: UUID,
         @RequestBody request: StoreMenuCreateRequest
     ): ResponseEntity<StoreMenuResponse> {
-        val menu = storeMenuService.createMenu(storeId, request) ?: return ResponseEntity.notFound().build()
+        val menu = storeMenuService.createMenu(storeId, request)
 
         return ResponseEntity.status(HttpStatus.CREATED).body(
-            StoreMenuResponse(menu.id!!, menu.name, menu.salePrice, menu.imageUrl, menu.status)
+            StoreMenuResponse(
+                id = menu.id!!,
+                categoryId = menu.category.id,
+                name = menu.name,
+                salePrice = menu.salePrice,
+                imageUrl = menu.imageUrl,
+                status = menu.status
+            )
         )
     }
 
-    @PutMapping("/{menuId}")
+    @PutMapping("/menus/{menuId}")
     fun updateMenu(
         @PathVariable storeId: UUID,
         @PathVariable menuId: UUID,
         @RequestBody request: StoreMenuUpdateRequest
     ): ResponseEntity<StoreMenuResponse> {
-        val menu = storeMenuService.updateMenu(menuId, request) ?: return ResponseEntity.notFound().build()
+        val menu = storeMenuService.updateMenu(menuId, request)
 
         return ResponseEntity.ok(
-            StoreMenuResponse(menu.id!!, menu.name, menu.salePrice, menu.imageUrl, menu.status)
+            StoreMenuResponse(
+                id = menu.id!!,
+                categoryId = menu.category.id,
+                name = menu.name,
+                salePrice = menu.salePrice,
+                imageUrl = menu.imageUrl,
+                status = menu.status
+            )
         )
     }
 
-    @DeleteMapping("/{menuId}")
+    @DeleteMapping("/menus/{menuId}")
     fun deleteMenu(
         @PathVariable storeId: UUID,
         @PathVariable menuId: UUID
@@ -58,12 +72,13 @@ class HostMenuController(
         }
     }
 
-    @GetMapping
+    @GetMapping("/menus")
     fun getMenusByStoreId(@PathVariable storeId: UUID): ResponseEntity<List<StoreMenuResponse>> {
         val menus = storeMenuService.getMenusByStoreId(storeId)
         val response = menus.map { menu ->
             StoreMenuResponse(
                 id = menu.id!!,
+                categoryId = menu.category.id,
                 name = menu.name,
                 salePrice = menu.salePrice,
                 imageUrl = menu.imageUrl,
@@ -73,7 +88,7 @@ class HostMenuController(
         return ResponseEntity.ok(response)
     }
 
-    @GetMapping("/{menuId}")
+    @GetMapping("/menus/{menuId}")
     fun getMenuById(
         @PathVariable storeId: UUID,
         @PathVariable menuId: UUID
@@ -84,6 +99,7 @@ class HostMenuController(
         return ResponseEntity.ok(
             StoreMenuResponse(
                 id = menu.id!!,
+                categoryId = menu.category.id,
                 name = menu.name,
                 salePrice = menu.salePrice,
                 imageUrl = menu.imageUrl,

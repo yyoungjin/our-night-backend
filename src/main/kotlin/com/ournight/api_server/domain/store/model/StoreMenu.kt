@@ -1,9 +1,12 @@
 package com.ournight.api_server.domain.store.domain
 
+import com.ournight.api_server.domain.store.model.StoreMenuCategory
 import com.ournight.api_server.domain.venue.model.VenueMenu
 import jakarta.persistence.*
+import org.springframework.data.annotation.LastModifiedDate
 import org.springframework.data.jpa.domain.support.AuditingEntityListener
 import java.math.BigDecimal
+import java.time.Instant
 import java.util.UUID
 
 enum class MenuStatus {
@@ -19,6 +22,10 @@ class StoreMenu(
 	@GeneratedValue(strategy = GenerationType.UUID)
 	@Column(name = "id", columnDefinition = "UUID")
 	val id: UUID? = null,
+
+	@ManyToOne(fetch = FetchType.LAZY)
+	@JoinColumn(name = "category_id", nullable = false) // 카테고리 필수 지정
+	var category: StoreMenuCategory,
 
 	@ManyToOne(fetch = FetchType.LAZY)
 	@JoinColumn(name = "store_id", nullable = false, columnDefinition = "UUID")
@@ -64,10 +71,10 @@ class StoreMenu(
 //	)
 //	var badges: MutableList<Badge> = mutableListOf(),
 
-
-
-	) {
-
+	@LastModifiedDate
+	@Column(name = "updated_at", nullable = false)
+	var updatedAt: Instant = Instant.EPOCH
+) {
 	fun validateOrderable() {
 		if (this.status == MenuStatus.NOT_AVAILABLE) {
 			throw IllegalStateException("메뉴 '${this.name}'은(는) 현재 주문 불가능합니다.")

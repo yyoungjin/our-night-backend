@@ -9,6 +9,7 @@ import org.springframework.scheduling.annotation.EnableAsync
 
 @SpringBootApplication
 @EnableFeignClients
+@EnableJpaAuditing
 @EnableAsync
 @EnableRetry
 class ApiServerApplication
