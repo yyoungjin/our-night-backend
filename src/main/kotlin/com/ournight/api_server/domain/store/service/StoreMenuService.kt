@@ -9,6 +9,8 @@ import org.springframework.data.repository.findByIdOrNull
 import com.ournight.api_server.api.host.dto.StoreMenuCreateRequest
 import com.ournight.api_server.api.host.dto.StoreMenuUpdateRequest
 import com.ournight.api_server.domain.store.repository.StoreMenuCategoryRepository
+import com.ournight.api_server.global.error.ErrorCode
+import com.ournight.api_server.global.error.exception.BusinessException
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.time.Instant
@@ -24,6 +26,9 @@ class StoreMenuService(
 
 	@Transactional(readOnly = true)
 	fun getMenuAndCategoriesByStoreId(storeId: UUID): List<StoreMenuCategoryResponse> {
+
+		validateStoreExists(storeId)
+
 		// 1. 카테고리와 메뉴를 한방 쿼리로 조회
 		val categories = storeMenuCategoryRepository.findAllWithMenusByStoreId(storeId)
 
@@ -51,6 +56,8 @@ class StoreMenuService(
 
 	@Transactional(readOnly = true)
 	fun getLastUpdatedAtForStoreMenus(storeId: UUID): Instant {
+		validateStoreExists(storeId)
+
 		val menuMax = storeMenuRepository.findMaxUpdatedAtByStoreId(storeId) ?: Instant.EPOCH
 		val catMax = storeMenuCategoryRepository.findMaxUpdatedAtByStoreId(storeId) ?: Instant.EPOCH
 		return if (menuMax.isAfter(catMax)) menuMax else catMax
@@ -59,13 +66,13 @@ class StoreMenuService(
 	@Transactional
 	fun createMenu(storeId: UUID, request: StoreMenuCreateRequest): StoreMenu {
 		val store = storeRepository.findByIdOrNull(storeId)
-			?: throw IllegalArgumentException("존재하지 않는 스토어입니다.")
+			?: throw BusinessException(ErrorCode.STORE_NOT_FOUND)
 
 		val category = storeMenuCategoryRepository.findByIdOrNull(request.categoryId)
-			?: throw IllegalArgumentException("존재하지 않는 카테고리입니다.")
+			?: throw BusinessException(ErrorCode.CATEGORY_NOT_FOUND)
 
 		if (category.store.id != store.id) {
-			throw IllegalArgumentException("해당 카테고리는 이 스토어에 속하지 않습니다.")
+			throw BusinessException(ErrorCode.CATEGORY_STORE_MISMATCH)
 		}
 
 		val storeMenu = StoreMenu(
@@ -86,11 +93,16 @@ class StoreMenuService(
 	@Transactional
 	fun updateMenu(id: UUID, request: StoreMenuUpdateRequest): StoreMenu {
 		val menu = storeMenuRepository.findByIdOrNull(id)
-			?: throw IllegalArgumentException("존재하지 않는 메뉴입니다.")
+			?: throw BusinessException(ErrorCode.MENU_NOT_FOUND)
 
 		if (request.categoryId != null && request.categoryId != menu.category.id) {
 			val newCategory = storeMenuCategoryRepository.findByIdOrNull(request.categoryId)
-				?: throw IllegalArgumentException("존재하지 않는 카테고리입니다.")
+				?: throw BusinessException(ErrorCode.CATEGORY_NOT_FOUND)
+
+			if (newCategory.store.id != menu.store.id) {
+				throw BusinessException(ErrorCode.CATEGORY_STORE_MISMATCH)
+			}
+
 			menu.category = newCategory
 		}
 
@@ -125,6 +137,10 @@ class StoreMenuService(
 	}
 
 
-
+	private fun validateStoreExists(storeId: UUID) {
+		if (!storeRepository.existsById(storeId)) {
+			throw BusinessException(ErrorCode.STORE_NOT_FOUND)
+		}
+	}
 }
 
