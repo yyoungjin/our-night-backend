@@ -8,7 +8,6 @@ import java.util.UUID
 
 enum class MenuStatus {
 	ON_SALE,      // 판매 중
-	SOLD_OUT,     // 품절
 	NOT_AVAILABLE // 판매 불가
 }
 
@@ -67,5 +66,12 @@ class StoreMenu(
 
 
 
-	)
+	) {
+
+	fun validateOrderable() {
+		if (this.status == MenuStatus.NOT_AVAILABLE) {
+			throw IllegalStateException("메뉴 '${this.name}'은(는) 현재 주문 불가능합니다.")
+		}
+	}
+}
 

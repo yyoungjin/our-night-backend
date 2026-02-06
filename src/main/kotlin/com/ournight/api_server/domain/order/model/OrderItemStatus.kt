@@ -4,7 +4,12 @@ enum class OrderItemStatus(val description: String) {
     //주문은 들어왔으나 확정되지 않음
     WAITING("입금 대기"),
 
-    // 초기 상태 (주문 확정 직후)
+    //
+    /*
+    초기 상태 (주문 확정이 완료되었다.)
+    - requiresCooking = false 인 경우, cooking/cooked status를 건너뜀
+    - requiresCooking = true 인 경우 아래의 상태를 그대로 탐
+    * */
     READY("준비 대기"),
 
     // 주방 스탭: '조리 시작' 클릭

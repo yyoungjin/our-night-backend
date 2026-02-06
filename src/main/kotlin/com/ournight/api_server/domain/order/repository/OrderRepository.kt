@@ -12,12 +12,12 @@ import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.stereotype.Repository
 import java.util.UUID
 
+interface OrderRepository : JpaRepository<Order, UUID>, OrderRepositoryCustom
 
 interface OrderRepositoryCustom {
     fun findOrderWithDetails(orderId: UUID): Order?
+    fun findByTableIdAndCommitId(tableId: UUID, commitId: UUID): Order?
 }
-
-interface OrderRepository : JpaRepository<Order, UUID>, OrderRepositoryCustom
 
 @Repository
 class OrderRepositoryImpl(
@@ -33,6 +33,16 @@ class OrderRepositoryImpl(
             .join(orderItem.menu, storeMenu).fetchJoin()         // 1:N -> N:1 Fetch Join
             .where(order.id.eq(orderId))
             .distinct()
+            .fetchOne()
+    }
+
+    override fun findByTableIdAndCommitId(tableId: UUID, commitId: UUID): Order? {
+        return queryFactory
+            .selectFrom(order)
+            .where(
+                order.storeTable.id.eq(tableId),
+                order.commitId.eq(commitId)
+            )
             .fetchOne()
     }
 }

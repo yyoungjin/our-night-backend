@@ -11,7 +11,13 @@ import java.time.LocalDateTime
 import java.util.UUID
 
 @Entity
-@Table(name = "orders")
+@Table(
+	name = "orders",
+	uniqueConstraints = [
+		// (table_id, commit_id) 조합은 유일해야 함 -> DB 레벨 멱등성 보장
+		UniqueConstraint(name = "uk_order_commit", columnNames = ["store_table_id", "commit_id"])
+	]
+)
 class Order(
 	@Id
 	@GeneratedValue(strategy = GenerationType.UUID)
@@ -29,15 +35,13 @@ class Order(
 	@JoinColumn(name = "store_table_id", nullable = false, columnDefinition = "UUID")
 	val storeTable: StoreTable,
 
-	@Column(name = "request_note", length = 500)
-	var requestNote: String? = null,
-
 	@Column(name = "ordered_at", nullable = false)
 	@CreationTimestamp
 	var orderedAt: LocalDateTime = LocalDateTime.now(),
 
-	@Column(name = "completed_at")
-	var completedAt: LocalDateTime? = null,
+	@Column(name = "completed_at", nullable = false)
+	@CreationTimestamp
+	var completedAt: LocalDateTime = LocalDateTime.now(),
 
 	@Column("total_amount")
 	var totalAmount: BigDecimal = BigDecimal.ZERO,
@@ -49,14 +53,17 @@ class Order(
 	@OneToMany(mappedBy = "order", cascade = [CascadeType.ALL], fetch = FetchType.LAZY, orphanRemoval = true)
 	val orderItems: MutableList<OrderItem> = mutableListOf(),
 
-	@Version
-	@Column(nullable = false)
-	var version: Long = 0L
+	@Column(name = "commit_id", nullable = false, columnDefinition = "UUID")
+	val commitId: UUID,
+
+	@Column(name = "cart_version", nullable = false)
+	val cartVersion: Int,
 
 ) {
 
 	fun addOrderItem(item: OrderItem) {
 		this.orderItems.add(item)
+		this.totalAmount = this.totalAmount.add(item.price.multiply(BigDecimal(item.quantity)))
 	}
 
 	fun addOrderItems(items: List<OrderItem>) {
@@ -75,12 +82,12 @@ class Order(
 		if (this.status != OrderStatus.PENDING_PAYMENT) {
 			throw IllegalStateException("입금 대기 상태에서만 입금 확인 요청이 가능합니다.")
 		}
-		this.status = OrderStatus.PAYMENT_VERIFICATION
+		this.status = OrderStatus.PAYMENT_REQUESTED
 	}
 
 	// 홀 스탭: 입금 확인 및 주문 확정
 	fun confirmOrder() {
-		if (this.status != OrderStatus.PAYMENT_VERIFICATION && this.status != OrderStatus.PENDING_PAYMENT) {
+		if (this.status != OrderStatus.PAYMENT_REQUESTED && this.status != OrderStatus.PENDING_PAYMENT) {
 			throw IllegalStateException("입금 확인 전이거나 이미 확정된 주문입니다.")
 		}
 		this.status = OrderStatus.CONFIRMED

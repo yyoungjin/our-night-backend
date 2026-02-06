@@ -42,7 +42,7 @@ data class CustomerMenuResponse(
                 price = entity.salePrice,
                 description = entity.description,
                 imageUrl = entity.imageUrl,
-                isSoldOut = entity.status == MenuStatus.SOLD_OUT,
+                isSoldOut = entity.status == MenuStatus.NOT_AVAILABLE,
                 isRecommended = entity.isRecommended
             )
         }

@@ -68,5 +68,6 @@ class StoreMenuService(
 	fun getMenuById(id: UUID): StoreMenu? {
 		return storeMenuRepository.findById(id).orElse(null)
 	}
+
 }
 

@@ -15,8 +15,8 @@ interface StoreTableRepository : JpaRepository<StoreTable, UUID> {
 	fun findByStoreId(storeId: UUID): List<StoreTable>
 	
 	@EntityGraph(attributePaths = ["store"])
-	@Query("SELECT st FROM StoreTable st WHERE st.id = :id")
-	fun findByIdWithStore(@Param("id") id: UUID): StoreTable?
+	@Query("SELECT st FROM StoreTable st WHERE st.id = :storeId")
+	fun findByStoreTableId(@Param("id") storeTableId: UUID): StoreTable?
 
 
 	@Lock(LockModeType.PESSIMISTIC_WRITE)

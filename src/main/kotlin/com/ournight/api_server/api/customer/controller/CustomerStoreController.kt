@@ -60,13 +60,12 @@ class CustomerStoreController(
     }
 
     // 메뉴리스트 조회
-    // 비대면 주문을 위한 QR 스캔시 2nd step
+    // 비대면 주문을 위한 QR 스캔시 2nd step -> browser caching 필요
     @GetMapping("/{storeId}/menus")
     fun getStoreMenus(@PathVariable storeId: UUID): ResponseEntity<List<CustomerMenuResponse>> {
         val menuEntities = storeMenuService.getMenusByStoreId(storeId)
         val response = menuEntities.map { CustomerMenuResponse.from(it) }
         return ResponseEntity.ok(response)
     }
-
     
 }

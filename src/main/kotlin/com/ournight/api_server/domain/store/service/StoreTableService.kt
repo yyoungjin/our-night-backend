@@ -3,20 +3,17 @@ package com.ournight.api_server.domain.store.application
 import com.ournight.api_server.api.customer.dto.CustomerStoreInfo
 import com.ournight.api_server.api.customer.dto.CustomerTableResponse
 import com.ournight.api_server.api.host.dto.HostStoreTableResponse
-import com.ournight.api_server.domain.store.dao.StoreMenuRepository
 import com.ournight.api_server.domain.store.dao.StoreRepository
 import com.ournight.api_server.domain.store.dao.StoreTableRepository
 import com.ournight.api_server.domain.store.domain.StoreTable
 import com.ournight.api_server.api.host.dto.StoreTableCreateRequest
 import com.ournight.api_server.api.host.dto.StoreTableUpdateRequest
-import com.ournight.api_server.domain.order.service.CartService
-import com.ournight.api_server.domain.store.domain.MenuStatus
-import com.ournight.api_server.domain.store.service.StoreTableStatus
+import com.ournight.api_server.domain.order.service.CartServiceImpl
+import com.ournight.api_server.domain.store.model.StoreTableStatus
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.data.redis.core.RedisTemplate
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
-import java.time.LocalDateTime
 import java.util.UUID
 
 @Service
@@ -29,7 +26,7 @@ class StoreTableService(
 	@Value("\${app.client.base-url}")
 	private val clientBaseUrl: String,
 
-	private val cartService: CartService
+	private val cartServiceImpl: CartServiceImpl
 ) {
 
 	/**
@@ -45,8 +42,6 @@ class StoreTableService(
 		// 1. DB 상태 초기화
 		table.clear() // 엔티티 메서드 활용 (status=VACANT, occupiedAt=null)
 
-		// 2. Redis 데이터 즉시 삭제
-		cartService.clearCartSession(tableId)
 	}
 
 	fun validateTableStatusForOrder(tableId: UUID) {
@@ -152,7 +147,6 @@ class StoreTableService(
 
 		if (storeTable.status == StoreTableStatus.VACANT) {
 			storeTable.occupy()
-			cartService.initializeSession(tableId, storeTable.store.timeLimit)
 		}
 
 		// 2. 가벼운 정보만 반환 (메뉴 제외)

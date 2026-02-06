@@ -1,36 +1,32 @@
 package com.ournight.api_server.global.error
 
+import com.ournight.api_server.domain.order.model.RateLimitExceededException
 import com.ournight.api_server.global.error.exception.BusinessException
 import jakarta.servlet.http.HttpServletRequest
-import org.springframework.dao.DataIntegrityViolationException
+import org.springframework.http.HttpHeaders
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.ExceptionHandler
 import org.springframework.web.bind.annotation.RestControllerAdvice
-import java.io.PrintWriter
-import java.io.StringWriter
 import java.time.LocalDateTime
 
 @RestControllerAdvice
 class GlobalExceptionHandler {
-	
-	private fun buildErrorResponse(
-		message: String,
-		code: String?,
-		e: Exception? = null,
-		request: HttpServletRequest? = null
-	): ErrorResponse {
-		val sw = StringWriter()
-		e?.printStackTrace(PrintWriter(sw))
-		
-		return ErrorResponse(
-			message,
-			code,
-			LocalDateTime.now(),
-			request?.requestURI,
-			request?.method,
-			e?.javaClass?.simpleName,
-			sw.toString().takeIf { e != null }
-		)
+
+	private fun buildResponse(
+		errorCode: ErrorCode,
+		details: Any? = null,
+		messageOverride: String? = null,
+		request: HttpServletRequest
+	): ResponseEntity<ErrorResponse> {
+		return ResponseEntity
+			.status(errorCode.status)
+			.body(ErrorResponse(
+				code = errorCode.code,
+				message = messageOverride ?: errorCode.message,
+				details = details,
+				path = request.requestURI,
+				method = request.method
+			))
 	}
 
 	@ExceptionHandler(BusinessException::class)
@@ -38,58 +34,34 @@ class GlobalExceptionHandler {
 		e: BusinessException,
 		request: HttpServletRequest
 	): ResponseEntity<ErrorResponse> {
-		return ResponseEntity
-			.status(e.errorCode.status)
-			.body(buildErrorResponse(
-				e.message ?: e.errorCode.message,
-				e.errorCode.name,
-				e,
-				request
-			))
+		return buildResponse(e.errorCode, e.details, e.message, request)
 	}
 
-	@ExceptionHandler(DataIntegrityViolationException::class)
-	fun handleDataIntegrityViolationException(
-		e: DataIntegrityViolationException,
+	@ExceptionHandler(RateLimitExceededException::class)
+	fun handleRateLimitException(
+		e: RateLimitExceededException,
 		request: HttpServletRequest
 	): ResponseEntity<ErrorResponse> {
-		val message = e.message ?: ""
-		
-		// accountNumber unique constraint 위반 확인
-		if (message.contains("stores_account_number_key") || 
-			(message.contains("duplicate key value") && message.contains("account_number"))) {
-			return ResponseEntity
-				.status(ErrorCode.DUPLICATE_ACCOUNT_NUMBER.status)
-				.body(buildErrorResponse(
-					ErrorCode.DUPLICATE_ACCOUNT_NUMBER.message,
-					ErrorCode.DUPLICATE_ACCOUNT_NUMBER.name,
-					e,
-					request
-				))
-		}
-		
-		// table_number unique constraint 위반 확인
-		if (message.contains("uk_store_table_number") || 
-			(message.contains("duplicate key value") && message.contains("table_number"))) {
-			return ResponseEntity
-				.status(ErrorCode.DUPLICATE_TABLE_NUMBER.status)
-				.body(buildErrorResponse(
-					ErrorCode.DUPLICATE_TABLE_NUMBER.message,
-					ErrorCode.DUPLICATE_TABLE_NUMBER.name,
-					e,
-					request
-				))
-		}
-		
-		// 기타 DataIntegrityViolationException
+		val errorCode = ErrorCode.RATE_LIMIT_EXCEEDED
+
+		// Retry-After 헤더 설정
+		val headers = HttpHeaders()
+		headers.set(HttpHeaders.RETRY_AFTER, e.retryAfterSeconds.toString())
+
+		// ErrorResponse 생성 (Enum 활용)
+		val response = ErrorResponse(
+			code = errorCode.code,
+			message = errorCode.message, // "요청이 너무 많습니다."
+			details = "Please retry after ${e.retryAfterSeconds} seconds.",
+			timestamp = LocalDateTime.now(),
+			path = request.requestURI,
+			method = request.method
+		)
+
 		return ResponseEntity
-			.status(ErrorCode.DATA_INTEGRITY_VIOLATION.status)
-			.body(buildErrorResponse(
-				"${ErrorCode.DATA_INTEGRITY_VIOLATION.message}: ${e.message}",
-				ErrorCode.DATA_INTEGRITY_VIOLATION.name,
-				e,
-				request
-			))
+			.status(errorCode.status) // 429 TOO_MANY_REQUESTS
+			.headers(headers)
+			.body(response)
 	}
 
 	@ExceptionHandler(Exception::class)
@@ -97,14 +69,8 @@ class GlobalExceptionHandler {
 		e: Exception,
 		request: HttpServletRequest
 	): ResponseEntity<ErrorResponse> {
-		return ResponseEntity
-			.status(ErrorCode.INTERNAL_SERVER_ERROR.status)
-			.body(buildErrorResponse(
-				ErrorCode.INTERNAL_SERVER_ERROR.message,
-				ErrorCode.INTERNAL_SERVER_ERROR.name,
-				e,
-				request
-			))
+		e.printStackTrace()
+		return buildResponse(ErrorCode.INTERNAL_SERVER_ERROR, null, null, request)
 	}
 }
 
