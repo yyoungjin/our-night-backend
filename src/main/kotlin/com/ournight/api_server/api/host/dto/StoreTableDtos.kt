@@ -19,35 +19,25 @@ data class StoreTableUpdateRequest(
 	val qrLink: String?
 )
 
-data class StoreTableResponse(
+
+
+// 테이블 목록 조회용 (가벼운 정보)
+data class HostStoreTableResponse(
 	val id: UUID,
 	val tableNumber: Int,
 	val capacity: Int,
+	val status: String, // 현재 사용 중인지 여부 확인용
 	val qrLink: String?
 )
 
-data class StoreTableDetailResponse(
+// 테이블 상세/수정용 (좌표 포함)
+data class HostStoreTableDetailResponse(
 	val id: UUID,
-	val store: StoreInfo, // 가게 정보 + 메뉴판
 	val tableNumber: Int,
-	val capacity: Int,
-	val qrLink: String?,
 	val xPosition: Double,
-	val yPosition: Double
-)
-
-data class StoreInfo(
-	val id: UUID,
-	val name: String,
-	val description: String?,
-	val address: String,
-	val category: String,
-	val bankName: String?,
-	val accountNumber: String?,
-	val isActive: Boolean,
-	val latitude: Double,
-	val longitude: Double,
-	val menus: List<StoreMenuResponse>
+	val yPosition: Double,
+	val capacity: Int,
+	val qrLink: String?
 )
 
 

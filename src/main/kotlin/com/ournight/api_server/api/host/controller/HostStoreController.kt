@@ -1,4 +1,4 @@
-package com.ournight.api_server.api.host.controller.host
+package com.ournight.api_server.api.host.controller
 
 import com.ournight.api_server.domain.store.application.StoreService
 import com.ournight.api_server.api.host.dto.StoreCreateRequest

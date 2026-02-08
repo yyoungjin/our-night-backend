@@ -1,6 +1,4 @@
 spring:
-  profiles: # TODO: 나중에 지우기
-    active: stress, local
   application:
     name: api-server
   # 1. 데이터베이스 설정 (PostgreSQL)
@@ -12,7 +10,7 @@ spring:
   # 2. JPA (ORM) 설정
   jpa:
     hibernate:
-      ddl-auto: update
+      ddl-auto: create-drop
     properties:
       hibernate:
         format_sql: true   # 실행되는 SQL을 예쁘게 보여줌

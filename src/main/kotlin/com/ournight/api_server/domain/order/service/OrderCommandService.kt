@@ -1,6 +1,9 @@
 package com.ournight.api_server.domain.order.service
 
 import com.ournight.api_server.domain.notification.event.CookingRequestedEvent
+import com.ournight.api_server.domain.notification.event.HallPaymentResolvedEvent
+import com.ournight.api_server.domain.notification.event.HallServeResolvedEvent
+import com.ournight.api_server.domain.notification.event.KitchenCookResolvedEvent
 import com.ournight.api_server.domain.notification.event.PaymentVerificationNeededEvent
 import com.ournight.api_server.domain.notification.event.ServingRequestedEvent
 import com.ournight.api_server.domain.order.domain.Order
@@ -48,6 +51,9 @@ class OrderCommandService(
         try {
             // TODO: [Pass 검증] 유저가 유효한 입장권을 가지고 있는지 확인 (PassService 호출)
             // validateUserPass(userId)
+
+            // 이 유저가 이 테이블에 앉아있는 유저인지 + 세션 만료 확인
+            storeTableService.validateOrOccupy(tableId, userId)
 
             // 1. [Cart 조회] Redis에서 장바구니 조회
             val cartDto = cartService.getCart(tableId)
@@ -127,7 +133,7 @@ class OrderCommandService(
     }
 
 
-    fun notifyPaymentComplete(orderId: UUID) {
+    fun notifyPaymentComplete(orderId: UUID, userId: UUID) {
         val order = orderRepository.findById(orderId)
             .orElseThrow { IllegalArgumentException("주문을 찾을 수 없습니다.") }
 
@@ -135,9 +141,11 @@ class OrderCommandService(
             throw IllegalStateException("입금 확인 요청을 할 수 없는 상태입니다.")
         }
 
+        // [검증] 이 주문의 테이블에 해당 유저가 접근 권한이 있는지 확인
+        storeTableService.validateTableAccess(order.storeTable.id!!, userId)
+
         order.markPaymentVerifying()
 
-        // TODO: 홀 스탭에게 알림 이벤트 발행
         eventPublisher.publishEvent(
             PaymentVerificationNeededEvent(
                 storeId = order.store.id!!,
@@ -152,25 +160,29 @@ class OrderCommandService(
         val order = orderRepository.findById(orderId)
             .orElseThrow { IllegalArgumentException("주문을 찾을 수 없습니다.") }
 
+        if (order.status == OrderStatus.CONFIRMED) return
+
         order.confirmOrder()
 
-        val instantServeItems = order.orderItems.filter {
-            it.status == OrderItemStatus.COOKED
-        }
+        eventPublisher.publishEvent(
+            HallPaymentResolvedEvent(
+                storeId = order.store.id!!,
+                orderId = order.id!!,
+                tableNumber = order.storeTable.tableNumber.toString()
+            )
+        )
 
-        if (instantServeItems.isNotEmpty()) {
-            // TODO: 주방 스탭에게 "신규 주문 접수" 알림 발행
-            val cookItems = order.orderItems.filter { it.status == OrderItemStatus.COOKING } // 상태 로직 확인 필요
-            cookItems.forEach { item ->
-                eventPublisher.publishEvent(
-                    CookingRequestedEvent(
-                        storeId = order.store.id!!,
-                        orderId = order.id!!,
-                        menuName = item.name,
-                        quantity = item.quantity
-                    )
+        val cookItems = order.orderItems.filter { it.status == OrderItemStatus.READY }
+        cookItems.forEach { item ->
+            eventPublisher.publishEvent(
+                CookingRequestedEvent(
+                    storeId = order.store.id!!,
+                    orderId = order.id!!,
+                    orderItemId = item.id!!,
+                    menuName = item.name,
+                    quantity = item.quantity
                 )
-            }
+            )
         }
 
     }
@@ -178,7 +190,10 @@ class OrderCommandService(
     fun startCookingItem(orderItemId: UUID) {
         val item = orderItemRepository.findById(orderItemId)
             .orElseThrow { IllegalArgumentException("주문 항목을 찾을 수 없습니다.") }
-
+        if (item.status == OrderItemStatus.COOKING) return
+        if (item.status != OrderItemStatus.READY) {
+            throw IllegalStateException("조리를 시작할 수 없는 상태입니다.")
+        }
         item.startCooking()
     }
 
@@ -186,15 +201,30 @@ class OrderCommandService(
         val item = orderItemRepository.findById(orderItemId)
             .orElseThrow { IllegalArgumentException("주문 항목을 찾을 수 없습니다.") }
 
+        if (item.status == OrderItemStatus.COOKED || item.status == OrderItemStatus.SERVED) return
+
+        if (item.status != OrderItemStatus.COOKING) {
+            throw IllegalStateException("조리를 완료할 수 없는 상태입니다.")
+        }
+
         item.completeCooking()
 
-        // TODO: 홀 스탭에게 "T-N번 테이블 [메뉴명] 조리 완료" 알림 발행
-
         val order = item.order
+
+        // 1) kitchen resolve: kitchen list에서 제거
+        eventPublisher.publishEvent(
+            KitchenCookResolvedEvent(
+                storeId = order.store.id!!,
+                orderItemId = item.id!!,
+                menuName = item.name
+            )
+        )
+        // 2) hall create: serve 요청 생성
         eventPublisher.publishEvent(
             ServingRequestedEvent(
                 storeId = order.store.id!!,
                 orderId = order.id!!,
+                orderItemId = item.id!!,
                 menuName = item.name,
                 tableNumber = order.storeTable.tableNumber.toString()
             )
@@ -208,7 +238,14 @@ class OrderCommandService(
         backoff = Backoff(delay = 50)
     )
     fun completeServingItem(orderItemId: UUID) {
+
         val item = orderItemRepository.findByIdWithOrder(orderItemId)
+            ?: throw IllegalArgumentException("항목을 찾을 수 없습니다.")
+
+        if (item.status == OrderItemStatus.SERVED) return
+        if (item.status != OrderItemStatus.COOKED) {
+            throw IllegalStateException("서빙 완료할 수 없는 상태입니다.")
+        }
 
         // 1. 아이템 상태 변경 (SERVED)
         item.completeServing()
@@ -217,7 +254,13 @@ class OrderCommandService(
         val order = item.order
         order.checkAndCompleteOrder()
 
-        // dirty checking으로 인해 item과 order의 변경사항이 자동 저장됨
+        eventPublisher.publishEvent(
+            HallServeResolvedEvent(
+                storeId = order.store.id!!,
+                orderItemId = item.id!!,
+                tableNumber = order.storeTable.tableNumber.toString()
+            )
+        )
     }
 
 

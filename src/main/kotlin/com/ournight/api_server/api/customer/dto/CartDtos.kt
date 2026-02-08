@@ -25,7 +25,6 @@ data class CartItemDto(
 )
 
 data class AddCartItemRequest(
-    val tableId: UUID,
     val menuId: UUID,
     val storeId: UUID,
     @field:Min(value = 1) val quantity: Int

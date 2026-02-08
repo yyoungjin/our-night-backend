@@ -6,7 +6,6 @@ import com.ournight.api_server.domain.store.domain.Store
 import com.ournight.api_server.domain.store.domain.StoreTable
 import jakarta.persistence.*
 import org.hibernate.annotations.CreationTimestamp
-import org.hibernate.annotations.UpdateTimestamp
 import java.math.BigDecimal
 import java.time.LocalDateTime
 import java.util.UUID
@@ -51,7 +50,8 @@ class Order(
 	val orderItems: MutableList<OrderItem> = mutableListOf(),
 
 	@Version
-	var version: Long? = null
+	@Column(nullable = false)
+	var version: Long = 0L
 
 ) {
 
