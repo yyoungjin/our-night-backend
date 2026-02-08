@@ -13,14 +13,13 @@ import java.util.UUID
 @Repository
 interface StoreTableRepository : JpaRepository<StoreTable, UUID> {
 	fun findByStoreId(storeId: UUID): List<StoreTable>
-	
-	@EntityGraph(attributePaths = ["store"])
-	@Query("SELECT st FROM StoreTable st WHERE st.id = :id")
-	fun findByIdWithStore(@Param("id") id: UUID): StoreTable?
 
+	@EntityGraph(attributePaths = ["store"])
+	@Query("SELECT st FROM StoreTable st WHERE st.id = :storeTableId")
+	fun findByStoreTableId(@Param("storeTableId") storeTableId: UUID): StoreTable?
 
 	@Lock(LockModeType.PESSIMISTIC_WRITE)
 	@Query("select st from StoreTable st join fetch st.store where st.id = :id")
-	fun findByIdWithStoreForUpdate(id: UUID): StoreTable?
+	fun findByIdWithStoreForUpdate(@Param("id") id: UUID): StoreTable?
 }
 

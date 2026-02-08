@@ -1,0 +1,110 @@
+package com.ournight.api_server.domain.order.service
+
+import com.ournight.api_server.api.customer.mapper.toResponse
+import com.ournight.api_server.domain.order.model.CartLockedException
+import com.ournight.api_server.domain.order.model.CartMeta
+import com.ournight.api_server.domain.order.model.CartSnapshot
+import com.ournight.api_server.domain.order.model.CartVersionMismatchException
+import com.ournight.api_server.domain.order.model.CommitStartResult
+import com.ournight.api_server.domain.order.model.OrderAlreadyExistsException
+import com.ournight.api_server.domain.order.repository.CartRedisRepository
+import com.ournight.api_server.domain.order.repository.OrderRepository
+import com.ournight.api_server.domain.store.dao.StoreTableRepository
+import org.springframework.stereotype.Service
+import java.util.UUID
+
+@Service
+class CartServiceImpl(
+    private val cartRedisRepository: CartRedisRepository,
+    private val orderService: OrderService,
+    private val orderRepository: OrderRepository,
+): CartService {
+
+    override fun getMeta(tableId: UUID): CartMeta {
+        // 현재 redis에 있는 meta정보 가져오기
+        return cartRedisRepository.getMeta(tableId)
+    }
+
+    override fun getSnapshot(tableId: UUID): CartSnapshot {
+        // 현재 redis에 있는 cart snapshot정보 가져오기
+        return cartRedisRepository.getSnapshotAtomic(tableId)
+    }
+
+    override fun addDelta(
+        tableId: UUID,
+        menuId: UUID,
+        delta: Int
+    ): CartMeta {
+        // cart 정보 redis에 쓰기 + meta 업뎃
+        println("시발시발시발 "+ delta)
+        cartRedisRepository.checkRateLimit(tableId, "delta")
+        return cartRedisRepository.applyDeltaAtomic(tableId, menuId, delta)
+    }
+
+    override fun commitCart(
+        tableId: UUID,
+        commitId: UUID,
+        seenVersion: Int,
+        userId: UUID
+    ): UUID {
+        cartRedisRepository.checkRateLimit(tableId, "commit")
+        val result = cartRedisRepository.commitStart(tableId, commitId, seenVersion)
+
+        return when(result) {
+            is CommitStartResult.AlreadyCommitted -> { result.orderId } // 이미 처리된 요청이면 저장된 orderId 반환 (Idempotency)
+            is CommitStartResult.Locked -> { throw CartLockedException(result.meta.toResponse()) } // 423 Locked: 잠시 후 다시 시도
+            is CommitStartResult.OrderConflict -> { throw OrderAlreadyExistsException(result.meta.toResponse()) }
+            is CommitStartResult.VersionConflict -> { throw CartVersionMismatchException(result.meta.toResponse()) }
+            is CommitStartResult.Success -> {
+                try {
+                    // 1. 주문 생성 시도
+                    val orderId = orderService.createOrderFromCart(
+                        tableId = tableId,
+                        userId = userId,
+                        commitId = commitId,
+                        items = result.snapshot.items,
+                        cartVersion = seenVersion
+                    )
+                    // 2. Redis 정리 시도
+                    cartRedisRepository.commitFinalize(
+                        tableId = tableId,
+                        commitId = commitId,
+                        seenVersion = seenVersion,
+                        orderId = orderId,
+                        lockToken = result.lockToken
+                    )
+                    return orderId
+                } catch (e: Exception) {
+                    val existingOrder = orderRepository.findByTableIdAndCommitId(tableId, commitId)
+
+                    if (existingOrder != null) {
+                        // CASE A: 이미 DB에 주문이 들어간 경우 -> Redis 정리 재시도
+                        try {
+                            cartRedisRepository.commitFinalize(
+                                tableId = tableId,
+                                commitId = commitId,
+                                seenVersion = seenVersion,
+                                orderId = existingOrder.id!!,
+                                lockToken = result.lockToken
+                            )
+                            return existingOrder.id!!
+                        } catch (finalizeEx: Exception) {
+                            // Redis 정리조차 실패하면 어쩔 수 없이 에러 던짐 (Client가 Retry 하게 유도)
+                            // 락은 TTL에 의해 자연 만료되도록 둠 (이미 DB 성공이라 Abort 하면 안 됨)
+                            throw finalizeEx
+                        }
+                    } else {
+                        // CASE B: DB에도 없음 (진짜 실패) -> 락 해제 후 에러 던짐
+                        cartRedisRepository.commitAbort(tableId, result.lockToken)
+                        throw e
+                    }
+                }
+            }
+        }
+    }
+
+    override fun getCommitResult(tableId: UUID, commitId: UUID): UUID? {
+        // tableId, commitId 기반 redis: order_ptr 가져오기
+        return cartRedisRepository.getCommitResult(tableId, commitId)
+    }
+}

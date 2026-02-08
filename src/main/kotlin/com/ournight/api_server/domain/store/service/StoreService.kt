@@ -5,13 +5,17 @@ import com.ournight.api_server.domain.store.domain.Store
 import com.ournight.api_server.api.host.dto.StoreCreateRequest
 import com.ournight.api_server.api.host.dto.StoreUpdateRequest
 import com.ournight.api_server.domain.store.dao.StoreMenuRepository
+import com.ournight.api_server.domain.store.domain.StoreMenuStatus
 import com.ournight.api_server.domain.store.domain.StoreMenu
 import com.ournight.api_server.domain.store.domain.StoreType
+import com.ournight.api_server.domain.store.model.StoreMenuCategory
+import com.ournight.api_server.domain.store.repository.StoreMenuCategoryRepository
 import com.ournight.api_server.domain.user.model.User
 import com.ournight.api_server.domain.venue.model.Venue
 import com.ournight.api_server.domain.venue.repository.VenueMenuRepository
-import com.ournight.api_server.domain.venue.repository.VenueRepository
 import com.ournight.api_server.domain.venue.service.VenueService
+import com.ournight.api_server.global.error.ErrorCode
+import com.ournight.api_server.global.error.exception.BusinessException
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.util.UUID
@@ -21,7 +25,7 @@ import java.util.UUID
 class StoreService(
 	private val storeRepository: StoreRepository,
 	private val storeMenuRepository: StoreMenuRepository,
-	private val venueRepository: VenueRepository,
+	private val storeMenuCategoryRepository: StoreMenuCategoryRepository,
 	private val venueMenuRepository: VenueMenuRepository,
 	private val venueService: VenueService,
 ) {
@@ -44,52 +48,73 @@ class StoreService(
 
 	@Transactional
 	fun createStore(host: User, request: StoreCreateRequest): Store {
-		// Venue 획득 전략
-		val venue: Venue = when (request.type) {
-			StoreType.RENTAL -> {
-				val existing = venueService.getVenue(request.venueId!!) // 기존 제휴 가게 사용
-				if (!existing.isPartner) throw IllegalArgumentException("제휴 가게가 아닙니다.")
-				existing
-			}
-			StoreType.FESTIVAL -> {
-				venueService.createTemporaryVenue(request.newVenue!!)
-			}
+		if (request.closeTime.isBefore(request.openTime)) {
+			throw BusinessException(ErrorCode.CLOUD_BE_OPEN)
 		}
 
 		val store = Store(
 			name = request.name,
 			description = request.description,
-			type = request.type,
+			type = StoreType.from(request.type),
 			host = host,
-			venue = venue,
-			bankName = request.bankName,
-			accountNumber = request.accountNumber
+			openTime = request.openTime,
+			closeTime = request.closeTime,
 		)
 		val savedStore = storeRepository.save(store)
-
-		if (request.type == StoreType.RENTAL) {
-			copyVenueMenusToStore(venue, savedStore)
-		}
-
 		return savedStore
 	}
 
-	private fun copyVenueMenusToStore(venue: Venue, store: Store) {
+	@Transactional
+	fun copyVenueMenusToStore(venue: Venue, store: Store) {
 		val venueMenus = venueMenuRepository.findAllByVenueId(venue.id!!)
-
 		if (venueMenus.isEmpty()) return
 
-		val storeMenus = venueMenus.mapIndexed { index, venueMenu ->
+		// 1) 이미 복사된 venue menu는 제외 (idempotent)
+		val venueMenuIds = venueMenus.mapNotNull { it.id }
+		val existingVenueMenuIds = storeMenuRepository
+			.findVenueMenuIdsByStoreIdAndVenueMenuIds(store.id!!, venueMenuIds)
+			.toSet()
+
+		val toCopy = venueMenus.filter { vm ->
+			val id = vm.id
+			id != null && !existingVenueMenuIds.contains(id)
+		}
+		if (toCopy.isEmpty()) return
+
+		// 2) Store category: name 기준으로 있으면 재사용, 없으면 생성
+		val categoryNames = toCopy
+			.map { it.venueMenuCategory.name.ifBlank { "기본 메뉴" } }
+			.distinct()
+
+		val categoryMap: Map<String, StoreMenuCategory> = categoryNames.associateWith { name ->
+			storeMenuCategoryRepository.findByNameAndStore(name, store)
+				?: storeMenuCategoryRepository.save(
+					StoreMenuCategory(
+						name = name,
+						store = store,
+						sequence = 0
+					)
+				)
+		}
+
+		// 3) Store menu 생성
+		val storeMenus = toCopy.map { vm ->
+			val catName = vm.venueMenuCategory.name.ifBlank { "기본 메뉴" }
+			val category = categoryMap.getValue(catName)
+
 			StoreMenu(
+				category = category,
 				store = store,
-				venueMenu = venueMenu, // 원본 링크 연결
-				name = venueMenu.name,
-				salePrice = venueMenu.price,
-				imageUrl = venueMenu.imageUrl,
-				sequence = index, // 기본 정렬 순서 부여
-				description = "기본 메뉴", // 필요시 원본 설명 추가 가능
+				venueMenu = vm,
+				name = vm.name,
+				salePrice = vm.price,
+				imageUrl = vm.imageUrl,
+				description = null,
+				sequence = 0,
 				isRecommended = false,
-				isUnlimited = false
+				isUnlimited = false,
+				status = StoreMenuStatus.ON_SALE,
+				requiresCooking = true
 			)
 		}
 

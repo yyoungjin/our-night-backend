@@ -1,5 +1,6 @@
 package com.ournight.api_server.domain.store.domain
 
+import com.fasterxml.jackson.annotation.JsonCreator
 import com.ournight.api_server.domain.user.model.User
 import com.ournight.api_server.domain.venue.model.Venue
 import jakarta.persistence.*
@@ -12,7 +13,16 @@ import java.util.UUID
 
 enum class StoreType(val value: String) {
 	FESTIVAL("축제주점"),
-	RENTAL("일일호프")
+	RENTAL("일일호프");
+
+	companion object {
+		@JvmStatic
+		@JsonCreator // JSON의 문자열 값을 Enum으로 변환할 때 사용
+		fun from(value: String): StoreType {
+			return values().find { it.value == value || it.name == value }
+				?: throw IllegalArgumentException("Invalid StoreType: $value")
+		}
+	}
 }
 
 @Converter(autoApply = true)
@@ -51,13 +61,13 @@ class Store(
 	var host: User,
 
 	@ManyToOne(fetch = FetchType.LAZY, cascade = [CascadeType.MERGE])
-	@JoinColumn(name = "venue_id", nullable = false)
-	var venue: Venue,
+	@JoinColumn(name = "venue_id", nullable = true)
+	var venue: Venue? = null,
 
-	@Column(name = "bank_name", nullable = false, length = 50)
+	@Column(name = "bank_name", length = 50)
 	var bankName: String = "",
 
-	@Column(name = "account_number", nullable = false, length = 50, unique = true)
+	@Column(name = "account_number", length = 50)
 	var accountNumber: String = "",
 
 	@Column(name = "is_active", nullable = false)
@@ -66,12 +76,16 @@ class Store(
 	@Column("time_limit", nullable = false)
 	var timeLimit: Int = 120,
 
-	@Column(name = "created_at", nullable = false, updatable = false)
-	@CreationTimestamp
-	val createdAt: LocalDateTime = LocalDateTime.now(),
 
-	@Column(name = "updated_at", nullable = false)
-	@UpdateTimestamp
-	var updatedAt: LocalDateTime = LocalDateTime.now()
+	@Column(name = "open_time", nullable = false)
+	var openTime: LocalDateTime,
+
+	@Column(name = "close_time", nullable = false)
+	var closeTime: LocalDateTime,
+
+	// todo 여러 사진일 때를 위해 수정
+	@Column(name = "main_image_url", length = 500)
+	var mainImageUrl: String? = null,
+
 )
 

@@ -1,6 +1,6 @@
 package com.ournight.api_server.domain.store.domain
 
-import com.ournight.api_server.domain.store.service.StoreTableStatus
+import com.ournight.api_server.domain.store.model.StoreTableStatus
 import jakarta.persistence.*
 import org.hibernate.annotations.CreationTimestamp
 import org.hibernate.annotations.UpdateTimestamp

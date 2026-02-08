@@ -32,5 +32,9 @@ class VenueMenu (
     val price: BigDecimal,
 
     @Column(name = "image_url", nullable = true)
-    val imageUrl: String?
+    val imageUrl: String?,
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "venue_menu_category_id")
+    val venueMenuCategory: VenueMenuCategory,
 )

@@ -2,6 +2,8 @@ package com.ournight.api_server.domain.order.domain
 
 import com.ournight.api_server.domain.order.model.OrderItemStatus
 import com.ournight.api_server.domain.store.domain.StoreMenu
+import com.ournight.api_server.global.error.ErrorCode
+import com.ournight.api_server.global.error.exception.BusinessException
 import jakarta.persistence.*
 import java.math.BigDecimal
 import java.util.UUID
@@ -57,7 +59,7 @@ class OrderItem(
 	// 취소 기능
 	fun cancel() {
 		if (this.status == OrderItemStatus.SERVED) {
-			throw IllegalStateException("이미 서빙된 메뉴는 취소할 수 없습니다.")
+			throw BusinessException(ErrorCode.INVALID_ORDER_STATUS, "이미 서빙된 메뉴는 취소할 수 없습니다.")
 		}
 		this.status = OrderItemStatus.CANCELED
 	}
@@ -65,7 +67,7 @@ class OrderItem(
 	// 주방: 조리 시작
 	fun startCooking() {
 		if (this.status != OrderItemStatus.READY) {
-			throw IllegalStateException("조리 대기 상태에서만 시작할 수 있습니다.")
+			throw BusinessException(ErrorCode.INVALID_ORDER_STATUS, "조리 대기 상태에서만 시작할 수 있습니다.")
 		}
 		this.status = OrderItemStatus.COOKING
 	}
@@ -73,7 +75,7 @@ class OrderItem(
 	// 주방: 조리 완료
 	fun completeCooking() {
 		if (this.status != OrderItemStatus.COOKING) {
-			throw IllegalStateException("조리 중인 메뉴만 완료 처리할 수 있습니다.")
+			throw BusinessException(ErrorCode.INVALID_ORDER_STATUS, "조리 중인 메뉴만 완료 처리할 수 있습니다.")
 		}
 		this.status = OrderItemStatus.COOKED
 	}
@@ -81,9 +83,14 @@ class OrderItem(
 	// 홀: 서빙 완료
 	fun completeServing() {
 		if (this.status != OrderItemStatus.COOKED) {
-			throw IllegalStateException("조리 완료된 메뉴만 서빙 처리할 수 있습니다.")
+			throw BusinessException(ErrorCode.INVALID_ORDER_STATUS, "조리/준비 완료된 메뉴만 서빙 처리할 수 있습니다.")
 		}
 		this.status = OrderItemStatus.SERVED
+	}
+
+	// 상태 변경 헬퍼
+	fun updateStatus(newStatus: OrderItemStatus) {
+		this.status = newStatus
 	}
 }
 

@@ -1,4 +1,7 @@
 spring:
+  devtools:
+    restart:
+      enabled: false
   application:
     name: api-server
   # 1. 데이터베이스 설정 (PostgreSQL)

@@ -1,4 +1,4 @@
-package com.ournight.api_server.domain.store.service
+package com.ournight.api_server.domain.store.model
 
 enum class StoreTableStatus {
     VACANT,   // 비어있음 (QR 스캔 시 새 세션 시작 가능)

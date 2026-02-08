@@ -2,6 +2,7 @@ package com.ournight.api_server.api.pos.controller
 
 import com.ournight.api_server.domain.notification.service.SseNotificationService
 import com.ournight.api_server.domain.user.model.User
+import com.ournight.api_server.global.annotation.LoginUser
 import org.springframework.http.ResponseEntity
 import org.springframework.security.core.annotation.AuthenticationPrincipal
 import org.springframework.web.bind.annotation.GetMapping
@@ -21,21 +22,22 @@ class PosNotificationController(
     // 1. 티켓 발급
     @GetMapping("/ticket")
     fun getTicket(
+        @LoginUser user: User,
         @PathVariable storeId: UUID,
-        @AuthenticationPrincipal user: User
     ): ResponseEntity<Map<String, String>> {
-
+        // TODO: user가 storeId에 접근 권한이 있는지 확인하는 로직 추가
         val ticket = sseNotificationService.createTicket(storeId)
         return ResponseEntity.ok(mapOf("ticket" to ticket))
     }
 
     // 2. 구독
-    @GetMapping("/subscribe/{role}")
+    @GetMapping("/subscribe/{role}", produces = ["text/event-stream"])
     fun subscribe(
         @PathVariable role: String,
         @RequestParam ticket: String,
         @RequestHeader(value = "Last-Event-ID", required = false) lastEventId: String?
     ): SseEmitter {
+        // TODO: user가 storeId에 접근 권한이 있는지 확인하는 로직 추가
         return sseNotificationService.subscribe(ticket, role, lastEventId)
     }
 }

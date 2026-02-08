@@ -8,8 +8,8 @@ import org.springframework.retry.annotation.EnableRetry
 import org.springframework.scheduling.annotation.EnableAsync
 
 @SpringBootApplication
-@EnableJpaAuditing
 @EnableFeignClients
+@EnableJpaAuditing
 @EnableAsync
 @EnableRetry
 class ApiServerApplication
