@@ -25,10 +25,10 @@ class StoreMenuCategory(
     val id: UUID = UUID.randomUUID(),
 
     @Column(nullable = false)
-    val name: String,
+    var name: String,
 
     @Column(nullable = false)
-    val sequence: Int = 0, // 카테고리 노출 순서
+    var sequence: Int = 0, // 카테고리 노출 순서
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "store_id", nullable = false)

@@ -4,6 +4,8 @@ import com.ournight.api_server.api.host.dto.HostStoreTableResponse
 import com.ournight.api_server.api.host.dto.StoreTableCreateRequest
 import com.ournight.api_server.api.host.dto.StoreTableUpdateRequest
 import com.ournight.api_server.domain.store.application.StoreTableService
+import com.ournight.api_server.domain.user.model.User
+import com.ournight.api_server.global.annotation.LoginUser
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.DeleteMapping
@@ -22,7 +24,11 @@ class HostTableController(
     private val storeTableService: StoreTableService
 ) {
     @PostMapping
-    fun createStoreTable(@RequestBody request: StoreTableCreateRequest): ResponseEntity<HostStoreTableResponse> {
+    fun createStoreTable(
+        @LoginUser user: User,
+        @PathVariable storeId: UUID,
+        @RequestBody request: StoreTableCreateRequest
+    ): ResponseEntity<HostStoreTableResponse> {
         val table = storeTableService.createStoreTable(request) ?: return ResponseEntity.notFound().build()
 
         return ResponseEntity.status(HttpStatus.CREATED).body(
@@ -32,6 +38,7 @@ class HostTableController(
 
     @PutMapping("/{tableId}")
     fun updateStoreTable(
+        @LoginUser user: User,
         @PathVariable tableId: UUID,
         @RequestBody request: StoreTableUpdateRequest
     ): ResponseEntity<HostStoreTableResponse> {
@@ -44,6 +51,7 @@ class HostTableController(
 
     @GetMapping
     fun getStoreTables(
+        @LoginUser user: User,
         @PathVariable storeId: UUID
     ): ResponseEntity<List<HostStoreTableResponse>> {
         val response = storeTableService.getStoreTablesByStoreId(storeId)
@@ -52,6 +60,7 @@ class HostTableController(
 
     @DeleteMapping("/{tableId}")
     fun deleteStoreTable(
+        @LoginUser user: User,
         @PathVariable storeId: UUID,
         @PathVariable tableId: UUID
     ): ResponseEntity<Void> {

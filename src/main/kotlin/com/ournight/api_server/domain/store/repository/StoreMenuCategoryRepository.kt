@@ -1,5 +1,6 @@
 package com.ournight.api_server.domain.store.repository
 
+import com.ournight.api_server.domain.store.domain.Store
 import com.ournight.api_server.domain.store.model.StoreMenuCategory
 import jakarta.persistence.EntityListeners
 import org.springframework.data.jpa.domain.support.AuditingEntityListener
@@ -14,6 +15,8 @@ import java.time.Instant
 @EntityListeners(AuditingEntityListener::class)
 interface StoreMenuCategoryRepository : JpaRepository<StoreMenuCategory, UUID> {
 
+    fun findByNameAndStore(name: String, store: Store): StoreMenuCategory?
+
     // 특정 스토어의 카테고리와 메뉴를 한 번에 조회 (순서 정렬 포함)
     @Query("""
         SELECT DISTINCT c 
@@ -26,4 +29,6 @@ interface StoreMenuCategoryRepository : JpaRepository<StoreMenuCategory, UUID> {
 
     @Query("SELECT MAX(c.updatedAt) FROM StoreMenuCategory c WHERE c.store.id = :storeId")
     fun findMaxUpdatedAtByStoreId(@Param("storeId") storeId: UUID): Instant?
+
+    fun findAllByStoreIdOrderBySequenceAsc(storeId: UUID): List<StoreMenuCategory>
 }

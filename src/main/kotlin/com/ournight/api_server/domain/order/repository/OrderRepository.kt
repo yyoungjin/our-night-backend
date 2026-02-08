@@ -3,16 +3,32 @@ package com.ournight.api_server.domain.order.repository
 import com.ournight.api_server.domain.order.domain.Order
 import com.ournight.api_server.domain.order.domain.QOrder.order
 import com.ournight.api_server.domain.order.domain.QOrderItem.orderItem
+import com.ournight.api_server.domain.order.model.OrderStatus
 import com.ournight.api_server.domain.store.domain.QStoreMenu.storeMenu
 import com.ournight.api_server.domain.store.domain.QStore.store
 import com.ournight.api_server.domain.store.domain.QStoreTable.storeTable
 
 import com.querydsl.jpa.impl.JPAQueryFactory
 import org.springframework.data.jpa.repository.JpaRepository
+import org.springframework.data.jpa.repository.Query
+import org.springframework.data.repository.query.Param
 import org.springframework.stereotype.Repository
 import java.util.UUID
 
-interface OrderRepository : JpaRepository<Order, UUID>, OrderRepositoryCustom
+interface OrderRepository : JpaRepository<Order, UUID>, OrderRepositoryCustom {
+    // 홀 입금 확인 대기 조회용 (PENDING_PAYMENT)
+    @Query("""
+        SELECT o FROM Order o 
+        JOIN FETCH o.storeTable 
+        WHERE o.store.id = :storeId 
+        AND o.status = :status
+        ORDER BY o.orderedAt ASC
+    """)
+    fun findAllByStoreIdAndStatus(
+        @Param("storeId") storeId: UUID,
+        @Param("status") status: OrderStatus
+    ): List<Order>
+}
 
 interface OrderRepositoryCustom {
     fun findOrderWithDetails(orderId: UUID): Order?

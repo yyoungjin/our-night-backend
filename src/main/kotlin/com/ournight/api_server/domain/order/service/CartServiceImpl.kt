@@ -17,7 +17,6 @@ import java.util.UUID
 class CartServiceImpl(
     private val cartRedisRepository: CartRedisRepository,
     private val orderService: OrderService,
-    private val storeTableRepository: StoreTableRepository,
     private val orderRepository: OrderRepository,
 ): CartService {
 
@@ -37,6 +36,7 @@ class CartServiceImpl(
         delta: Int
     ): CartMeta {
         // cart 정보 redis에 쓰기 + meta 업뎃
+        println("시발시발시발 "+ delta)
         cartRedisRepository.checkRateLimit(tableId, "delta")
         return cartRedisRepository.applyDeltaAtomic(tableId, menuId, delta)
     }

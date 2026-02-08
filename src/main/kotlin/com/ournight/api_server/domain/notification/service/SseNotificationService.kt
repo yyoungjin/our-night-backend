@@ -1,6 +1,8 @@
 package com.ournight.api_server.domain.notification.service
 
 import com.ournight.api_server.domain.notification.PosRole
+import com.ournight.api_server.global.error.ErrorCode
+import com.ournight.api_server.global.error.exception.BusinessException
 import jakarta.annotation.PostConstruct
 import org.slf4j.LoggerFactory
 import org.springframework.data.domain.Range
@@ -142,10 +144,10 @@ class SseNotificationService(
     fun subscribe(ticket: String, roleRaw: String, lastEventId: String?): SseEmitter {
         // 1. Ticket 검증 (One-time Use)
         val storeIdStr = redisTemplate.opsForValue().getAndDelete("ticket:$ticket")
-            ?: throw IllegalArgumentException("Invalid or Expired Ticket")
+            ?: throw BusinessException(ErrorCode.INVALID_TICKET)
 
         val role = runCatching { PosRole.valueOf(roleRaw.trim().uppercase()) }
-            .getOrElse { throw IllegalArgumentException("Invalid role") }
+            .getOrElse { throw BusinessException(ErrorCode.INVALID_ROLE) }
 
         val emitter = SseEmitter(60 * 60 * 1000L) // 1시간 Timeout TODO: Nginx 설정과 맞춰야 함
         val chanKey = channelKey(storeIdStr, role)

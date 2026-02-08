@@ -1,6 +1,6 @@
 package com.ournight.api_server.api.host.dto
 
-import com.ournight.api_server.domain.store.domain.MenuStatus
+import com.ournight.api_server.domain.store.domain.StoreMenuStatus
 import java.math.BigDecimal
 import java.util.UUID
 
@@ -13,7 +13,8 @@ data class StoreMenuCreateRequest(
 	val sequence: Int = 0,
 	val isRecommended: Boolean = false,
 	val isUnlimited: Boolean = false,
-	val status: MenuStatus = MenuStatus.ON_SALE
+	val status: StoreMenuStatus = StoreMenuStatus.ON_SALE,
+	val requiresCooking: Boolean = true,
 )
 
 data class StoreMenuUpdateRequest(
@@ -25,7 +26,7 @@ data class StoreMenuUpdateRequest(
 	val sequence: Int = 0,
 	val isRecommended: Boolean = false,
 	val isUnlimited: Boolean = false,
-	val status: MenuStatus
+	val status: StoreMenuStatus
 )
 
 data class StoreMenuResponse(
@@ -34,7 +35,7 @@ data class StoreMenuResponse(
 	val name: String,
 	val salePrice: BigDecimal,
 	val imageUrl: String?,
-	val status: MenuStatus
+	val status: StoreMenuStatus
 )
 
 data class StoreMenuCategoryCreateRequest(
@@ -47,7 +48,7 @@ data class StoreMenuCategoryUpdateRequest(
 	val sequence: Int
 )
 
-data class StoreMenuCategoryResponse(
+data class StoreMenuCategoryHostResponse(
 	val id: UUID,
 	val name: String,
 	val sequence: Int

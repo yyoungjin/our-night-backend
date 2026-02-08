@@ -1,6 +1,7 @@
 package com.ournight.api_server.domain.notification.event
 
 import com.ournight.api_server.domain.call.model.CallStatus
+import com.ournight.api_server.domain.order.model.OrderItemStatus
 import java.math.BigDecimal
 import java.time.LocalDateTime
 import java.util.UUID
@@ -95,4 +96,13 @@ data class CustomerCallResolvedEvent(
     override val status: String = "RESOLVED",
 ) : PosEvent {
     override val entityId: UUID get() = requestId
+}
+
+data class OrderItemCanceledEvent(
+    override val storeId: UUID,
+    val orderItemId: UUID,
+    val previousStatus: String,
+    override val status: String = "SUPERSEDED",
+): PosEvent {
+    override val entityId: UUID get() = orderItemId
 }

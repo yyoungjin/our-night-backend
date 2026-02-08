@@ -2,12 +2,15 @@ package com.ournight.api_server.domain.store.application
 
 import com.ournight.api_server.api.customer.dto.CustomerMenuResponse
 import com.ournight.api_server.api.customer.dto.StoreMenuCategoryResponse
+import com.ournight.api_server.api.host.dto.StoreMenuCategoryCreateRequest
+import com.ournight.api_server.api.host.dto.StoreMenuCategoryUpdateRequest
 import com.ournight.api_server.domain.store.dao.StoreMenuRepository
 import com.ournight.api_server.domain.store.dao.StoreRepository
 import com.ournight.api_server.domain.store.domain.StoreMenu
 import org.springframework.data.repository.findByIdOrNull
 import com.ournight.api_server.api.host.dto.StoreMenuCreateRequest
 import com.ournight.api_server.api.host.dto.StoreMenuUpdateRequest
+import com.ournight.api_server.domain.store.model.StoreMenuCategory
 import com.ournight.api_server.domain.store.repository.StoreMenuCategoryRepository
 import com.ournight.api_server.global.error.ErrorCode
 import com.ournight.api_server.global.error.exception.BusinessException
@@ -85,7 +88,8 @@ class StoreMenuService(
 			sequence = request.sequence,
 			isRecommended = request.isRecommended,
 			isUnlimited = request.isUnlimited,
-			status = request.status
+			status = request.status,
+			requiresCooking = request.requiresCooking,
 		)
 		return storeMenuRepository.save(storeMenu)
 	}
@@ -128,9 +132,6 @@ class StoreMenuService(
 		}
 	}
 
-
-
-
 	// 단건 조회
 	fun getMenuById(menuId: UUID): StoreMenu? {
 		return storeMenuRepository.findByIdOrNull(menuId)
@@ -141,6 +142,53 @@ class StoreMenuService(
 		if (!storeRepository.existsById(storeId)) {
 			throw BusinessException(ErrorCode.STORE_NOT_FOUND)
 		}
+	}
+
+	@Transactional
+	fun createCategory(storeId: UUID, req: StoreMenuCategoryCreateRequest): StoreMenuCategory {
+		val store = storeRepository.findByIdOrNull(storeId)
+			?: throw BusinessException(ErrorCode.STORE_NOT_FOUND)
+
+		// (optional) name 중복 방지 원하면 여기서 체크
+		// if (storeMenuCategoryRepository.existsByStoreIdAndName(storeId, req.name)) ...
+
+		return storeMenuCategoryRepository.save(
+			StoreMenuCategory(
+				name = req.name,
+				sequence = req.sequence,
+				store = store
+			)
+		)
+	}
+
+	@Transactional
+	fun updateCategory(storeId: UUID, categoryId: UUID, req: StoreMenuCategoryUpdateRequest): StoreMenuCategory {
+		val c = storeMenuCategoryRepository.findByIdOrNull(categoryId)
+			?: throw BusinessException(ErrorCode.CATEGORY_NOT_FOUND)
+
+		if (c.store.id != storeId) throw BusinessException(ErrorCode.CATEGORY_STORE_MISMATCH)
+
+		c.name = req.name
+		c.sequence = req.sequence
+		return storeMenuCategoryRepository.save(c)
+	}
+
+	@Transactional
+	fun deleteCategory(storeId: UUID, categoryId: UUID) {
+		val c = storeMenuCategoryRepository.findByIdOrNull(categoryId)
+			?: throw BusinessException(ErrorCode.CATEGORY_NOT_FOUND)
+
+		if (c.store.id != storeId) throw BusinessException(ErrorCode.CATEGORY_STORE_MISMATCH)
+
+		if (c.menus.isNotEmpty()) throw BusinessException(ErrorCode.CATEGORY_NOT_EMPTY)
+
+		storeMenuCategoryRepository.delete(c)
+	}
+
+	@Transactional(readOnly = true)
+	fun listCategories(storeId: UUID): List<StoreMenuCategory> {
+		validateStoreExists(storeId)
+		return storeMenuCategoryRepository.findAllByStoreIdOrderBySequenceAsc(storeId)
 	}
 }
 

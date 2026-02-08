@@ -14,7 +14,7 @@ enum class OrderStatus(val description: String, val step: Int) {
     COMPLETED("서빙 완료(종료)", 4),
 
     // 예외: 취소
-    CANCELLED("취소됨", 0);
+    CANCELED("취소됨", 0);
 
     // 주문이 주방에 보여야 하는 상태인지 체크
     fun isActiveOrder(): Boolean = this == CONFIRMED

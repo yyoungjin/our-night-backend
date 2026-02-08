@@ -1,7 +1,5 @@
 package com.ournight.api_server.api.customer.dto
 
-import com.ournight.api_server.domain.store.domain.MenuStatus
-import com.ournight.api_server.domain.store.domain.StoreMenu
 import com.ournight.api_server.domain.store.domain.StoreType
 import java.math.BigDecimal
 import java.util.UUID
@@ -18,7 +16,6 @@ data class CustomerStoreInfo(
     val id: UUID? = null,
     val name: String,
     val description: String?,
-    val address: String,
     val category: StoreType,
     val bankName: String?,
     val accountNumber: String?

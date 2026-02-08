@@ -16,7 +16,6 @@ data class StoreTableUpdateRequest(
 	val xPosition: Double,
 	val yPosition: Double,
 	val capacity: Int,
-	val qrLink: String?
 )
 
 

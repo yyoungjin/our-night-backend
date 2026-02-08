@@ -26,7 +26,6 @@ class StoreTableService(
 	@Value("\${app.client.base-url}")
 	private val clientBaseUrl: String,
 
-	private val cartServiceImpl: CartServiceImpl
 ) {
 
 	/**
@@ -160,7 +159,6 @@ class StoreTableService(
 			store.id,
 			store.name,
 			store.description,
-			venue.address,
 			store.type,
 			store.bankName,
 			store.accountNumber,
@@ -233,7 +231,7 @@ class StoreTableService(
 			// 기존 멤버 목록에 추가 (SADD는 멱등성 보장)
 			redisTemplate.opsForSet().add(tableKey, userId.toString())
 
-			// 중요: 나중에 합류한 유저도 기존 일행과 '동일한 시점'에 만료되도록 남은 시간(TTL)만큼만 설정
+			// 나중에 합류한 유저도 기존 일행과 '동일한 시점'에 만료되도록 남은 시간(TTL)만큼만 설정
 			redisTemplate.opsForValue().set(
 				userKey,
 				tableId.toString(),

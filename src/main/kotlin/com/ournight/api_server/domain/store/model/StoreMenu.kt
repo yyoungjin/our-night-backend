@@ -9,7 +9,7 @@ import java.math.BigDecimal
 import java.time.Instant
 import java.util.UUID
 
-enum class MenuStatus {
+enum class StoreMenuStatus {
 	ON_SALE,      // 판매 중
 	NOT_AVAILABLE // 판매 불가
 }
@@ -58,7 +58,7 @@ class StoreMenu(
 
 	@Enumerated(EnumType.STRING)
 	@Column(nullable = false)
-	var status: MenuStatus = MenuStatus.ON_SALE,
+	var status: StoreMenuStatus = StoreMenuStatus.ON_SALE,
 
 	@Column(name = "requires_cooking", nullable = false)
 	var requiresCooking: Boolean = true,
@@ -76,7 +76,7 @@ class StoreMenu(
 	var updatedAt: Instant = Instant.EPOCH
 ) {
 	fun validateOrderable() {
-		if (this.status == MenuStatus.NOT_AVAILABLE) {
+		if (this.status == StoreMenuStatus.NOT_AVAILABLE) {
 			throw IllegalStateException("메뉴 '${this.name}'은(는) 현재 주문 불가능합니다.")
 		}
 	}

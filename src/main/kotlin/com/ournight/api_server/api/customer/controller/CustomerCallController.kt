@@ -4,6 +4,7 @@ import com.ournight.api_server.api.customer.dto.CustomerCallCreateRequest
 import com.ournight.api_server.api.customer.dto.CustomerCallOptionResponse
 import com.ournight.api_server.domain.call.service.CallService
 import com.ournight.api_server.domain.user.model.User
+import com.ournight.api_server.global.annotation.LoginUser
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
 import org.springframework.security.core.annotation.AuthenticationPrincipal
@@ -23,7 +24,7 @@ class CustomerCallController(
     // 1. 고객이 선택할 수 있는 호출 옵션 목록 조회
     @GetMapping("/options")
     fun getAvailableOptions(
-        @AuthenticationPrincipal user: User,
+        @LoginUser user: User,
         @RequestParam storeId: UUID
     ): ResponseEntity<List<CustomerCallOptionResponse>> {
         val options = callService.getAvailableOptions(storeId)
@@ -33,7 +34,7 @@ class CustomerCallController(
     // 2. 고객이 특정 옵션으로 호출 수행
     @PostMapping
     fun makeCall(
-        @AuthenticationPrincipal user: User,
+        @LoginUser user: User,
         @RequestBody request: CustomerCallCreateRequest
     ): ResponseEntity<Unit> {
         callService.makeCall(request)

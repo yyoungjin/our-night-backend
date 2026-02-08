@@ -20,6 +20,7 @@ import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
 import java.util.UUID
 import com.ournight.api_server.api.customer.mapper.toResponse
+import com.ournight.api_server.global.annotation.LoginUser
 
 @RestController
 @RequestMapping("/api/customer/tables/{tableId}/cart")
@@ -29,8 +30,8 @@ class CustomerCartController(
 
     @GetMapping("/meta")
     fun getCartMeta(
+        @LoginUser user: User,
         @PathVariable("tableId") tableId: UUID,
-        @AuthenticationPrincipal user: User,
     ): ResponseEntity<CartMetaResponse> {
         val meta = cartServiceImpl.getMeta(tableId).toResponse()
         return ResponseEntity
@@ -41,8 +42,8 @@ class CustomerCartController(
 
     @GetMapping("/snapshot")
     fun getSnapshot(
+        @LoginUser user: User,
         @PathVariable("tableId") tableId: UUID,
-        @AuthenticationPrincipal user: User,
     ): ResponseEntity<CartSnapshotResponse> {
         val snapshot = cartServiceImpl.getSnapshot(tableId).toResponse()
         return ResponseEntity.ok(snapshot)
@@ -50,8 +51,8 @@ class CustomerCartController(
 
     @PostMapping("/items/delta")
     fun addItemDelta(
+        @LoginUser user: User,
         @PathVariable("tableId") tableId: UUID,
-        @AuthenticationPrincipal user: User,
         @RequestBody request: CartItemDeltaRequest
     ): ResponseEntity<CartMetaResponse> {
         val updatedMeta = cartServiceImpl.addDelta(tableId, request.menuId, request.delta).toResponse()
@@ -60,8 +61,8 @@ class CustomerCartController(
 
     @PostMapping("/commit")
     fun commitToOrder(
+        @LoginUser user: User,
         @PathVariable("tableId") tableId: UUID,
-        @AuthenticationPrincipal user: User,
         @RequestBody request: CartCommitRequest
     ): ResponseEntity<CartCommitResponse> {
         val orderId = cartServiceImpl.commitCart(
@@ -76,6 +77,7 @@ class CustomerCartController(
     //idempotency 보장 목적의 조회
     @GetMapping("/commit/{commitId}")
     fun checkCommit(
+        @LoginUser user: User,
         @PathVariable("tableId") tableId: UUID,
         @PathVariable("commitId") commitId: UUID,
     ): ResponseEntity<CartCommitResponse> {
