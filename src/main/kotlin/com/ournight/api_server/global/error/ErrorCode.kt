@@ -36,6 +36,7 @@ enum class ErrorCode(
 	ORDER_NOT_FOUND(HttpStatus.NOT_FOUND, "ORDER_006", "존재하지 않는 주문입니다."),
 	ORDER_ITEM_NOT_FOUND(HttpStatus.NOT_FOUND, "ORDER_007", "존재하지 않는 주문 항목입니다."),
 	INVALID_ORDER_STATUS(HttpStatus.CONFLICT, "ORDER_008", "현재 상태에서는 해당 작업을 수행할 수 없습니다."),
+	ORDER_NEGATIVE_QTY(HttpStatus.UNAUTHORIZED, "ORDER_009", "특정 메뉴의 수량은 음수일 수 없습니다."),
 
 	// 호출 (Call)
 	CALL_REQUEST_NOT_FOUND(HttpStatus.NOT_FOUND, "CALL_001", "존재하지 않는 호출 요청입니다."),

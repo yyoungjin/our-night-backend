@@ -15,18 +15,13 @@ import java.util.UUID
 class KitchenOrderController(
     private val orderService: OrderService,
 ) {
-    // 1. 조리 시작
-    // 주문서에서 [조리 시작] 버튼 클릭
-    @PatchMapping("/order-items/{itemId}/start")
-    fun startCooking(@PathVariable itemId: UUID): ResponseEntity<Void> {
-        orderService.startCookingItem(itemId)
-        return ResponseEntity.ok().build()
-    }
 
-    // 2. 조리 완료
+    // 조리 완료
     // 음식이 완성되어 [조리 완료] 버튼 클릭 -> 홀 스태프 서빙 목록으로 이동
     @PatchMapping("/order-items/{itemId}/complete")
-    fun completeCooking(@PathVariable itemId: UUID): ResponseEntity<Void> {
+    fun completeCooking(
+        @PathVariable itemId: UUID
+    ): ResponseEntity<Void> {
         orderService.completeCookingItem(itemId)
         return ResponseEntity.ok().build()
     }

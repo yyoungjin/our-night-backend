@@ -16,7 +16,16 @@ data class KitchenItemResponse(
     val orderItemId: UUID,
     val menuName: String,
     val quantity: Int,
-    val status: String // READY, COOKING
+    val status: String
+)
+
+data class OrderItemCancelRequest(
+    val reason: String,
+)
+
+data class OrderItemQtyDeltaRequest(
+    val delta: Int,
+    val reason: String? = null
 )
 
 data class HallServingResponse(
@@ -24,7 +33,8 @@ data class HallServingResponse(
     val menuName: String,
     val quantity: Int,
     val tableNumber: Int,
-    val status: String // COOKED
+    val status: String,
+    val requiresCooking: Boolean,
 )
 
 data class HallPaymentResponse(

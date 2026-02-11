@@ -1,16 +1,19 @@
 package com.ournight.api_server.domain.order.service
 
-import com.ournight.api_server.api.customer.dto.OrderItemResponse
-import com.ournight.api_server.api.customer.dto.OrderResponse
 import com.ournight.api_server.api.pos.dto.HallPaymentResponse
 import com.ournight.api_server.api.pos.dto.HallServingResponse
 import com.ournight.api_server.api.pos.dto.KitchenItemResponse
 import com.ournight.api_server.api.pos.dto.KitchenOrderGroupResponse
+import com.ournight.api_server.api.pos.dto.OrderItemCancelRequest
+import com.ournight.api_server.api.pos.dto.OrderItemQtyDeltaRequest
 import com.ournight.api_server.domain.notification.event.CookingRequestedEvent
+import com.ournight.api_server.domain.notification.event.HallOrderItemCanceledEvent
+import com.ournight.api_server.domain.notification.event.HallOrderItemQtyChangedEvent
 import com.ournight.api_server.domain.notification.event.HallPaymentResolvedEvent
 import com.ournight.api_server.domain.notification.event.HallServeResolvedEvent
 import com.ournight.api_server.domain.notification.event.KitchenCookResolvedEvent
-import com.ournight.api_server.domain.notification.event.OrderItemCanceledEvent
+import com.ournight.api_server.domain.notification.event.KitchenOrderItemCanceledEvent
+import com.ournight.api_server.domain.notification.event.KitchenOrderItemQtyChangedEvent
 import com.ournight.api_server.domain.notification.event.PaymentVerificationNeededEvent
 import com.ournight.api_server.domain.notification.event.ServingRequestedEvent
 import com.ournight.api_server.domain.order.domain.Order
@@ -28,7 +31,7 @@ import com.ournight.api_server.domain.store.dao.StoreTableRepository
 import com.ournight.api_server.global.error.ErrorCode
 import com.ournight.api_server.global.error.exception.BusinessException
 import org.springframework.context.ApplicationEventPublisher
-import org.springframework.data.redis.core.StringRedisTemplate
+import org.springframework.dao.OptimisticLockingFailureException
 import org.springframework.orm.ObjectOptimisticLockingFailureException
 import org.springframework.retry.annotation.Backoff
 import org.springframework.retry.annotation.Retryable
@@ -41,7 +44,6 @@ import java.util.UUID
 class OrderService(
     private val orderRepository: OrderRepository,
     private val storeTableRepository: StoreTableRepository,
-    private val storeTableService: StoreTableService,
     private val storeMenuRepository: StoreMenuRepository,
     private val eventPublisher: ApplicationEventPublisher,
     private val orderItemRepository: OrderItemRepository,
@@ -110,16 +112,9 @@ class OrderService(
     }
 
 
-    @Transactional
-    fun getOrders(
-
-    ) {
-
-    }
-
     @Transactional(readOnly = true)
     fun getKitchenPendingItems(storeId: UUID): List<KitchenOrderGroupResponse> {
-        val statuses = listOf(OrderItemStatus.READY, OrderItemStatus.COOKING)
+        val statuses = listOf(OrderItemStatus.COOKING, OrderItemStatus.COOKED)
         val items = orderItemRepository.findAllByStoreIdAndStatusIn(storeId, statuses)
 
         return items.groupBy { it.order.id!! }
@@ -159,8 +154,8 @@ class OrderService(
 
     @Transactional(readOnly = true)
     fun getServingPendingItems(storeId: UUID): List<HallServingResponse> {
-        // 타겟 상태: COOKED (조리완료 = 서빙대기)
-        val items = orderItemRepository.findAllByStoreIdAndStatus(storeId, OrderItemStatus.COOKED)
+        val statuses = listOf(OrderItemStatus.READY, OrderItemStatus.COOKED)
+        val items = orderItemRepository.findAllByStoreIdAndStatusIn(storeId, statuses)
 
         return items.map { item ->
             HallServingResponse(
@@ -168,33 +163,21 @@ class OrderService(
                 menuName = item.name,
                 quantity = item.quantity,
                 tableNumber = item.order.storeTable.tableNumber,
-                status = item.status.name
+                status = item.status.name,
+                requiresCooking = item.menu.requiresCooking
             )
         }
     }
 
-    fun cancelOrder(orderId: UUID) {
-        val order = orderRepository.findById(orderId)
-            .orElseThrow { BusinessException(ErrorCode.ORDER_NOT_FOUND) }
-
-        if (order.status == OrderStatus.COMPLETED) {
-            throw BusinessException(ErrorCode.INVALID_ORDER_STATUS, "이미 완료된 주문은 취소할 수 없습니다.")
-        }
-
-        order.cancel()
-    }
-
-
+    @Transactional
     fun notifyPaymentComplete(orderId: UUID, userId: UUID) {
-        val order = orderRepository.findById(orderId)
-            .orElseThrow { BusinessException(ErrorCode.ORDER_NOT_FOUND) }
+        val order = orderRepository.findByIdForUpdate(orderId) ?: throw BusinessException(ErrorCode.ORDER_NOT_FOUND)
 
         if (order.status != OrderStatus.PENDING_PAYMENT) {
             throw BusinessException(ErrorCode.INVALID_ORDER_STATUS, "입금 확인 요청을 할 수 없는 상태입니다.")
         }
 
-        // [검증] 이 주문의 테이블에 해당 유저가 접근 권한이 있는지 확인
-        storeTableService.validateTableAccess(order.storeTable.id!!, userId)
+        // todo: [검증] 이 주문의 테이블에 해당 유저가 접근 권한이 있는지 확인
 
         order.markPaymentVerifying()
 
@@ -208,13 +191,14 @@ class OrderService(
         )
     }
 
+    @Transactional
     fun confirmOrder(orderId: UUID) {
-        val order = orderRepository.findById(orderId)
-            .orElseThrow { BusinessException(ErrorCode.ORDER_NOT_FOUND) }
+        val order = orderRepository.findByIdForUpdate(orderId) ?: throw BusinessException(ErrorCode.ORDER_NOT_FOUND)
+        val items = orderItemRepository.findAllByOrderIdForUpdate(orderId)
 
         if (order.status == OrderStatus.CONFIRMED) return
 
-        order.confirmOrder()
+        order.confirm()
 
         eventPublisher.publishEvent(
             HallPaymentResolvedEvent(
@@ -224,26 +208,27 @@ class OrderService(
             )
         )
 
-        order.orderItems.forEach { item ->
-            if (item.status == OrderItemStatus.COOKING) {
-                // 조리 메뉴 -> 주방 알림 (Kitchen Queue OPEN)
+        //orderItem
+        items.forEach { orderItem ->
+            if (orderItem.menu.requiresCooking) {
+                orderItem.status = OrderItemStatus.COOKING
                 eventPublisher.publishEvent(
                     CookingRequestedEvent(
                         storeId = order.store.id!!,
                         orderId = order.id!!,
-                        orderItemId = item.id!!,
-                        menuName = item.name,
-                        quantity = item.quantity
+                        orderItemId = orderItem.id!!,
+                        menuName = orderItem.name,
+                        quantity = orderItem.quantity
                     )
                 )
-            } else if (item.status == OrderItemStatus.READY) {
-                // 비조리 메뉴 -> 홀 서빙 알림 즉시 발생 (Hall Serve Queue OPEN)
+            } else {
+                orderItem.status = OrderItemStatus.READY
                 eventPublisher.publishEvent(
                     ServingRequestedEvent(
                         storeId = order.store.id!!,
                         orderId = order.id!!,
-                        orderItemId = item.id!!,
-                        menuName = item.name,
+                        orderItemId = orderItem.id!!,
+                        menuName = orderItem.name,
                         tableNumber = order.storeTable.tableNumber.toString()
                     )
                 )
@@ -252,46 +237,12 @@ class OrderService(
 
     }
 
-    fun cancelOrderItem(orderItemId: UUID, reason: String) {
-        val item = orderItemRepository.findByIdWithOrder(orderItemId)
-            ?: throw BusinessException(ErrorCode.ORDER_ITEM_NOT_FOUND)
-
-        if (item.status == OrderItemStatus.SERVED) {
-            throw BusinessException(ErrorCode.INVALID_ORDER_STATUS, "이미 서빙된 메뉴는 취소할 수 없습니다. 환불 프로세스를 이용하세요.")
-        }
-
-        val previousStatus = item.status
-        item.updateStatus(OrderItemStatus.CANCELED) // 상태 변경
-
-        // 주문 전체 상태 재계산 (모두 CANCELED 되면 Order도 CANCELED)
-        item.order.checkAndCompleteOrder()
-
-        // [알림 처리] SUPERSEDED 이벤트 발행 (취소되었으므로 기존 알림 무효화)
-        // 주방이나 홀 서빙 대기열에서 해당 아이템을 제거하기 위함
-        eventPublisher.publishEvent(
-            OrderItemCanceledEvent(
-                storeId = item.order.store.id!!,
-                orderItemId = item.id!!,
-                previousStatus = previousStatus.name
-            )
-        )
-
-        // TODO: RefundWork 생성 등 후속 Host Work 처리 로직 호출
-    }
-
-    fun startCookingItem(orderItemId: UUID) {
-        val item = orderItemRepository.findById(orderItemId)
-            .orElseThrow { BusinessException(ErrorCode.ORDER_ITEM_NOT_FOUND) }
-        if (item.status == OrderItemStatus.COOKING) return
-        if (item.status != OrderItemStatus.READY) {
-            throw BusinessException(ErrorCode.INVALID_ORDER_STATUS, "조리를 시작할 수 없는 상태입니다.")
-        }
-        item.startCooking()
-    }
-
+    @Transactional
     fun completeCookingItem(orderItemId: UUID) {
-        val item = orderItemRepository.findById(orderItemId)
-            .orElseThrow { BusinessException(ErrorCode.ORDER_ITEM_NOT_FOUND) }
+
+        val orderId = orderItemRepository.findOrderIdByOrderItemId(orderItemId) ?: throw BusinessException(ErrorCode.ORDER_NOT_FOUND)
+        val order = orderRepository.findByIdForUpdate(orderId) ?: throw BusinessException(ErrorCode.ORDER_NOT_FOUND)
+        val item = orderItemRepository.findByIdWithMenuForUpdate(orderItemId) ?: throw BusinessException(ErrorCode.ORDER_ITEM_NOT_FOUND)
 
         if (item.status == OrderItemStatus.COOKED || item.status == OrderItemStatus.SERVED) return
 
@@ -300,8 +251,6 @@ class OrderService(
         }
 
         item.completeCooking()
-
-        val order = item.order
 
         // 1) kitchen resolve: kitchen list에서 제거
         eventPublisher.publishEvent(
@@ -323,27 +272,133 @@ class OrderService(
         )
     }
 
-    @Transactional
-    @Retryable(
-        value = [ObjectOptimisticLockingFailureException::class],
-        maxAttempts = 3,
-        backoff = Backoff(delay = 50)
-    )
-    fun completeServingItem(orderItemId: UUID) {
 
-        val item = orderItemRepository.findByIdWithOrder(orderItemId)
-            ?: throw BusinessException(ErrorCode.ORDER_ITEM_NOT_FOUND)
+    @Transactional
+    fun cancelOrder(orderId: UUID) {
+        val order = orderRepository.findByIdForUpdate(orderId) ?: throw BusinessException(ErrorCode.ORDER_NOT_FOUND)
+        val items = orderItemRepository.findAllByOrderIdForUpdate(orderId)
+
+        if (order.status == OrderStatus.COMPLETED) {
+            throw BusinessException(ErrorCode.INVALID_ORDER_STATUS, "이미 완료된 주문은 취소할 수 없습니다.")
+        }
+
+        order.cancel()
+
+        // 이미 서빙된 항목이 있는지 체크
+        val hasServedItem = items.any { it.status == OrderItemStatus.SERVED }
+        if (hasServedItem) {
+            throw BusinessException(ErrorCode.INVALID_ORDER_STATUS, "이미 서빙된 메뉴가 있어 전체 취소가 불가능합니다. 개별 취소를 이용해주세요.")
+        }
+
+        // 하위 아이템 모두 취소 처리
+        items.forEach {
+            if (it.status != OrderItemStatus.CANCELED) {
+                it.cancel()
+            }
+        }
+    }
+
+
+    @Transactional
+    fun cancelOrderItem(orderItemId: UUID, request: OrderItemCancelRequest) {
+
+        val orderId = orderItemRepository.findOrderIdByOrderItemId(orderItemId) ?: throw BusinessException(ErrorCode.ORDER_NOT_FOUND)
+        val order = orderRepository.findByIdForUpdate(orderId) ?: throw BusinessException(ErrorCode.ORDER_NOT_FOUND)
+
+        val item = orderItemRepository.findByIdWithMenuForUpdate(orderItemId) ?: throw BusinessException(ErrorCode.ORDER_ITEM_NOT_FOUND)
+
+        if (item.status == OrderItemStatus.SERVED) {
+            throw BusinessException(ErrorCode.INVALID_ORDER_STATUS, "이미 served 된 item은 cancel 못함. refund flow 써야 함.")
+        }
+        if (item.status == OrderItemStatus.CANCELED) return
+
+        val previousStatus = item.status
+        val previousQty = item.quantity
+
+        item.cancel() // status = CANCELED, quantity = 0 (entity에서 보장 추천)
+        order.checkAndCompleteOrder()
+
+        val storeId = order.store.id!!
+        val tableNumber = order.storeTable.tableNumber
+        val menuName = item.menu.name
+
+        eventPublisher.publishEvent(
+            HallOrderItemCanceledEvent(storeId, orderId, item.id!!, tableNumber, menuName, previousStatus.toString())
+        )
+        eventPublisher.publishEvent(
+            KitchenOrderItemCanceledEvent(storeId, orderId, item.id!!, tableNumber, menuName, previousStatus.toString())
+        )
+
+        // TODO: 이슈 생성(request.reason기반) 후속 Host Work 처리 로직 호출
+    }
+
+    @Transactional
+    fun changeOrderItemQtyByDelta(orderItemId: UUID, request: OrderItemQtyDeltaRequest) {
+        val orderId = orderItemRepository.findOrderIdByOrderItemId(orderItemId) ?: throw BusinessException(ErrorCode.ORDER_NOT_FOUND)
+        val order = orderRepository.findByIdForUpdate(orderId) ?: throw BusinessException(ErrorCode.ORDER_NOT_FOUND)
+        val item = orderItemRepository.findByIdWithMenuForUpdate(orderItemId) ?: throw BusinessException(ErrorCode.ORDER_ITEM_NOT_FOUND)
+
+        if (item.status == OrderItemStatus.SERVED) {
+            throw BusinessException(ErrorCode.INVALID_ORDER_STATUS, "served item은 qty change 못함. refund flow.")
+        }
+        if (item.status == OrderItemStatus.CANCELED) {
+            throw BusinessException(ErrorCode.INVALID_ORDER_STATUS, "canceled item은 qty change 못함.")
+        }
+
+        val previousQty = item.quantity
+        val newQty = previousQty + request.delta
+        if (newQty < 0) throw BusinessException(ErrorCode.ORDER_NEGATIVE_QTY)
+        val storeId = order.store.id!!
+        val tableNumber = order.storeTable.tableNumber
+        val menuName = item.menu.name
+        val previousStatus = item.status
+
+        if (newQty == 0) {
+            item.cancel()
+            order.checkAndCompleteOrder()
+
+            eventPublisher.publishEvent(
+                HallOrderItemCanceledEvent(storeId, orderId, item.id!!, tableNumber, menuName, previousStatus.toString())
+            )
+            eventPublisher.publishEvent(
+                KitchenOrderItemCanceledEvent(storeId, orderId, item.id!!, tableNumber, menuName, previousStatus.toString())
+            )
+            return
+        }
+
+        item.quantity = newQty
+        order.checkAndCompleteOrder()
+
+        eventPublisher.publishEvent(
+            HallOrderItemQtyChangedEvent(storeId, orderId, item.id!!, tableNumber, menuName, previousQty, newQty)
+        )
+        eventPublisher.publishEvent(
+            KitchenOrderItemQtyChangedEvent(storeId, orderId, item.id!!, tableNumber, menuName, previousQty, newQty)
+        )
+    }
+
+    @Transactional
+    fun completeServingItem(orderItemId: UUID) {
+        val orderId = orderItemRepository.findOrderIdByOrderItemId(orderItemId) ?: throw BusinessException(ErrorCode.ORDER_NOT_FOUND)
+        val order = orderRepository.findByIdForUpdate(orderId) ?: throw BusinessException(ErrorCode.ORDER_NOT_FOUND)
+        val item = orderItemRepository.findByIdWithOrderForUpdate(orderItemId) ?: throw BusinessException(ErrorCode.ORDER_ITEM_NOT_FOUND)
 
         if (item.status == OrderItemStatus.SERVED) return
-        if (item.status != OrderItemStatus.COOKED) {
-            throw BusinessException(ErrorCode.INVALID_ORDER_STATUS, "서빙 완료할 수 없는 상태입니다.")
+
+        if (item.menu.requiresCooking) {
+            if (item.status != OrderItemStatus.COOKED) {
+                throw BusinessException(ErrorCode.INVALID_ORDER_STATUS, "서빙 완료할 수 없는 상태입니다.")
+            }
+        } else {
+            if (item.status != OrderItemStatus.READY) {
+                throw BusinessException(ErrorCode.INVALID_ORDER_STATUS, "서빙 완료할 수 없는 상태입니다.")
+            }
         }
 
         // 1. 아이템 상태 변경 (SERVED)
         item.completeServing()
 
         // 2. 부모 주문(Order)의 상태 체크 (전체 완료 여부)
-        val order = item.order
         order.checkAndCompleteOrder()
 
         eventPublisher.publishEvent(
@@ -354,6 +409,4 @@ class OrderService(
             )
         )
     }
-
-
 }

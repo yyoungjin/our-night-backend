@@ -66,59 +66,7 @@ class StoreService(
 
 	@Transactional
 	fun copyVenueMenusToStore(venue: Venue, store: Store) {
-		val venueMenus = venueMenuRepository.findAllByVenueId(venue.id!!)
-		if (venueMenus.isEmpty()) return
 
-		// 1) 이미 복사된 venue menu는 제외 (idempotent)
-		val venueMenuIds = venueMenus.mapNotNull { it.id }
-		val existingVenueMenuIds = storeMenuRepository
-			.findVenueMenuIdsByStoreIdAndVenueMenuIds(store.id!!, venueMenuIds)
-			.toSet()
-
-		val toCopy = venueMenus.filter { vm ->
-			val id = vm.id
-			id != null && !existingVenueMenuIds.contains(id)
-		}
-		if (toCopy.isEmpty()) return
-
-		// 2) Store category: name 기준으로 있으면 재사용, 없으면 생성
-		val categoryNames = toCopy
-			.map { it.venueMenuCategory.name.ifBlank { "기본 메뉴" } }
-			.distinct()
-
-		val categoryMap: Map<String, StoreMenuCategory> = categoryNames.associateWith { name ->
-			storeMenuCategoryRepository.findByNameAndStore(name, store)
-				?: storeMenuCategoryRepository.save(
-					StoreMenuCategory(
-						name = name,
-						store = store,
-						sequence = 0
-					)
-				)
-		}
-
-		// 3) Store menu 생성
-		val storeMenus = toCopy.map { vm ->
-			val catName = vm.venueMenuCategory.name.ifBlank { "기본 메뉴" }
-			val category = categoryMap.getValue(catName)
-
-			StoreMenu(
-				category = category,
-				store = store,
-				venueMenu = vm,
-				name = vm.name,
-				salePrice = vm.price,
-				imageUrl = vm.imageUrl,
-				description = null,
-				sequence = 0,
-				isRecommended = false,
-				isUnlimited = false,
-				status = StoreMenuStatus.ON_SALE,
-				requiresCooking = true
-			)
-		}
-
-		storeMenuRepository.saveAll(storeMenus)
 	}
 
 	@Transactional

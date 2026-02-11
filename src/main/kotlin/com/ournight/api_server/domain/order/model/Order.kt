@@ -26,6 +26,10 @@ class Order(
 	@Column(name = "id", columnDefinition = "UUID")
 	val id: UUID? = null,
 
+	@Version
+	@Column(nullable = false)
+	var version: Long = 0L,
+
 	@ManyToOne(fetch = FetchType.LAZY)
 	@JoinColumn(name = "store_id", nullable = false, columnDefinition = "UUID")
 	val store: Store,
@@ -41,11 +45,10 @@ class Order(
 	@CreationTimestamp
 	var orderedAt: LocalDateTime = LocalDateTime.now(),
 
-	@Column(name = "completed_at", nullable = false)
-	@CreationTimestamp
+	@Column(name = "completed_at", nullable = true)
 	var completedAt: LocalDateTime = LocalDateTime.now(),
 
-	@Column("total_amount")
+	@Column(name="total_amount")
 	var totalAmount: BigDecimal = BigDecimal.ZERO,
 
 	@Enumerated(EnumType.STRING)
@@ -77,18 +80,9 @@ class Order(
 		this.status = OrderStatus.PAYMENT_REQUESTED
 	}
 
-
-	// 홀 스탭: 입금 확인 및 주문 확정
-	fun confirmOrder() {
-		if (this.status != OrderStatus.PAYMENT_REQUESTED && this.status != OrderStatus.PENDING_PAYMENT) {
-			throw BusinessException(ErrorCode.INVALID_ORDER_STATUS, "입금 확인 전이거나 이미 확정된 주문입니다.")
-		}
-
+	fun confirm() {
 		this.status = OrderStatus.CONFIRMED
-
-		this.orderItems.forEach { it.readyToCook() }
 	}
-
 
 	// 시스템: 전체 서빙 완료 체크
 	fun checkAndCompleteOrder() {
@@ -113,20 +107,6 @@ class Order(
 		if (this.status == OrderStatus.COMPLETED) {
 			throw BusinessException(ErrorCode.INVALID_ORDER_STATUS, "이미 완료된 주문입니다.")
 		}
-
-		// 이미 서빙된 항목이 있는지 체크 (요구사항 C: SERVED는 cancel 금지)
-		val hasServedItem = this.orderItems.any { it.status == OrderItemStatus.SERVED }
-		if (hasServedItem) {
-			throw BusinessException(ErrorCode.INVALID_ORDER_STATUS, "이미 서빙된 메뉴가 있어 전체 취소가 불가능합니다. 개별 취소를 이용해주세요.")
-		}
-
-		// 하위 아이템 모두 취소 처리
-		this.orderItems.forEach {
-			if (it.status != OrderItemStatus.CANCELED) {
-				it.cancel()
-			}
-		}
-
 		this.status = OrderStatus.CANCELED
 	}
 

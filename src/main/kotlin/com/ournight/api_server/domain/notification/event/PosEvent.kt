@@ -1,7 +1,6 @@
 package com.ournight.api_server.domain.notification.event
 
 import com.ournight.api_server.domain.call.model.CallStatus
-import com.ournight.api_server.domain.order.model.OrderItemStatus
 import java.math.BigDecimal
 import java.time.LocalDateTime
 import java.util.UUID
@@ -10,7 +9,7 @@ import java.util.UUID
 interface PosEvent {
     val storeId: UUID
     val entityId: UUID
-    val status: String
+    val eventStatus: String
 }
 
 data class CustomerCallEvent(
@@ -20,7 +19,7 @@ data class CustomerCallEvent(
     val optionName: String,
     val callStatus: CallStatus,
     val createdAt: LocalDateTime,
-    override val status: String = "OPEN",
+    override val eventStatus: String = "OPEN",
 ) : PosEvent {
     override val entityId: UUID get() = requestId
 }
@@ -31,7 +30,7 @@ data class PaymentVerificationNeededEvent(
     val orderId: UUID,
     val tableNumber: String,
     val totalAmount: BigDecimal,
-    override val status: String = "OPEN",
+    override val eventStatus: String = "OPEN",
 ) : PosEvent {
     override val entityId: UUID get() = orderId
 }
@@ -43,7 +42,7 @@ data class CookingRequestedEvent(
     val orderItemId: UUID,
     val menuName: String,
     val quantity: Int,
-    override val status: String = "OPEN",
+    override val eventStatus: String = "OPEN",
 ) : PosEvent {
     override val entityId: UUID get() = orderItemId
 }
@@ -55,7 +54,7 @@ data class ServingRequestedEvent(
     val orderItemId: UUID,
     val menuName: String,
     val tableNumber: String,
-    override val status: String = "OPEN",
+    override val eventStatus: String = "OPEN",
 ) : PosEvent {
     override val entityId: UUID get() = orderItemId
 }
@@ -66,7 +65,7 @@ data class HallPaymentResolvedEvent(
     override val storeId: UUID,
     val orderId: UUID,
     val tableNumber: String,
-    override val status: String = "RESOLVED",
+    override val eventStatus: String = "RESOLVED",
 ) : PosEvent {
     override val entityId: UUID get() = orderId
 }
@@ -75,7 +74,7 @@ data class KitchenCookResolvedEvent(
     override val storeId: UUID,
     val orderItemId: UUID,
     val menuName: String,
-    override val status: String = "RESOLVED",
+    override val eventStatus: String = "RESOLVED",
 ) : PosEvent {
     override val entityId: UUID get() = orderItemId
 }
@@ -84,7 +83,7 @@ data class HallServeResolvedEvent(
     override val storeId: UUID,
     val orderItemId: UUID,
     val tableNumber: String,
-    override val status: String = "RESOLVED",
+    override val eventStatus: String = "RESOLVED",
 ) : PosEvent {
     override val entityId: UUID get() = orderItemId
 }
@@ -93,16 +92,63 @@ data class CustomerCallResolvedEvent(
     override val storeId: UUID,
     val requestId: UUID,
     val tableNumber: String,
-    override val status: String = "RESOLVED",
+    override val eventStatus: String = "RESOLVED",
 ) : PosEvent {
     override val entityId: UUID get() = requestId
 }
 
-data class OrderItemCanceledEvent(
+// ====== cancel logic
+
+// 주문 item cancel (Hall 대상)
+data class HallOrderItemCanceledEvent(
     override val storeId: UUID,
+    val orderId: UUID,
     val orderItemId: UUID,
+    val tableNumber: Int,
+    val menuName: String,
     val previousStatus: String,
-    override val status: String = "SUPERSEDED",
-): PosEvent {
+    override val eventStatus: String = "SUPERSEDED",
+) : PosEvent {
+    override val entityId: UUID get() = orderItemId
+}
+
+// 주문 item cancel (Kitchen 대상)
+data class KitchenOrderItemCanceledEvent(
+    override val storeId: UUID,
+    val orderId: UUID,
+    val orderItemId: UUID,
+    val tableNumber: Int,
+    val menuName: String,
+    val previousStatus: String,
+    override val eventStatus: String = "SUPERSEDED",
+) : PosEvent {
+    override val entityId: UUID get() = orderItemId
+}
+
+// 주문 item qty change (Hall 대상)
+data class HallOrderItemQtyChangedEvent(
+    override val storeId: UUID,
+    val orderId: UUID,
+    val orderItemId: UUID,
+    val tableNumber: Int,
+    val menuName: String,
+    val previousQty: Int,
+    val newQty: Int,
+    override val eventStatus: String = "UPDATED",
+) : PosEvent {
+    override val entityId: UUID get() = orderItemId
+}
+
+// 주문 item qty change (Kitchen 대상)
+data class KitchenOrderItemQtyChangedEvent(
+    override val storeId: UUID,
+    val orderId: UUID,
+    val orderItemId: UUID,
+    val tableNumber: Int,
+    val menuName: String,
+    val previousQty: Int,
+    val newQty: Int,
+    override val eventStatus: String = "UPDATED",
+) : PosEvent {
     override val entityId: UUID get() = orderItemId
 }

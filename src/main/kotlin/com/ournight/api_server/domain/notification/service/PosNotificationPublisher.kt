@@ -5,9 +5,13 @@ import com.ournight.api_server.domain.notification.PosRole
 import com.ournight.api_server.domain.notification.event.CookingRequestedEvent
 import com.ournight.api_server.domain.notification.event.CustomerCallEvent
 import com.ournight.api_server.domain.notification.event.CustomerCallResolvedEvent
+import com.ournight.api_server.domain.notification.event.HallOrderItemCanceledEvent
+import com.ournight.api_server.domain.notification.event.HallOrderItemQtyChangedEvent
 import com.ournight.api_server.domain.notification.event.HallPaymentResolvedEvent
 import com.ournight.api_server.domain.notification.event.HallServeResolvedEvent
 import com.ournight.api_server.domain.notification.event.KitchenCookResolvedEvent
+import com.ournight.api_server.domain.notification.event.KitchenOrderItemCanceledEvent
+import com.ournight.api_server.domain.notification.event.KitchenOrderItemQtyChangedEvent
 import com.ournight.api_server.domain.notification.event.PaymentVerificationNeededEvent
 import com.ournight.api_server.domain.notification.event.ServingRequestedEvent
 import org.springframework.data.redis.connection.stream.StreamRecords
@@ -62,6 +66,26 @@ class PosNotificationPublisher(
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     fun handleHallServeResolved(event: HallServeResolvedEvent) {
         publishToStream(event.storeId, PosRole.HALL, "HALL_SERVE_RESOLVED", event)
+    }
+
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    fun handleHallOrderItemCanceled(event: HallOrderItemCanceledEvent) {
+        publishToStream(event.storeId, PosRole.HALL, "HALL_ORDER_ITEM_CANCELED", event)
+    }
+
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    fun handleKitchenOrderItemCanceled(event: KitchenOrderItemCanceledEvent) {
+        publishToStream(event.storeId, PosRole.KITCHEN, "KITCHEN_ORDER_ITEM_CANCELED", event)
+    }
+
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    fun handleHallOrderItemQtyChanged(event: HallOrderItemQtyChangedEvent) {
+        publishToStream(event.storeId, PosRole.HALL, "HALL_ORDER_ITEM_QTY_CHANGED", event)
+    }
+
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    fun handleKitchenOrderItemQtyChanged(event: KitchenOrderItemQtyChangedEvent) {
+        publishToStream(event.storeId, PosRole.KITCHEN, "KITCHEN_ORDER_ITEM_QTY_CHANGED", event)
     }
 
     private val touchedKeys = java.util.concurrent.ConcurrentHashMap<String, Boolean>()

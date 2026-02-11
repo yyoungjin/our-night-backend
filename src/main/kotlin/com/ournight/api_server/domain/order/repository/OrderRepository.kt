@@ -9,7 +9,9 @@ import com.ournight.api_server.domain.store.domain.QStore.store
 import com.ournight.api_server.domain.store.domain.QStoreTable.storeTable
 
 import com.querydsl.jpa.impl.JPAQueryFactory
+import jakarta.persistence.LockModeType
 import org.springframework.data.jpa.repository.JpaRepository
+import org.springframework.data.jpa.repository.Lock
 import org.springframework.data.jpa.repository.Query
 import org.springframework.data.repository.query.Param
 import org.springframework.stereotype.Repository
@@ -28,6 +30,13 @@ interface OrderRepository : JpaRepository<Order, UUID>, OrderRepositoryCustom {
         @Param("storeId") storeId: UUID,
         @Param("status") status: OrderStatus
     ): List<Order>
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+        SELECT o FROM Order o
+        WHERE o.id = :id
+    """)
+    fun findByIdForUpdate(@Param("id") id: UUID): Order?
 }
 
 interface OrderRepositoryCustom {
