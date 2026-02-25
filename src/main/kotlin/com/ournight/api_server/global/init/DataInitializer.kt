@@ -21,6 +21,7 @@ import kotlin.time.Instant
 @Profile("dev") // dev 프로필일 때만 실행
 class DataInitializer(
     private val userRepository: UserRepository,
+    private val storeRepository: StoreRepository,
 ) : ApplicationRunner {
 
     @Transactional
@@ -41,10 +42,23 @@ class DataInitializer(
             role = UserRole.USER
         ))
 
+        // 3. 프론트 연결용 스토어 생성
+        val testStore = storeRepository.save(Store(
+            id = UUID.fromString("550e8400-e29b-41d4-a716-446655440000"),
+            "프론트연결 테스트용",
+            description = "꺼져 시발",
+            type=StoreType.FESTIVAL,
+            host= hostUser,
+            isActive = true,
+            closeTime = LocalDateTime.now().minusHours(16L),
+            openTime = LocalDateTime.now().minusHours(24L),
+        ))
+
         println("--------------------------------------------------")
         println("✅ 테스트 데이터 초기화 완료")
         println("Host ID: ${hostUser.id}")
         println("Guest ID: ${guestUser.id}")
+        println("Test Store ID: ${testStore.id}")
         println("--------------------------------------------------")
     }
 }

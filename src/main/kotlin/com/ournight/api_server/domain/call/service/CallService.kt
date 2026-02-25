@@ -81,17 +81,6 @@ class CallService(
 
     // ---- POS 전용 로직 -----
     @Transactional
-    fun acceptCall(callRequestId: UUID) {
-        val request = callRequestRepository.findByIdOrNull(callRequestId)
-            ?: throw BusinessException(ErrorCode.CALL_REQUEST_NOT_FOUND)
-
-        if (request.status == CallStatus.IN_PROGRESS) return
-        if (request.status == CallStatus.COMPLETED) return
-
-        request.accept()
-    }
-
-    @Transactional
     fun completeCall(requestId: UUID) {
         val request = callRequestRepository.findByIdOrNull(requestId)
             ?: throw BusinessException(ErrorCode.CALL_REQUEST_NOT_FOUND)

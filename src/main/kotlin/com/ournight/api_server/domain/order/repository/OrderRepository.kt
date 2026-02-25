@@ -1,12 +1,15 @@
 package com.ournight.api_server.domain.order.repository
 
 import com.ournight.api_server.domain.order.domain.Order
+import com.ournight.api_server.domain.order.domain.OrderItem
 import com.ournight.api_server.domain.order.domain.QOrder.order
 import com.ournight.api_server.domain.order.domain.QOrderItem.orderItem
+import com.ournight.api_server.domain.order.model.OrderCursor
 import com.ournight.api_server.domain.order.model.OrderStatus
 import com.ournight.api_server.domain.store.domain.QStoreMenu.storeMenu
 import com.ournight.api_server.domain.store.domain.QStore.store
 import com.ournight.api_server.domain.store.domain.QStoreTable.storeTable
+import com.querydsl.core.types.dsl.BooleanExpression
 
 import com.querydsl.jpa.impl.JPAQueryFactory
 import jakarta.persistence.LockModeType
@@ -37,11 +40,27 @@ interface OrderRepository : JpaRepository<Order, UUID>, OrderRepositoryCustom {
         WHERE o.id = :id
     """)
     fun findByIdForUpdate(@Param("id") id: UUID): Order?
+
+
 }
 
 interface OrderRepositoryCustom {
     fun findOrderWithDetails(orderId: UUID): Order?
     fun findByTableIdAndCommitId(tableId: UUID, commitId: UUID): Order?
+    fun findHallOrdersPage(
+        storeId: UUID,
+        status: OrderStatus,
+        cursor: OrderCursor?,
+        limitPlusOne: Int,
+    ): List<Order>
+
+    fun findItemsByOrderIds(orderIds: List<UUID>): List<OrderItem>
+
+    fun findKitchenOrdersPage(
+        storeId: UUID,
+        cursor: OrderCursor?,
+        limitPlusOne: Int
+    ): List<Order>
 }
 
 @Repository
@@ -69,5 +88,68 @@ class OrderRepositoryImpl(
                 order.commitId.eq(commitId)
             )
             .fetchOne()
+    }
+
+    override fun findHallOrdersPage(
+        storeId: UUID,
+        status: OrderStatus,
+        cursor: OrderCursor?,
+        limitPlusOne: Int,
+    ): List<Order> {
+        return queryFactory
+            .selectFrom(order)
+            .join(order.storeTable, storeTable).fetchJoin()
+            .where(
+                order.store.id.eq(storeId),
+                order.status.eq(status),
+                cursorPredicate(cursor)
+            )
+            .orderBy(order.orderedAt.desc(), order.id.desc())
+            .limit(limitPlusOne.toLong())
+            .fetch()
+    }
+
+    private fun cursorPredicate(cursor: OrderCursor?): BooleanExpression? {
+        if (cursor == null) return null
+        // (orderedAt < c.orderedAt) OR (orderedAt = c.orderedAt AND id < c.orderId)
+        return order.orderedAt.lt(cursor.orderedAt)
+            .or(order.orderedAt.eq(cursor.orderedAt).and(order.id.lt(cursor.orderId)))
+    }
+
+    override fun findItemsByOrderIds(orderIds: List<UUID>): List<OrderItem> {
+        if (orderIds.isEmpty()) return emptyList()
+        return queryFactory
+            .selectFrom(orderItem)
+            .join(orderItem.order, order).fetchJoin()
+            .where(order.id.`in`(orderIds))
+            .fetch()
+    }
+
+    override fun findKitchenOrdersPage(
+        storeId: UUID,
+        cursor: OrderCursor?,
+        limitPlusOne: Int,
+    ): List<Order> {
+        return queryFactory
+            .selectFrom(order)
+            .join(order.storeTable, storeTable).fetchJoin()
+            .where(
+                order.store.id.eq(storeId),
+                order.status.eq(OrderStatus.CONFIRMED), // 요구사항: CONFIRMED 인 것만
+                kitchenCursorPredicate(cursor) // 오름차순용 커서 조건
+            )
+            // 주방 현황: 먼저 들어온 주문(오래된 시간)이 먼저 보여야 함 (ASC)
+            .orderBy(order.orderedAt.asc(), order.id.asc())
+            .limit(limitPlusOne.toLong())
+            .fetch()
+    }
+
+    private fun kitchenCursorPredicate(cursor: OrderCursor?): BooleanExpression? {
+        if (cursor == null) return null
+        return order.orderedAt.gt(cursor.orderedAt)
+            .or(
+                order.orderedAt.eq(cursor.orderedAt)
+                    .and(order.id.gt(cursor.orderId))
+            )
     }
 }
