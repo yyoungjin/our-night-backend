@@ -83,9 +83,20 @@ class Store(
 	@Column(name = "close_time", nullable = false)
 	var closeTime: LocalDateTime,
 
+
+	@Column(name="group_id", columnDefinition="UUID")  // 대학 주점의 경우, 여러 시간대가 있는 경우 Normalization 없이 하기. 정규화 비용이 더큼
+	var groupId: UUID? = null,
+
 	// todo 여러 사진일 때를 위해 수정
-	@Column(name = "main_image_url", length = 500)
-	var mainImageUrl: String? = null,
+	@ElementCollection
+	@CollectionTable(name = "store_images", joinColumns = [JoinColumn(name = "store_id")])
+	@Column(name = "image_url", length = 500)
+	var mainImageUrls: MutableList<String> = mutableListOf(),
+
+	@ElementCollection
+	@CollectionTable(name = "store_notices", joinColumns = [JoinColumn(name= "store_id")])
+	@Column(name= "content")
+	var notices: MutableList<String> = mutableListOf(),
 
 )
 

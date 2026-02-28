@@ -10,6 +10,7 @@ import java.util.UUID
 
 interface StoreRepository : JpaRepository<Store, UUID>, StoreRepositoryCustom {
     fun host(host: User): MutableList<Store>
+	fun findAllByGroupId(groupId: UUID): List<Store>
 }
 
 interface StoreRepositoryCustom {

@@ -6,8 +6,6 @@ import com.ournight.api_server.api.pos.dto.KitchenOrderCardDto
 import com.ournight.api_server.api.pos.dto.KitchenOrderGroupResponse
 import com.ournight.api_server.api.pos.dto.KitchenOrderItemDto
 import com.ournight.api_server.api.pos.dto.KitchenOrderListResponse
-import com.ournight.api_server.api.pos.dto.kitchenOrderListResponse
-import com.ournight.api_server.domain.order.model.OrderCursor
 import com.ournight.api_server.domain.order.model.decodeCursor
 import com.ournight.api_server.domain.order.model.encodeCursor
 import com.ournight.api_server.domain.order.service.OrderService

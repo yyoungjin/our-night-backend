@@ -1,18 +1,15 @@
 package com.ournight.api_server.domain.store.application
 
+import com.ournight.api_server.api.host.dto.StoreSlotUpdateCommand
 import com.ournight.api_server.domain.store.dao.StoreRepository
 import com.ournight.api_server.domain.store.domain.Store
-import com.ournight.api_server.api.host.dto.StoreCreateRequest
-import com.ournight.api_server.api.host.dto.StoreUpdateRequest
-import com.ournight.api_server.domain.store.dao.StoreMenuRepository
-import com.ournight.api_server.domain.store.domain.StoreMenuStatus
-import com.ournight.api_server.domain.store.domain.StoreMenu
-import com.ournight.api_server.domain.store.domain.StoreType
-import com.ournight.api_server.domain.store.model.StoreMenuCategory
-import com.ournight.api_server.domain.store.repository.StoreMenuCategoryRepository
+import com.ournight.api_server.domain.store.view.StoreBasicUpdateCommand
+import com.ournight.api_server.domain.store.view.StoreDetailResult
+import com.ournight.api_server.domain.store.view.StoreOnboardingCreateCommand
+import com.ournight.api_server.domain.store.view.StoreOnboardingCreateResult
+import com.ournight.api_server.domain.store.view.StoreOpsUpdateCommand
 import com.ournight.api_server.domain.user.model.User
 import com.ournight.api_server.domain.venue.model.Venue
-import com.ournight.api_server.domain.venue.repository.VenueMenuRepository
 import com.ournight.api_server.domain.venue.service.VenueService
 import com.ournight.api_server.global.error.ErrorCode
 import com.ournight.api_server.global.error.exception.BusinessException
@@ -24,64 +21,131 @@ import java.util.UUID
 @Transactional(readOnly = true)
 class StoreService(
 	private val storeRepository: StoreRepository,
-	private val storeMenuRepository: StoreMenuRepository,
-	private val storeMenuCategoryRepository: StoreMenuCategoryRepository,
-	private val venueMenuRepository: VenueMenuRepository,
 	private val venueService: VenueService,
 ) {
-	fun getAllStores(): List<Store> {
-		return storeRepository.findAll()
-	}
-
-	fun getStoreById(id: UUID): Store? {
-		return storeRepository.findById(id).orElse(null)
-	}
-
-	// Client용: 활성화된 가게만 조회
-	fun getActiveStores(): List<Store> {
-		return storeRepository.findActiveStores()
-	}
-
-	fun searchStoresByName(name: String): List<Store> {
-		return storeRepository.findByNameContaining(name)
-	}
 
 	@Transactional
-	fun createStore(host: User, request: StoreCreateRequest): Store {
-		if (request.closeTime.isBefore(request.openTime)) {
-			throw BusinessException(ErrorCode.CLOUD_BE_OPEN)
+	fun createOnboarding(
+		user: User,
+		command: StoreOnboardingCreateCommand
+	): StoreOnboardingCreateResult {
+
+		if (command.openSlots.isEmpty()) {
+			throw IllegalArgumentException("openSlots must not be empty")
 		}
 
-		val store = Store(
-			name = request.name,
-			description = request.description,
-			type = StoreType.from(request.type),
-			host = host,
-			openTime = request.openTime,
-			closeTime = request.closeTime,
+		val groupId = UUID.randomUUID()
+		val ids = mutableListOf<UUID>()
+
+		command.openSlots.forEach { slot ->
+			if (slot.closeTime.isBefore(slot.openTime)) {
+				throw IllegalArgumentException("closeTime must be after openTime")
+			}
+
+			val saved = storeRepository.save(
+				Store(
+					name = command.name,
+					description = command.description,
+					type = command.type,
+					host = user,
+					openTime = slot.openTime,
+					closeTime = slot.closeTime,
+					groupId = groupId,
+					mainImageUrls = command.mainImageUrls.toMutableList(),
+				)
+			)
+			ids += saved.id ?: throw IllegalStateException("saved store id is null")
+		}
+
+		return StoreOnboardingCreateResult(groupId = groupId, storeIds = ids)
+	}
+
+	@Transactional(readOnly = true)
+	fun getStoreDetail(user: User, storeId: UUID): StoreDetailResult {
+		val store = storeRepository.findById(storeId).orElseThrow {
+			BusinessException(ErrorCode.STORE_NOT_FOUND)
+		}
+
+		val groupId = store.groupId ?: store.id ?: throw BusinessException(ErrorCode.STORE_NO_GROUP)
+
+		return StoreDetailResult(
+			storeId = store.id!!,
+			groupId = groupId,
+			type = store.type,
+			name = store.name,
+			description = store.description,
+			mainImageUrls = store.mainImageUrls.toList(),
+			venueId = store.venue?.id,
+			openTime = store.openTime,
+			closeTime = store.closeTime,
+			bankName = store.bankName,
+			accountNumber = store.accountNumber,
+			timeLimit = store.timeLimit,
 		)
-		val savedStore = storeRepository.save(store)
-		return savedStore
 	}
 
 	@Transactional
-	fun copyVenueMenusToStore(venue: Venue, store: Store) {
+	fun updateBasic(
+		user: User,
+		storeId: UUID,
+		applyToGroup: Boolean,
+		command: StoreBasicUpdateCommand
+	): List<UUID> {
 
+		val store = storeRepository.findById(storeId).orElseThrow {
+			BusinessException(ErrorCode.STORE_NOT_FOUND)
+		}
+
+		val targetStores =
+			if (applyToGroup) {
+				val gid = store.groupId ?: store.id!!
+				storeRepository.findAllByGroupId(gid)
+			} else {
+				listOf(store)
+			}
+
+		targetStores.forEach {
+			command.name?.let { v -> it.name = v }
+			command.description?.let { v -> it.description = v }
+			command.mainImageUrls?.let { v -> it.mainImageUrls = v.toMutableList() }
+			command.venueId?.let { vid ->
+				it.venue = venueService.getVenue(vid)
+			}
+		}
+
+		return targetStores.map { it.id!! }
 	}
 
 	@Transactional
-	fun updateStore(id: UUID, request: StoreUpdateRequest): Store? {
-		val store = storeRepository.findById(id).orElse(null) ?: return null
+	fun updateOps(
+		user: User,
+		storeId: UUID,
+		applyToGroup: Boolean,
+		command: StoreOpsUpdateCommand
+	): List<UUID> {
 
-		store.name = request.name
-		store.description = request.description
-		store.type = request.type
-		store.bankName = request.bankName
-		store.accountNumber = request.accountNumber
-		store.isActive = request.isActive
+		val store = storeRepository.findById(storeId).orElseThrow {
+			BusinessException(ErrorCode.STORE_NOT_FOUND)
+		}
 
-		return storeRepository.save(store)
+		val targetStores =
+			if (applyToGroup) {
+				val gid = store.groupId ?: store.id!!
+				storeRepository.findAllByGroupId(gid)
+			} else {
+				listOf(store)
+			}
+
+		targetStores.forEach {
+			command.bankName?.let { v -> it.bankName = v }
+			command.accountNumber?.let { v -> it.accountNumber = v }
+			command.timeLimit?.let { v -> it.timeLimit = v }
+			command.notice?.let { v -> it.notices = v.toMutableList()}
+		}
+
+		return targetStores.map { it.id!! }
 	}
+
 
 	@Transactional
 	fun deleteStore(id: UUID): Boolean {

@@ -135,7 +135,7 @@ class OrderRepositoryImpl(
             .join(order.storeTable, storeTable).fetchJoin()
             .where(
                 order.store.id.eq(storeId),
-                order.status.eq(OrderStatus.CONFIRMED), // 요구사항: CONFIRMED 인 것만
+                order.status.eq(OrderStatus.CONFIRMED),
                 kitchenCursorPredicate(cursor) // 오름차순용 커서 조건
             )
             // 주방 현황: 먼저 들어온 주문(오래된 시간)이 먼저 보여야 함 (ASC)
