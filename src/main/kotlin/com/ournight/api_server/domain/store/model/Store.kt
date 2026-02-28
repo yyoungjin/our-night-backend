@@ -1,6 +1,7 @@
 package com.ournight.api_server.domain.store.domain
 
 import com.fasterxml.jackson.annotation.JsonCreator
+import com.ournight.api_server.domain.store.model.StoreTimeSlot
 import com.ournight.api_server.domain.user.model.User
 import com.ournight.api_server.domain.venue.model.Venue
 import jakarta.persistence.*
@@ -37,6 +38,8 @@ class StoreCategoryConverter : AttributeConverter<StoreType, String> {
 		}
 	}
 }
+
+
 
 @Entity
 @Table(name = "stores")
@@ -76,18 +79,9 @@ class Store(
 	@Column("time_limit", nullable = false)
 	var timeLimit: Int = 120,
 
+	@OneToMany(mappedBy = "store", cascade = [CascadeType.ALL], orphanRemoval = true)
+	var timeSlots: MutableList<StoreTimeSlot> = mutableListOf(),
 
-	@Column(name = "open_time", nullable = false)
-	var openTime: LocalDateTime,
-
-	@Column(name = "close_time", nullable = false)
-	var closeTime: LocalDateTime,
-
-
-	@Column(name="group_id", columnDefinition="UUID")  // 대학 주점의 경우, 여러 시간대가 있는 경우 Normalization 없이 하기. 정규화 비용이 더큼
-	var groupId: UUID? = null,
-
-	// todo 여러 사진일 때를 위해 수정
 	@ElementCollection
 	@CollectionTable(name = "store_images", joinColumns = [JoinColumn(name = "store_id")])
 	@Column(name = "image_url", length = 500)

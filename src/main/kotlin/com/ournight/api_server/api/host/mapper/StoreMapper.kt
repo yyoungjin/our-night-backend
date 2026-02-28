@@ -1,12 +1,7 @@
 package com.ournight.api_server.api.host.mapper
 
 import com.ournight.api_server.api.host.dto.*
-import com.ournight.api_server.domain.store.view.StoreBasicUpdateCommand
-import com.ournight.api_server.domain.store.view.StoreDetailResult
-import com.ournight.api_server.domain.store.view.StoreOnboardingCreateCommand
-import com.ournight.api_server.domain.store.view.StoreOnboardingCreateResult
-import com.ournight.api_server.domain.store.view.StoreOpenSlotCommand
-import com.ournight.api_server.domain.store.view.StoreOpsUpdateCommand
+import com.ournight.api_server.domain.store.view.*
 
 object HostStoreMapper {
 
@@ -15,7 +10,7 @@ object HostStoreMapper {
             type = dto.type,
             name = dto.name,
             description = dto.description,
-            openSlots = dto.openSlots.map { StoreOpenSlotCommand(it.openTime, it.closeTime) },
+            timeSlots = dto.timeSlots.map { StoreTimeSlotCommand(it.startTime, it.endTime) },
             mainImageUrls = dto.mainImageUrls,
         )
 
@@ -36,22 +31,23 @@ object HostStoreMapper {
         )
 
     fun toResponse(result: StoreOnboardingCreateResult): StoreOnboardingCreateResponse =
-        StoreOnboardingCreateResponse(
-            groupId = result.groupId,
-            storeIds = result.storeIds,
-        )
+        StoreOnboardingCreateResponse(storeId = result.storeId)
 
     fun toResponse(result: StoreDetailResult): StoreDetailResponse =
         StoreDetailResponse(
             storeId = result.storeId,
-            groupId = result.groupId,
             type = result.type,
             name = result.name,
             description = result.description,
             mainImageUrls = result.mainImageUrls,
             venueId = result.venueId,
-            openTime = result.openTime,
-            closeTime = result.closeTime,
+            timeSlots = result.timeSlots.map {
+                StoreTimeSlotResponse(
+                    slotId = it.slotId,
+                    startTime = it.startTime,
+                    endTime = it.endTime
+                )
+            },
             bankName = result.bankName,
             accountNumber = result.accountNumber,
             timeLimit = result.timeLimit,

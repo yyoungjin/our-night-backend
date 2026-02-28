@@ -4,18 +4,19 @@ import com.ournight.api_server.domain.store.domain.StoreType
 import java.time.LocalDateTime
 import java.util.UUID
 
-data class StoreOpenSlotCommand(
-    val openTime: LocalDateTime,
-    val closeTime: LocalDateTime,
+data class StoreTimeSlotCommand(
+    val startTime: LocalDateTime,
+    val endTime: LocalDateTime,
 )
 
 data class StoreOnboardingCreateCommand(
     val type: StoreType,
     val name: String,
     val description: String,
-    val openSlots: List<StoreOpenSlotCommand>,
-    val mainImageUrls: List<String>
+    val timeSlots: List<StoreTimeSlotCommand>,
+    val mainImageUrls: List<String>?,
 )
+
 
 data class StoreBasicUpdateCommand(
     val name: String?,

@@ -20,7 +20,7 @@ enum class ErrorCode(
 	CATEGORY_STORE_MISMATCH(HttpStatus.BAD_REQUEST, "STORE_005", "해당 카테고리는 이 스토어에 속하지 않습니다."),
 	TABLE_NOT_FOUND(HttpStatus.NOT_FOUND, "STORE_006", "존재하지 않는 테이블입니다."),
 	UNAUTHORIZED_STORE(HttpStatus.UNAUTHORIZED, "STORE_007", "다른 스토어 입니다."),
-	STORE_NO_GROUP(HttpStatus.UNAUTHORIZED, "STORE_008", "Store의 group Id가 정의되지 않았습니다.")
+	STORE_NO_GROUP(HttpStatus.UNAUTHORIZED, "STORE_008", "Store의 group Id가 정의되지 않았습니다."),
 
 
 	// 메뉴
