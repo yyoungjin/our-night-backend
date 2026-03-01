@@ -49,7 +49,7 @@ class StoreTable(
 	var status: StoreTableStatus = StoreTableStatus.VACANT,
 
 	@Column(name = "current_session_seq", nullable = false)
-	var currentSessionSeq: Int
+	var currentSessionSeq: Int = 0,
 
 ) {
 	fun isTimeExpired(): Boolean {
