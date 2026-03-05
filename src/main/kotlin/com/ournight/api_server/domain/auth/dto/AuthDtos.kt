@@ -1,5 +1,7 @@
 package com.ournight.api_server.domain.auth.dto
 
+import java.util.UUID
+
 class AuthDtos {
     data class KakaoLoginRequest(
         val code: String
@@ -8,7 +10,7 @@ class AuthDtos {
     data class LoginResponse(
         val accessToken: String,
         val refreshToken: String,
-        val userId: Long? = null,
+        val userId: UUID? = null,
         val nickname: String? = null
     )
 

@@ -2,12 +2,15 @@ package com.ournight.api_server.domain.store.dao
 
 import com.ournight.api_server.domain.store.domain.QStore
 import com.ournight.api_server.domain.store.domain.Store
+import com.ournight.api_server.domain.user.model.User
 import com.querydsl.jpa.impl.JPAQueryFactory
 import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.stereotype.Repository
 import java.util.UUID
 
-interface StoreRepository : JpaRepository<Store, UUID>, StoreRepositoryCustom
+interface StoreRepository : JpaRepository<Store, UUID>, StoreRepositoryCustom {
+    fun host(host: User): MutableList<Store>
+}
 
 interface StoreRepositoryCustom {
 	fun findActiveStores(): List<Store>

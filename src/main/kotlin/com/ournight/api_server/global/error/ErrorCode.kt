@@ -4,17 +4,48 @@ import org.springframework.http.HttpStatus
 
 enum class ErrorCode(
 	val status: HttpStatus,
-	val message: String
+	val code: String,
+	val message: String,
 ) {
-	// 공통 에러
-	INTERNAL_SERVER_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "서버 내부 오류가 발생했습니다."),
-	
-	// 데이터 무결성 에러
-	DATA_INTEGRITY_VIOLATION(HttpStatus.CONFLICT, "데이터 무결성 제약 조건 위반"),
-	DUPLICATE_ACCOUNT_NUMBER(HttpStatus.CONFLICT, "이미 등록된 accountNumber입니다."),
-	DUPLICATE_TABLE_NUMBER(HttpStatus.CONFLICT, "해당 store에 이미 등록된 table_number입니다."),
-	
-	// 비즈니스 에러
-	BUSINESS_EXCEPTION(HttpStatus.BAD_REQUEST, "비즈니스 규칙 위반"),
+	// 공통
+	INTERNAL_SERVER_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "COMMON_001", "서버 내부 오류가 발생했습니다."),
+
+	// 무결성
+	DATA_INTEGRITY_VIOLATION(HttpStatus.CONFLICT, "DB_001", "데이터 무결성 위반"),
+
+	// 스토어
+	CLOUD_BE_OPEN(HttpStatus.UNAUTHORIZED, "STORE_001", "시작 시간이 종료 시간보다 뒤입니다."),
+	DUPLICATE_TABLE_NUMBER(HttpStatus.CONFLICT, "STORE_002", "이미 등록된 테이블 번호입니다."),
+	STORE_NOT_FOUND(HttpStatus.NOT_FOUND, "STORE_003", "존재하지 않는 스토어입니다."),
+	CATEGORY_STORE_MISMATCH(HttpStatus.BAD_REQUEST, "STORE_005", "해당 카테고리는 이 스토어에 속하지 않습니다."),
+	TABLE_NOT_FOUND(HttpStatus.NOT_FOUND, "STORE_006", "존재하지 않는 테이블입니다."),
+	UNAUTHORIZED_STORE(HttpStatus.UNAUTHORIZED, "STORE_007", "다른 스토어 입니다."),
+	STORE_NO_GROUP(HttpStatus.UNAUTHORIZED, "STORE_008", "Store의 group Id가 정의되지 않았습니다."),
+
+
+	// 메뉴
+	CATEGORY_NOT_FOUND(HttpStatus.NOT_FOUND, "MENU_001", "존재하지 않는 카테고리입니다."),
+	CATEGORY_NOT_EMPTY(HttpStatus.UNAUTHORIZED, "MENU_002", "카테고리 내에 아직 메뉴가 있습니다."),
+	MENU_NOT_FOUND(HttpStatus.NOT_FOUND, "MENU_003", "존재하지 않는 메뉴입니다."),
+
+	// 카트/주문
+	CART_VERSION_MISMATCH(HttpStatus.CONFLICT, "ORDER_001", "장바구니 버전이 변경되었습니다."),
+	ORDER_ALREADY_EXISTS(HttpStatus.CONFLICT, "ORDER_002", "이미 처리된 주문입니다."),
+	CART_LOCKED(HttpStatus.LOCKED, "ORDER_003", "다른 요청 처리 중입니다. 잠시 후 다시 시도해주세요."),
+	RATE_LIMIT_EXCEEDED(HttpStatus.TOO_MANY_REQUESTS, "ORDER_004", "요청이 너무 많습니다."),
+	OUT_OF_STOCK(HttpStatus.CONFLICT, "ORDER_005", "일부 메뉴의 재고가 부족합니다."),
+	ORDER_NOT_FOUND(HttpStatus.NOT_FOUND, "ORDER_006", "존재하지 않는 주문입니다."),
+	ORDER_ITEM_NOT_FOUND(HttpStatus.NOT_FOUND, "ORDER_007", "존재하지 않는 주문 항목입니다."),
+	INVALID_ORDER_STATUS(HttpStatus.CONFLICT, "ORDER_008", "현재 상태에서는 해당 작업을 수행할 수 없습니다."),
+	ORDER_NEGATIVE_QTY(HttpStatus.UNAUTHORIZED, "ORDER_009", "특정 메뉴의 수량은 음수일 수 없습니다."),
+
+	// 호출 (Call)
+	CALL_REQUEST_NOT_FOUND(HttpStatus.NOT_FOUND, "CALL_001", "존재하지 않는 호출 요청입니다."),
+	CALL_OPTION_NOT_FOUND(HttpStatus.NOT_FOUND, "CALL_002", "존재하지 않는 호출 옵션입니다."),
+
+	// SSE
+	INVALID_TICKET(HttpStatus.UNAUTHORIZED, "SSE_001", "유효하지 않거나 만료된 티켓입니다."),
+	INVALID_ROLE(HttpStatus.BAD_REQUEST, "SSE_002", "유효하지 않은 역할(Role)입니다."),
+	;
 }
 

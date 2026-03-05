@@ -1,5 +1,9 @@
 package com.ournight.api_server.domain.store.domain
 
+import com.fasterxml.jackson.annotation.JsonCreator
+import com.ournight.api_server.domain.store.model.StoreTimeSlot
+import com.ournight.api_server.domain.user.model.User
+import com.ournight.api_server.domain.venue.model.Venue
 import jakarta.persistence.*
 import jakarta.persistence.AttributeConverter
 import jakarta.persistence.Converter
@@ -8,23 +12,34 @@ import org.hibernate.annotations.UpdateTimestamp
 import java.time.LocalDateTime
 import java.util.UUID
 
-enum class StoreCategory(val value: String) {
-	FESTIVAL("F"),
-	RESTAURANT("R")
-}
+enum class StoreType(val value: String) {
+	FESTIVAL("축제주점"),
+	RENTAL("일일호프");
 
-@Converter(autoApply = true)
-class StoreCategoryConverter : AttributeConverter<StoreCategory, String> {
-	override fun convertToDatabaseColumn(attribute: StoreCategory?): String? {
-		return attribute?.value
-	}
-
-	override fun convertToEntityAttribute(dbData: String?): StoreCategory? {
-		return dbData?.let {
-			StoreCategory.values().find { category -> category.value == it }
+	companion object {
+		@JvmStatic
+		@JsonCreator // JSON의 문자열 값을 Enum으로 변환할 때 사용
+		fun from(value: String): StoreType {
+			return values().find { it.value == value || it.name == value }
+				?: throw IllegalArgumentException("Invalid StoreType: $value")
 		}
 	}
 }
+
+@Converter(autoApply = true)
+class StoreCategoryConverter : AttributeConverter<StoreType, String> {
+	override fun convertToDatabaseColumn(attribute: StoreType?): String? {
+		return attribute?.value
+	}
+
+	override fun convertToEntityAttribute(dbData: String?): StoreType? {
+		return dbData?.let {
+			StoreType.values().find { category -> category.value == it }
+		}
+	}
+}
+
+
 
 @Entity
 @Table(name = "stores")
@@ -40,40 +55,42 @@ class Store(
 	@Column(nullable = false, length = 500)
 	var description: String = "",
 
-	@Column(nullable = false, length = 200)
-	var address: String = "",
-
-	@Column(nullable = false, length = 1)
 	@Convert(converter = StoreCategoryConverter::class)
-	var category: StoreCategory = StoreCategory.FESTIVAL,
+	@Column(name = "type", nullable = false, length = 20)
+	var type: StoreType,
 
-	@Column(name = "university_id")
-	var universityId: Long? = null,
+	@OneToOne(fetch = FetchType.LAZY)
+	@JoinColumn(name = "user_id", nullable = false, columnDefinition = "UUID")
+	var host: User,
 
-	@Column(nullable = false, length = 100)
-	var affiliation: String = "",
+	@ManyToOne(fetch = FetchType.LAZY, cascade = [CascadeType.MERGE])
+	@JoinColumn(name = "venue_id", nullable = true)
+	var venue: Venue? = null,
 
-	@Column(name = "bank_name", nullable = false, length = 50)
+	@Column(name = "bank_name", length = 50)
 	var bankName: String = "",
 
-	@Column(name = "account_number", nullable = false, length = 50, unique = true)
+	@Column(name = "account_number", length = 50)
 	var accountNumber: String = "",
 
 	@Column(name = "is_active", nullable = false)
 	var isActive: Boolean = true,
 
-	@Column(name = "latitude", nullable = false, columnDefinition = "DECIMAL(10,8)")
-	var latitude: Double = 0.0,
+	@Column("time_limit", nullable = false)
+	var timeLimit: Int = 120,
 
-	@Column(name = "longitude", nullable = false, columnDefinition = "DECIMAL(11,8)")
-	var longitude: Double = 0.0,
+	@OneToMany(mappedBy = "store", cascade = [CascadeType.ALL], orphanRemoval = true)
+	var timeSlots: MutableList<StoreTimeSlot> = mutableListOf(),
 
-	@Column(name = "created_at", nullable = false, updatable = false)
-	@CreationTimestamp
-	val createdAt: LocalDateTime = LocalDateTime.now(),
+	@ElementCollection
+	@CollectionTable(name = "store_images", joinColumns = [JoinColumn(name = "store_id")])
+	@Column(name = "image_url", length = 500)
+	var mainImageUrls: MutableList<String> = mutableListOf(),
 
-	@Column(name = "updated_at", nullable = false)
-	@UpdateTimestamp
-	var updatedAt: LocalDateTime = LocalDateTime.now()
+	@ElementCollection
+	@CollectionTable(name = "store_notices", joinColumns = [JoinColumn(name= "store_id")])
+	@Column(name= "content")
+	var notices: MutableList<String> = mutableListOf(),
+
 )
 

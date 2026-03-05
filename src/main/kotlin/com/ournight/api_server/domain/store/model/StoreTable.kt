@@ -1,5 +1,6 @@
 package com.ournight.api_server.domain.store.domain
 
+import com.ournight.api_server.domain.store.model.StoreTableStatus
 import jakarta.persistence.*
 import org.hibernate.annotations.CreationTimestamp
 import org.hibernate.annotations.UpdateTimestamp
@@ -36,20 +37,37 @@ class StoreTable(
 	var yPosition: Double = 0.0,
 
 	@Column(nullable = false)
-	var floor: Int = 1,
-
-	@Column(nullable = false)
 	var capacity: Int = 4,
 
 	@Column(name = "qr_link", length = 500)
 	var qrLink: String? = null,
 
-	@Column(name = "created_at", nullable = false, updatable = false)
-	@CreationTimestamp
-	val createdAt: LocalDateTime = LocalDateTime.now(),
+	@Column(name = "occupied_at")
+	var occupiedAt: LocalDateTime? = null,
 
-	@Column(name = "updated_at", nullable = false)
-	@UpdateTimestamp
-	var updatedAt: LocalDateTime = LocalDateTime.now()
-)
+	@Enumerated(EnumType.STRING)
+	var status: StoreTableStatus = StoreTableStatus.VACANT,
+
+	@Column(name = "current_session_seq", nullable = false)
+	var currentSessionSeq: Int = 0,
+
+) {
+	fun isTimeExpired(): Boolean {
+		if (occupiedAt == null || store.timeLimit == 0) return false
+
+		val expirationTime = occupiedAt!!.plusMinutes(store.timeLimit.toLong())
+		return LocalDateTime.now().isAfter(expirationTime)
+	}
+
+	fun occupy() {
+		this.status = StoreTableStatus.OCCUPIED
+		this.occupiedAt = LocalDateTime.now()
+		this.currentSessionSeq = 0
+	}
+
+	fun clear() {
+		this.status = StoreTableStatus.VACANT
+		this.occupiedAt = null
+	}
+}
 

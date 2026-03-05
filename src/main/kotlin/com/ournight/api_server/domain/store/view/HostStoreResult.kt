@@ -1,0 +1,31 @@
+package com.ournight.api_server.domain.store.view
+
+import com.ournight.api_server.domain.store.domain.StoreType
+import java.time.LocalDateTime
+import java.util.UUID
+
+data class StoreOnboardingCreateResult(
+    val storeId: UUID,
+)
+
+data class StoreDetailResult(
+    val storeId: UUID,
+    val type: StoreType,
+
+    val name: String,
+    val description: String,
+    val mainImageUrls: List<String>,
+    val venueId: UUID?,
+
+    val timeSlots: List<StoreTimeSlotResult>,
+
+    val bankName: String,
+    val accountNumber: String,
+    val timeLimit: Int,
+)
+
+data class StoreTimeSlotResult(
+    val slotId: UUID,
+    val startTime: LocalDateTime,
+    val endTime: LocalDateTime,
+)
