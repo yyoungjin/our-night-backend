@@ -64,6 +64,9 @@ class Order(
 	@Column(name = "cart_version", nullable = false)
 	val cartVersion: Int,
 
+	@Column(name = "table_order_sequence", nullable = false)
+	val tableOrderSequence: Int
+
 ) {
 	// 손님: cart
 	fun addOrderItem(item: OrderItem) {

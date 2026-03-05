@@ -19,24 +19,28 @@ import com.ournight.api_server.domain.notification.event.ServingRequestedEvent
 import com.ournight.api_server.domain.order.domain.Order
 import com.ournight.api_server.domain.order.domain.OrderItem
 import com.ournight.api_server.domain.order.model.CartItem
+import com.ournight.api_server.domain.order.model.OrderCursor
 import com.ournight.api_server.domain.order.model.OrderItemStatus
 import com.ournight.api_server.domain.order.model.OrderStatus
 import com.ournight.api_server.domain.order.model.OutOfStockException
 import com.ournight.api_server.domain.order.repository.OrderItemRepository
 import com.ournight.api_server.domain.order.repository.OrderRepository
-import com.ournight.api_server.domain.store.application.StoreTableService
+import com.ournight.api_server.domain.order.view.HallOrderCard
+import com.ournight.api_server.domain.order.view.HallOrderItem
+import com.ournight.api_server.domain.order.view.HallOrderListResult
+import com.ournight.api_server.domain.order.view.KitchenOrderCard
+import com.ournight.api_server.domain.order.view.KitchenOrderItem
+import com.ournight.api_server.domain.order.view.KitchenOrderListResult
 import com.ournight.api_server.domain.store.dao.StoreMenuRepository
 import com.ournight.api_server.domain.store.dao.StoreRepository
 import com.ournight.api_server.domain.store.dao.StoreTableRepository
+import com.ournight.api_server.domain.store.model.StoreTableStatus
 import com.ournight.api_server.global.error.ErrorCode
 import com.ournight.api_server.global.error.exception.BusinessException
 import org.springframework.context.ApplicationEventPublisher
-import org.springframework.dao.OptimisticLockingFailureException
-import org.springframework.orm.ObjectOptimisticLockingFailureException
-import org.springframework.retry.annotation.Backoff
-import org.springframework.retry.annotation.Retryable
 import org.springframework.transaction.annotation.Transactional
 import org.springframework.stereotype.Service
+import java.util.Base64
 import java.util.UUID
 
 @Service
@@ -75,13 +79,19 @@ class OrderService(
         val menus = storeMenuRepository.findAllByIds(menuIds)
         val menuMap = menus.associateBy { it.id }
 
+        if (tableRef.status != StoreTableStatus.OCCUPIED) tableRef.occupy()
+
+        tableRef.currentSessionSeq += 1
+        val seq = tableRef.currentSessionSeq
+
         val order = Order(
             store = storeRef,
             storeTable = tableRef,
             userId = userId,
             commitId = commitId,
             cartVersion = cartVersion,
-            status = OrderStatus.PENDING_PAYMENT
+            status = OrderStatus.PENDING_PAYMENT,
+            tableOrderSequence = seq
         )
 
         items.forEach { cartItem ->
@@ -113,34 +123,64 @@ class OrderService(
 
 
     @Transactional(readOnly = true)
-    fun getKitchenPendingItems(storeId: UUID): List<KitchenOrderGroupResponse> {
-        val statuses = listOf(OrderItemStatus.COOKING, OrderItemStatus.COOKED)
-        val items = orderItemRepository.findAllByStoreIdAndStatusIn(storeId, statuses)
+    fun listKitchenOrders(
+        storeId: UUID,
+        cursor: OrderCursor?,
+        limit: Int,
+        ): KitchenOrderListResult {
 
-        return items.groupBy { it.order.id!! }
-            .map { (orderId, orderItems) ->
-                val representativeOrder = orderItems.first().order
-                KitchenOrderGroupResponse(
-                    orderId = orderId,
-                    tableNumber = representativeOrder.storeTable.tableNumber,
-                    orderedAt = representativeOrder.orderedAt,
-                    items = orderItems.map { item ->
-                        KitchenItemResponse(
-                            orderItemId = item.id!!,
-                            menuName = item.name,
-                            quantity = item.quantity,
-                            status = item.status.name
-                        )
-                    }
+        val fetched = orderRepository.findKitchenOrdersPage(
+            storeId = storeId,
+            cursor = cursor,
+            limitPlusOne = limit + 1
+        )
+
+        val hasNext = fetched.size > limit
+        val pageOrders = if (hasNext) fetched.take(limit) else fetched
+
+        val orderIds = pageOrders.mapNotNull { it.id }
+        val orderItems = orderRepository.findItemsByOrderIds(orderIds)
+        val itemsByOrderId = orderItems.groupBy { it.order.id!! }
+
+        val cards = pageOrders.map { o ->
+            val oid = o.id!!
+            KitchenOrderCard(
+                orderId = oid,
+                tableNo = o.storeTable.tableNumber,
+                status = o.status,
+                totalAmount = o.totalAmount,
+                orderedAt = o.orderedAt,
+                items = itemsByOrderId[oid].orEmpty().map { oi ->
+                    KitchenOrderItem(
+                        orderItemId = oi.id!!,
+                        name = oi.name,
+                        quantity = oi.quantity,
+                        status = oi.status
+                    )
+                },
+                tableOrderSequence=o.tableOrderSequence
+            )
+        }
+
+        val nextCursor =
+            if (hasNext && pageOrders.isNotEmpty()) {
+                val last = pageOrders.last()
+                OrderCursor(
+                    orderedAt = last.orderedAt,
+                    orderId = last.id!!
                 )
-            }
-            .sortedBy { it.orderedAt } // 먼저 들어온 주문 우선 정렬
+            } else null
+
+        return KitchenOrderListResult(
+            items = cards,
+            nextCursor = nextCursor,
+            hasNext = hasNext
+        )
     }
 
     @Transactional(readOnly = true)
     fun getPendingPaymentOrders(storeId: UUID): List<HallPaymentResponse> {
-        // 타겟 상태: PENDING_PAYMENT
-        val orders = orderRepository.findAllByStoreIdAndStatus(storeId, OrderStatus.PENDING_PAYMENT)
+        val orders = orderRepository.findAllByStoreIdAndStatus(storeId, OrderStatus.PAYMENT_REQUESTED)
 
         return orders.map { order ->
             HallPaymentResponse(
@@ -407,6 +447,63 @@ class OrderService(
                 orderItemId = item.id!!,
                 tableNumber = order.storeTable.tableNumber.toString()
             )
+        )
+    }
+
+    @Transactional(readOnly = true)
+    fun listHallOrders(
+        storeId: UUID,
+        status: OrderStatus,
+        cursor: OrderCursor?,
+        limit: Int
+    ): HallOrderListResult {
+        val fetched = orderRepository.findHallOrdersPage(
+            storeId = storeId,
+            status = status,
+            cursor = cursor,
+            limitPlusOne = limit + 1
+        )
+
+        val hasNext = fetched.size > limit
+        val pageOrders = if (hasNext) fetched.take(limit) else fetched
+
+        val orderIds = pageOrders.mapNotNull { it.id }
+        val orderItems = orderRepository.findItemsByOrderIds(orderIds)
+        val itemsByOrderId = orderItems.groupBy { it.order.id!! }
+
+        val cards = pageOrders.map { o ->
+            val oid = o.id!!
+            HallOrderCard(
+                orderId = oid,
+                tableNo = o.storeTable.tableNumber,
+                status = o.status,
+                totalAmount = o.totalAmount,
+                orderedAt = o.orderedAt,
+                items = itemsByOrderId[oid].orEmpty().map { oi ->
+                    HallOrderItem(
+                        orderItemId = oi.id!!,
+                        name = oi.name,
+                        quantity = oi.quantity,
+                        status = oi.status
+                    )
+                },
+                tableOrderSequence=o.tableOrderSequence
+            )
+        }
+
+        val nextCursor =
+            if (hasNext && pageOrders.isNotEmpty()) {
+                val last = pageOrders.last()
+                OrderCursor(
+                    orderedAt = last.orderedAt,
+                    orderId = last.id!!
+                )
+            } else null
+
+        return HallOrderListResult(
+            items = cards,
+            nextCursor = nextCursor,
+            hasNext = hasNext
         )
     }
 }

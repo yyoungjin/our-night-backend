@@ -1,6 +1,7 @@
 package com.ournight.api_server.domain.store.domain
 
 import com.fasterxml.jackson.annotation.JsonCreator
+import com.ournight.api_server.domain.store.model.StoreTimeSlot
 import com.ournight.api_server.domain.user.model.User
 import com.ournight.api_server.domain.venue.model.Venue
 import jakarta.persistence.*
@@ -37,6 +38,8 @@ class StoreCategoryConverter : AttributeConverter<StoreType, String> {
 		}
 	}
 }
+
+
 
 @Entity
 @Table(name = "stores")
@@ -76,16 +79,18 @@ class Store(
 	@Column("time_limit", nullable = false)
 	var timeLimit: Int = 120,
 
+	@OneToMany(mappedBy = "store", cascade = [CascadeType.ALL], orphanRemoval = true)
+	var timeSlots: MutableList<StoreTimeSlot> = mutableListOf(),
 
-	@Column(name = "open_time", nullable = false)
-	var openTime: LocalDateTime,
+	@ElementCollection
+	@CollectionTable(name = "store_images", joinColumns = [JoinColumn(name = "store_id")])
+	@Column(name = "image_url", length = 500)
+	var mainImageUrls: MutableList<String> = mutableListOf(),
 
-	@Column(name = "close_time", nullable = false)
-	var closeTime: LocalDateTime,
-
-	// todo 여러 사진일 때를 위해 수정
-	@Column(name = "main_image_url", length = 500)
-	var mainImageUrl: String? = null,
+	@ElementCollection
+	@CollectionTable(name = "store_notices", joinColumns = [JoinColumn(name= "store_id")])
+	@Column(name= "content")
+	var notices: MutableList<String> = mutableListOf(),
 
 )
 

@@ -8,7 +8,6 @@ import java.util.UUID
 
 enum class CallStatus {
     PENDING, // 호출 됨 (알림 울림)
-    IN_PROGRESS, // 직원이 가는 중
     COMPLETED // 처리 완료
 }
 
@@ -56,26 +55,13 @@ class CallRequest(
 
     val createdAt: LocalDateTime = LocalDateTime.now()
 ) {
-    fun accept() {
-        if (this.status != CallStatus.PENDING) {
-            throw IllegalStateException("대기 중인 호출만 수락할 수 있습니다.")
-        }
-        this.status = CallStatus.IN_PROGRESS
-    }
 
     fun complete() {
-        if (this.status != CallStatus.IN_PROGRESS) {
-            throw IllegalStateException("진행 중인 호출만 완료할 수 있습니다.")
+        if (this.status != CallStatus.PENDING) {
+            throw IllegalStateException("대기 중인 호출만 완료할 수 있습니다.")
         }
         this.status = CallStatus.COMPLETED
     }
 
-    fun changeStatus(newStatus: CallStatus) {
-        // 간단한 유효성 검증 로직 예시
-        if (this.status == CallStatus.COMPLETED) {
-            throw IllegalStateException("이미 완료된 호출은 변경할 수 없습니다.")
-        }
-        this.status = newStatus
-    }
 }
 

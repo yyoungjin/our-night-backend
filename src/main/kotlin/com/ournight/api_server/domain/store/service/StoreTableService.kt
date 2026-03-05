@@ -95,7 +95,7 @@ class StoreTableService(
 			xPosition = request.xPosition,
 			yPosition = request.yPosition,
 			capacity = request.capacity,
-			qrLink = null
+			qrLink = null,
 		)
 		val savedTable = storeTableRepository.save(newTable)
 

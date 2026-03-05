@@ -1,0 +1,55 @@
+package com.ournight.api_server.api.host.mapper
+
+import com.ournight.api_server.api.host.dto.*
+import com.ournight.api_server.domain.store.view.*
+
+object HostStoreMapper {
+
+    fun toCommand(dto: StoreOnboardingCreateRequest): StoreOnboardingCreateCommand =
+        StoreOnboardingCreateCommand(
+            type = dto.type,
+            name = dto.name,
+            description = dto.description,
+            timeSlots = dto.timeSlots.map { StoreTimeSlotCommand(it.startTime, it.endTime) },
+            mainImageUrls = dto.mainImageUrls,
+        )
+
+    fun toCommand(dto: StoreBasicUpdateRequest): StoreBasicUpdateCommand =
+        StoreBasicUpdateCommand(
+            name = dto.name,
+            description = dto.description,
+            mainImageUrls = dto.mainImageUrls,
+            venueId = dto.venueId,
+        )
+
+    fun toCommand(dto: StoreOpsUpdateRequest): StoreOpsUpdateCommand =
+        StoreOpsUpdateCommand(
+            bankName = dto.bankName,
+            accountNumber = dto.accountNumber,
+            timeLimit = dto.timeLimit,
+            notice = dto.notice,
+        )
+
+    fun toResponse(result: StoreOnboardingCreateResult): StoreOnboardingCreateResponse =
+        StoreOnboardingCreateResponse(storeId = result.storeId)
+
+    fun toResponse(result: StoreDetailResult): StoreDetailResponse =
+        StoreDetailResponse(
+            storeId = result.storeId,
+            type = result.type,
+            name = result.name,
+            description = result.description,
+            mainImageUrls = result.mainImageUrls,
+            venueId = result.venueId,
+            timeSlots = result.timeSlots.map {
+                StoreTimeSlotResponse(
+                    slotId = it.slotId,
+                    startTime = it.startTime,
+                    endTime = it.endTime
+                )
+            },
+            bankName = result.bankName,
+            accountNumber = result.accountNumber,
+            timeLimit = result.timeLimit,
+        )
+}

@@ -48,6 +48,9 @@ class StoreTable(
 	@Enumerated(EnumType.STRING)
 	var status: StoreTableStatus = StoreTableStatus.VACANT,
 
+	@Column(name = "current_session_seq", nullable = false)
+	var currentSessionSeq: Int = 0,
+
 ) {
 	fun isTimeExpired(): Boolean {
 		if (occupiedAt == null || store.timeLimit == 0) return false
@@ -59,6 +62,7 @@ class StoreTable(
 	fun occupy() {
 		this.status = StoreTableStatus.OCCUPIED
 		this.occupiedAt = LocalDateTime.now()
+		this.currentSessionSeq = 0
 	}
 
 	fun clear() {

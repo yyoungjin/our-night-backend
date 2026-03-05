@@ -85,4 +85,6 @@ interface OrderItemRepository : JpaRepository<OrderItem, UUID> {
         @Param("storeId") storeId: UUID,
         @Param("status") status: OrderItemStatus
     ): List<OrderItem>
+
+
 }

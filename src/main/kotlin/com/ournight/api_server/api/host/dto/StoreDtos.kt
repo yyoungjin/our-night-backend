@@ -5,46 +5,76 @@ import com.ournight.api_server.domain.store.domain.StoreType
 import java.time.LocalDateTime
 import java.util.UUID
 
+// ---------- step1 onboarding ----------
+data class StoreOpenSlotDto(
+	@JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd HH:mm:ss", timezone = "Asia/Seoul")
+	val startTime: LocalDateTime,
+
+	@JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd HH:mm:ss", timezone = "Asia/Seoul")
+	val endTime: LocalDateTime,
+)
+
+data class StoreOnboardingCreateRequest(
+	val type: StoreType,                   // RENTAL / FESTIVAL
+	val name: String,
+	val description: String = "",
+	val timeSlots: List<StoreOpenSlotDto>, // 1개 이상
+	val mainImageUrls: List<String>? = null,
+)
+
+data class StoreOnboardingCreateResponse(
+	val storeId: UUID,
+)
+
+// ---------- read ----------
+data class StoreTimeSlotResponse(
+	val slotId: UUID,
+	@JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd HH:mm:ss", timezone = "Asia/Seoul")
+	val startTime: LocalDateTime,
+	@JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd HH:mm:ss", timezone = "Asia/Seoul")
+	val endTime: LocalDateTime,
+)
+
+data class StoreDetailResponse(
+	val storeId: UUID,
+	val type: StoreType,
+
+	val name: String,
+	val description: String,
+	val mainImageUrls: List<String>? = null,
+	val venueId: UUID?,
+
+	val timeSlots: List<StoreTimeSlotResponse>,
+
+	val bankName: String,
+	val accountNumber: String,
+	val timeLimit: Int,
+)
+
+// ---------- update ----------
+data class StoreBasicUpdateRequest(
+	val name: String? = null,
+	val description: String? = null,
+	val mainImageUrls: List<String>? = null,
+	val venueId: UUID? = null,
+)
+
+data class StoreOpsUpdateRequest(
+	val bankName: String? = null,
+	val accountNumber: String? = null,
+	val timeLimit: Int? = null,
+	val notice: List<String>? = null,
+)
+
+data class StoreTimeSlotsReplaceRequest(
+	val timeSlots: List<StoreOpenSlotDto>
+)
+
+// ---------------------------------------------------------
 data class VenueCreateRequest(
 	val name: String,
 	val address: String,
 	val latitude: Double,
 	val longitude: Double,
-	val detailLocation: String? = null // 예: "대운동장 3번 부스"
+	val detailLocation: String? = null
 )
-
-data class StoreCreateRequest(
-	val name: String,
-	val description: String = "",
-	val type: String,
-	// 운영 일시
-	@JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd HH:mm:ss", timezone = "Asia/Seoul")
-	val openTime: LocalDateTime,
-
-	@JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd HH:mm:ss", timezone = "Asia/Seoul")
-	val closeTime: LocalDateTime,
-
-	// 주점 사진 (이미지 업로드 API를 통해 받은 URL)
-	val mainImageUrl: String? = null,
-)
-
-data class StoreResponse(
-	val id: UUID,
-	val name: String,
-	val type: String,
-	val description: String,
-)
-
-
-data class StoreUpdateRequest(
-	val name: String,
-	val description: String,
-	val type: StoreType,
-	val bankName: String,
-	val accountNumber: String,
-	val isActive: Boolean
-)
-
-
-
-

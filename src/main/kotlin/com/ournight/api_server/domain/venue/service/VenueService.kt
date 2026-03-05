@@ -35,7 +35,7 @@ class VenueService(
         return venueRepository.save(temporaryVenue)
     }
 
-    //관리자가 DB에 미리 등록해두는 실제 술집 데이터
+    // 관리자가 DB에 미리 등록해두는 실제 술집 데이터
     @Transactional
     fun createPartnerVenue(request: VenueCreateRequest): Venue {
         val partnerVenue = Venue(
