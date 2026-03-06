@@ -1,6 +1,7 @@
 package com.ournight.api_server.domain.store.dao
 
 import com.ournight.api_server.domain.store.domain.StoreTable
+import com.ournight.api_server.domain.store.model.StoreTableStatus
 import jakarta.persistence.LockModeType
 import org.springframework.data.jpa.repository.EntityGraph
 import org.springframework.data.jpa.repository.JpaRepository
@@ -21,5 +22,7 @@ interface StoreTableRepository : JpaRepository<StoreTable, UUID> {
 	@Lock(LockModeType.PESSIMISTIC_WRITE)
 	@Query("select st from StoreTable st join fetch st.store where st.id = :id")
 	fun findByIdWithStoreForUpdate(@Param("id") id: UUID): StoreTable?
+
+	fun findAllByStoreIdAndStatus(storeId: UUID, status: StoreTableStatus): List<StoreTable>
 }
 

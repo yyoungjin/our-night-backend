@@ -38,7 +38,11 @@ class OrderItem(
 
 	@Version
 	@Column(nullable = false)
-	var version: Long = 0L
+	var version: Long = 0L,
+
+
+	@Column(name = "line_group_id", nullable = false, columnDefinition = "UUID") // 부분 qty 감소하는 경우를 위해
+	val lineGroupId: UUID = UUID.randomUUID()
 ) {
 
 	fun paymentConfirmed(nextStatus: OrderItemStatus) {
@@ -55,6 +59,48 @@ class OrderItem(
 		this.quantity = 0
 	}
 
+	fun cancelQuantity(cancelQty: Int) {
+		if (cancelQty <= 0) return
+
+		if (this.status == OrderItemStatus.SERVED) {
+			throw BusinessException(ErrorCode.INVALID_ORDER_STATUS, "이미 서빙된 메뉴는 취소할 수 없습니다.")
+		}
+		if (this.status == OrderItemStatus.CANCELED) return
+
+		if (cancelQty > this.quantity) {
+			throw BusinessException(ErrorCode.INVALID_ORDER_STATUS, "취소 수량이 주문 수량보다 큽니다.")
+		}
+
+		val remainQty = this.quantity - cancelQty
+
+		// 1) 취소 라인 생성 (같은 lineGroupId로 묶기)
+		val canceled = OrderItem(
+			order = this.order,
+			menu = this.menu,
+			quantity = cancelQty,
+			price = this.price,
+			name = this.name,
+			status = OrderItemStatus.CANCELED,
+			lineGroupId = this.lineGroupId
+		)
+
+		// 2) Order에 라인만 추가
+		this.order.attachItem(canceled)
+
+		// 3) 원본 라인 업데이트
+		if (remainQty == 0) {
+			this.status = OrderItemStatus.CANCELED
+			this.quantity = 0
+		} else {
+			this.quantity = remainQty
+		}
+
+		// 4) totalAmount는 항상 재계산으로 정합성 확보
+		this.order.recomputeTotalAmount()
+
+		// 5) 주문 완료 여부도 재평가 (남은 active item이 없으면 order cancel)
+		this.order.checkAndCompleteOrder()
+	}
 
 	// 주방: 조리 완료
 	fun completeCooking() {

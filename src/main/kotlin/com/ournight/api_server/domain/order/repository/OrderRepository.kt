@@ -18,6 +18,7 @@ import org.springframework.data.jpa.repository.Lock
 import org.springframework.data.jpa.repository.Query
 import org.springframework.data.repository.query.Param
 import org.springframework.stereotype.Repository
+import java.time.LocalDateTime
 import java.util.UUID
 
 interface OrderRepository : JpaRepository<Order, UUID>, OrderRepositoryCustom {
@@ -41,7 +42,41 @@ interface OrderRepository : JpaRepository<Order, UUID>, OrderRepositoryCustom {
     """)
     fun findByIdForUpdate(@Param("id") id: UUID): Order?
 
+    @Query(
+        """
+        select distinct o from Order o
+        join fetch o.storeTable st
+        left join fetch o.orderItems oi
+        left join fetch oi.menu m
+        where o.store.id = :storeId
+          and o.orderedAt >= :from and o.orderedAt < :to
+        """
+    )
+    fun findAllPosOrdersInRange(
+        @Param("storeId") storeId: UUID,
+        @Param("from") from: LocalDateTime,
+        @Param("to") to: LocalDateTime
+    ): List<Order>
 
+
+    @Query(
+        """
+        select distinct o from Order o
+        join fetch o.storeTable st
+        left join fetch o.orderItems oi
+        left join fetch oi.menu m
+        where o.store.id = :storeId
+          and st.id = :tableId
+          and o.orderedAt >= :from and o.orderedAt < :to
+        order by o.tableOrderSequence asc, o.orderedAt asc
+        """
+    )
+    fun findAllPosOrdersInRangeByTable(
+        @Param("storeId") storeId: UUID,
+        @Param("tableId") tableId: UUID,
+        @Param("from") from: LocalDateTime,
+        @Param("to") to: LocalDateTime
+    ): List<Order>
 }
 
 interface OrderRepositoryCustom {

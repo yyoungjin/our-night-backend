@@ -113,6 +113,18 @@ class Order(
 		this.status = OrderStatus.CANCELED
 	}
 
+	internal fun attachItem(item: OrderItem) {
+		this.orderItems.add(item)
+	}
+
+	fun recomputeTotalAmount() {
+		this.totalAmount = this.orderItems
+			.filter { it.status != OrderItemStatus.CANCELED }
+			.fold(BigDecimal.ZERO) { acc, it ->
+				acc.add(it.price.multiply(BigDecimal(it.quantity)))
+			}
+	}
+
 }
 
 
