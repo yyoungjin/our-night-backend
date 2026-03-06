@@ -6,7 +6,47 @@ import com.ournight.api_server.global.error.ErrorCode
 import com.ournight.api_server.global.error.exception.BusinessException
 import jakarta.persistence.*
 import java.math.BigDecimal
+import java.time.LocalDateTime
 import java.util.UUID
+
+enum class OrderItemChangeType {
+	INCREASED,   // 추가 주문
+	DECREASED,   // 일부 감소
+	CANCELED     // 전량 취소
+}
+
+
+@Entity
+@Table(name = "order_item_changes")
+class OrderItemChange(
+	@Id
+	@GeneratedValue(strategy = GenerationType.UUID)
+	@Column(name = "id", columnDefinition = "UUID")
+	val id: UUID? = null,
+
+	@ManyToOne(fetch = FetchType.LAZY)
+	@JoinColumn(name = "order_item_id", nullable = false, columnDefinition = "UUID")
+	val orderItem: OrderItem,
+
+	@Enumerated(EnumType.STRING)
+	@Column(name = "type", nullable = false, length = 30)
+	val type: OrderItemChangeType,
+
+	@Column(name = "delta", nullable = false)
+	val delta: Int, // 항상 양수
+
+	@Column(name = "before_qty", nullable = false)
+	val beforeQty: Int,
+
+	@Column(name = "after_qty", nullable = false)
+	val afterQty: Int,
+
+	@Column(name = "created_at", nullable = false)
+	val createdAt: LocalDateTime = LocalDateTime.now(),
+
+	@Column(name = "reason", length = 255)
+	val reason: String? = null,
+)
 
 @Entity
 @Table(name = "order_items")
@@ -34,15 +74,12 @@ class OrderItem(
 	var name: String,
 
 	@Enumerated(EnumType.STRING)
+	@Column(nullable = false, length = 30)
 	var status: OrderItemStatus = OrderItemStatus.WAITING,
 
 	@Version
 	@Column(nullable = false)
 	var version: Long = 0L,
-
-
-	@Column(name = "line_group_id", nullable = false, columnDefinition = "UUID") // 부분 qty 감소하는 경우를 위해
-	val lineGroupId: UUID = UUID.randomUUID()
 ) {
 
 	fun paymentConfirmed(nextStatus: OrderItemStatus) {
@@ -50,59 +87,52 @@ class OrderItem(
 		this.status = nextStatus
 	}
 
-	// 취소 기능
-	fun cancel() {
-		if (this.status == OrderItemStatus.SERVED) {
-			throw BusinessException(ErrorCode.INVALID_ORDER_STATUS, "이미 서빙된 메뉴는 취소할 수 없습니다.")
+	fun applyIncrease(delta: Int) {
+		if (delta <= 0) {
+			throw BusinessException(ErrorCode.INVALID_ORDER_STATUS, "증가 수량은 1 이상이어야 합니다.")
 		}
-		this.status = OrderItemStatus.CANCELED
-		this.quantity = 0
+		if (this.status == OrderItemStatus.SERVED) {
+			throw BusinessException(ErrorCode.INVALID_ORDER_STATUS, "served item은 수량 증가 불가")
+		}
+		if (this.status == OrderItemStatus.CANCELED) {
+			throw BusinessException(ErrorCode.INVALID_ORDER_STATUS, "canceled item은 수량 증가 불가")
+		}
+
+		this.quantity += delta
 	}
 
-	fun cancelQuantity(cancelQty: Int) {
-		if (cancelQty <= 0) return
+	fun applyDecrease(delta: Int) {
+		if (delta <= 0) {
+			throw BusinessException(ErrorCode.INVALID_ORDER_STATUS, "감소 수량은 1 이상이어야 합니다.")
+		}
+		if (this.status == OrderItemStatus.SERVED) {
+			throw BusinessException(ErrorCode.INVALID_ORDER_STATUS, "served item은 수량 감소 불가")
+		}
+		if (this.status == OrderItemStatus.CANCELED) {
+			throw BusinessException(ErrorCode.INVALID_ORDER_STATUS, "canceled item은 수량 감소 불가")
+		}
+		if (delta > this.quantity) {
+			throw BusinessException(ErrorCode.ORDER_NEGATIVE_QTY)
+		}
 
+		val remainQty = this.quantity - delta
+		this.quantity = remainQty
+
+		if (remainQty == 0) {
+			this.status = OrderItemStatus.CANCELED
+		}
+	}
+
+	fun cancelAll() {
 		if (this.status == OrderItemStatus.SERVED) {
 			throw BusinessException(ErrorCode.INVALID_ORDER_STATUS, "이미 서빙된 메뉴는 취소할 수 없습니다.")
 		}
 		if (this.status == OrderItemStatus.CANCELED) return
 
-		if (cancelQty > this.quantity) {
-			throw BusinessException(ErrorCode.INVALID_ORDER_STATUS, "취소 수량이 주문 수량보다 큽니다.")
-		}
-
-		val remainQty = this.quantity - cancelQty
-
-		// 1) 취소 라인 생성 (같은 lineGroupId로 묶기)
-		val canceled = OrderItem(
-			order = this.order,
-			menu = this.menu,
-			quantity = cancelQty,
-			price = this.price,
-			name = this.name,
-			status = OrderItemStatus.CANCELED,
-			lineGroupId = this.lineGroupId
-		)
-
-		// 2) Order에 라인만 추가
-		this.order.attachItem(canceled)
-
-		// 3) 원본 라인 업데이트
-		if (remainQty == 0) {
-			this.status = OrderItemStatus.CANCELED
-			this.quantity = 0
-		} else {
-			this.quantity = remainQty
-		}
-
-		// 4) totalAmount는 항상 재계산으로 정합성 확보
-		this.order.recomputeTotalAmount()
-
-		// 5) 주문 완료 여부도 재평가 (남은 active item이 없으면 order cancel)
-		this.order.checkAndCompleteOrder()
+		this.status = OrderItemStatus.CANCELED
+		this.quantity = 0
 	}
 
-	// 주방: 조리 완료
 	fun completeCooking() {
 		if (this.status != OrderItemStatus.COOKING) {
 			throw BusinessException(ErrorCode.INVALID_ORDER_STATUS, "조리 중인 메뉴만 완료 처리할 수 있습니다.")
@@ -110,12 +140,10 @@ class OrderItem(
 		this.status = OrderItemStatus.COOKED
 	}
 
-	// 홀: 서빙 완료
 	fun completeServing() {
 		this.status = OrderItemStatus.SERVED
 	}
 
-	// 상태 변경 헬퍼
 	fun updateStatus(newStatus: OrderItemStatus) {
 		this.status = newStatus
 	}

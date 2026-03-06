@@ -4,16 +4,21 @@ import com.ournight.api_server.api.pos.dto.OrderItemCancelRequest
 import com.ournight.api_server.api.pos.dto.OrderItemQtyDeltaRequest
 import com.ournight.api_server.domain.notification.event.CookingRequestedEvent
 import com.ournight.api_server.domain.notification.event.HallOrderItemCanceledEvent
-import com.ournight.api_server.domain.notification.event.HallOrderItemQtyChangedEvent
+import com.ournight.api_server.domain.notification.event.HallOrderItemDecreasedEvent
+import com.ournight.api_server.domain.notification.event.HallOrderItemIncreasedEvent
 import com.ournight.api_server.domain.notification.event.HallPaymentResolvedEvent
 import com.ournight.api_server.domain.notification.event.HallServeResolvedEvent
 import com.ournight.api_server.domain.notification.event.KitchenCookResolvedEvent
 import com.ournight.api_server.domain.notification.event.KitchenOrderItemCanceledEvent
-import com.ournight.api_server.domain.notification.event.KitchenOrderItemQtyChangedEvent
+import com.ournight.api_server.domain.notification.event.KitchenOrderItemDecreasedEvent
+import com.ournight.api_server.domain.notification.event.KitchenOrderItemIncreasedEvent
 import com.ournight.api_server.domain.notification.event.PaymentVerificationNeededEvent
 import com.ournight.api_server.domain.notification.event.ServingRequestedEvent
+import com.ournight.api_server.domain.order.domain.OrderItemChange
+import com.ournight.api_server.domain.order.domain.OrderItemChangeType
 import com.ournight.api_server.domain.order.model.OrderItemStatus
 import com.ournight.api_server.domain.order.model.OrderStatus
+import com.ournight.api_server.domain.order.repository.OrderItemChangeRepository
 import com.ournight.api_server.domain.order.repository.OrderItemRepository
 import com.ournight.api_server.domain.order.repository.OrderRepository
 import com.ournight.api_server.global.error.ErrorCode
@@ -22,12 +27,14 @@ import org.springframework.context.ApplicationEventPublisher
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.util.UUID
+import kotlin.math.abs
 
 @Service
 @Transactional
 class OrderCommandService(
     private val orderRepository: OrderRepository,
     private val orderItemRepository: OrderItemRepository,
+    private val orderItemChangeRepository: OrderItemChangeRepository,
     private val eventPublisher: ApplicationEventPublisher,
 ) {
 
@@ -143,14 +150,31 @@ class OrderCommandService(
         }
 
         order.cancel()
-        items.forEach { if (it.status != OrderItemStatus.CANCELED) it.cancel() }
+        items.forEach { item ->
+            if (item.status != OrderItemStatus.CANCELED) {
+                val beforeQty = item.quantity
+                orderItemChangeRepository.save(
+                    OrderItemChange(
+                        orderItem = item,
+                        type = OrderItemChangeType.CANCELED,
+                        delta = beforeQty,
+                        beforeQty = beforeQty,
+                        afterQty = 0,
+                        reason = null
+                    )
+                )
+                item.cancelAll()
+            }
+        }
     }
 
     fun cancelOrderItem(orderItemId: UUID, request: OrderItemCancelRequest) {
         val orderId = orderItemRepository.findOrderIdByOrderItemId(orderItemId)
             ?: throw BusinessException(ErrorCode.ORDER_NOT_FOUND)
 
-        val order = orderRepository.findByIdForUpdate(orderId) ?: throw BusinessException(ErrorCode.ORDER_NOT_FOUND)
+        val order = orderRepository.findByIdForUpdate(orderId)
+            ?: throw BusinessException(ErrorCode.ORDER_NOT_FOUND)
+
         val item = orderItemRepository.findByIdWithMenuForUpdate(orderItemId)
             ?: throw BusinessException(ErrorCode.ORDER_ITEM_NOT_FOUND)
 
@@ -160,8 +184,20 @@ class OrderCommandService(
         if (item.status == OrderItemStatus.CANCELED) return
 
         val previousStatus = item.status
+        val beforeQty = item.quantity
 
-        item.cancel()
+        val change = orderItemChangeRepository.save(
+            OrderItemChange(
+                orderItem = item,
+                type = OrderItemChangeType.CANCELED,
+                delta = beforeQty,
+                beforeQty = beforeQty,
+                afterQty = 0,
+                reason = null
+            )
+        )
+
+        item.cancelAll()
         order.checkAndCompleteOrder()
 
         val storeId = order.store.id!!
@@ -169,22 +205,40 @@ class OrderCommandService(
         val menuName = item.menu.name
 
         eventPublisher.publishEvent(
-            HallOrderItemCanceledEvent(storeId, orderId, item.id!!, tableNumber, menuName, previousStatus.toString())
+            HallOrderItemCanceledEvent(
+                storeId = storeId,
+                orderId = orderId,
+                orderItemId = item.id!!,
+                orderItemChangeId = change.id!!,
+                tableNumber = tableNumber,
+                menuName = menuName,
+                previousStatus = previousStatus.toString()
+            )
         )
         eventPublisher.publishEvent(
-            KitchenOrderItemCanceledEvent(storeId, orderId, item.id!!, tableNumber, menuName, previousStatus.toString())
+            KitchenOrderItemCanceledEvent(
+                storeId = storeId,
+                orderId = orderId,
+                orderItemId = item.id!!,
+                orderItemChangeId = change.id!!,
+                tableNumber = tableNumber,
+                menuName = menuName,
+                previousStatus = previousStatus.toString()
+            )
         )
-
-        // TODO: issue 생성 + 후속 처리
     }
 
     fun changeOrderItemQtyByDelta(orderItemId: UUID, request: OrderItemQtyDeltaRequest) {
         val orderId = orderItemRepository.findOrderIdByOrderItemId(orderItemId)
             ?: throw BusinessException(ErrorCode.ORDER_NOT_FOUND)
 
-        val order = orderRepository.findByIdForUpdate(orderId) ?: throw BusinessException(ErrorCode.ORDER_NOT_FOUND)
+        val order = orderRepository.findByIdForUpdate(orderId)
+            ?: throw BusinessException(ErrorCode.ORDER_NOT_FOUND)
+
         val item = orderItemRepository.findByIdWithMenuForUpdate(orderItemId)
             ?: throw BusinessException(ErrorCode.ORDER_ITEM_NOT_FOUND)
+
+        if (request.delta == 0) return
 
         if (item.status == OrderItemStatus.SERVED) {
             throw BusinessException(ErrorCode.INVALID_ORDER_STATUS, "served item은 qty change 못함. refund flow.")
@@ -193,37 +247,124 @@ class OrderCommandService(
             throw BusinessException(ErrorCode.INVALID_ORDER_STATUS, "canceled item은 qty change 못함.")
         }
 
-        val previousQty = item.quantity
-        val newQty = previousQty + request.delta
-        if (newQty < 0) throw BusinessException(ErrorCode.ORDER_NEGATIVE_QTY)
+        val previousStatus = item.status
+        val beforeQty = item.quantity
+        val afterQty = beforeQty + request.delta
+
+        if (afterQty < 0) {
+            throw BusinessException(ErrorCode.ORDER_NEGATIVE_QTY)
+        }
+
+        val changeType = when {
+            request.delta > 0 -> OrderItemChangeType.INCREASED
+            request.delta < 0 && afterQty > 0 -> OrderItemChangeType.DECREASED
+            request.delta < 0 && afterQty == 0 -> OrderItemChangeType.CANCELED
+            else -> throw BusinessException(ErrorCode.INVALID_ORDER_STATUS, "지원하지 않는 qty 변경")
+        }
+
+        val change = orderItemChangeRepository.save(
+            OrderItemChange(
+                orderItem = item,
+                type = changeType,
+                delta = abs(request.delta),
+                beforeQty = beforeQty,
+                afterQty = afterQty,
+                reason = null
+            )
+        )
+
+        when (changeType) {
+            OrderItemChangeType.INCREASED -> item.applyIncrease(change.delta)
+            OrderItemChangeType.DECREASED,
+            OrderItemChangeType.CANCELED -> item.applyDecrease(change.delta)
+        }
+
+        order.checkAndCompleteOrder()
 
         val storeId = order.store.id!!
         val tableNumber = order.storeTable.tableNumber
         val menuName = item.menu.name
-        val previousStatus = item.status
 
-        if (newQty == 0) {
-            item.cancel()
-            order.checkAndCompleteOrder()
+        when (changeType) {
+            OrderItemChangeType.INCREASED -> {
+                eventPublisher.publishEvent(
+                    HallOrderItemIncreasedEvent(
+                        storeId = storeId,
+                        orderId = orderId,
+                        orderItemId = item.id!!,
+                        orderItemChangeId = change.id!!,
+                        tableNumber = tableNumber,
+                        menuName = menuName,
+                        increasedQty = change.delta,
+                        currentQty = item.quantity
+                    )
+                )
+                eventPublisher.publishEvent(
+                    KitchenOrderItemIncreasedEvent(
+                        storeId = storeId,
+                        orderId = orderId,
+                        orderItemId = item.id!!,
+                        orderItemChangeId = change.id!!,
+                        tableNumber = tableNumber,
+                        menuName = menuName,
+                        increasedQty = change.delta,
+                        currentQty = item.quantity
+                    )
+                )
+            }
 
-            eventPublisher.publishEvent(
-                HallOrderItemCanceledEvent(storeId, orderId, item.id!!, tableNumber, menuName, previousStatus.toString())
-            )
-            eventPublisher.publishEvent(
-                KitchenOrderItemCanceledEvent(storeId, orderId, item.id!!, tableNumber, menuName, previousStatus.toString())
-            )
-            return
+            OrderItemChangeType.DECREASED -> {
+                eventPublisher.publishEvent(
+                    HallOrderItemDecreasedEvent(
+                        storeId = storeId,
+                        orderId = orderId,
+                        orderItemId = item.id!!,
+                        orderItemChangeId = change.id!!,
+                        tableNumber = tableNumber,
+                        menuName = menuName,
+                        decreasedQty = change.delta,
+                        currentQty = item.quantity
+                    )
+                )
+                eventPublisher.publishEvent(
+                    KitchenOrderItemDecreasedEvent(
+                        storeId = storeId,
+                        orderId = orderId,
+                        orderItemId = item.id!!,
+                        orderItemChangeId = change.id!!,
+                        tableNumber = tableNumber,
+                        menuName = menuName,
+                        decreasedQty = change.delta,
+                        currentQty = item.quantity
+                    )
+                )
+            }
+
+            OrderItemChangeType.CANCELED -> {
+                eventPublisher.publishEvent(
+                    HallOrderItemCanceledEvent(
+                        storeId = storeId,
+                        orderId = orderId,
+                        orderItemId = item.id!!,
+                        orderItemChangeId = change.id!!,
+                        tableNumber = tableNumber,
+                        menuName = menuName,
+                        previousStatus = previousStatus.toString()
+                    )
+                )
+                eventPublisher.publishEvent(
+                    KitchenOrderItemCanceledEvent(
+                        storeId = storeId,
+                        orderId = orderId,
+                        orderItemId = item.id!!,
+                        orderItemChangeId = change.id!!,
+                        tableNumber = tableNumber,
+                        menuName = menuName,
+                        previousStatus = previousStatus.toString()
+                    )
+                )
+            }
         }
-
-        item.quantity = newQty
-        order.checkAndCompleteOrder()
-
-        eventPublisher.publishEvent(
-            HallOrderItemQtyChangedEvent(storeId, orderId, item.id!!, tableNumber, menuName, previousQty, newQty)
-        )
-        eventPublisher.publishEvent(
-            KitchenOrderItemQtyChangedEvent(storeId, orderId, item.id!!, tableNumber, menuName, previousQty, newQty)
-        )
     }
 
     fun completeServingItem(orderItemId: UUID) {
