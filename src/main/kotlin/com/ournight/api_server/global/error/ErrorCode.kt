@@ -21,6 +21,12 @@ enum class ErrorCode(
 	TABLE_NOT_FOUND(HttpStatus.NOT_FOUND, "STORE_006", "존재하지 않는 테이블입니다."),
 	UNAUTHORIZED_STORE(HttpStatus.UNAUTHORIZED, "STORE_007", "다른 스토어 입니다."),
 	TIMESLOT_INVALID(HttpStatus.NOT_FOUND, "STORE_008", "해당 시간대가 정의되지 않았습니다."),
+	TABLE_ZONE_NOT_FOUND(HttpStatus.NOT_FOUND, "STORE_009", "테이블 존이 정의되지 않았습니다"),
+	INVALID_TABLE_LAYOUT(HttpStatus.BAD_REQUEST, "STORE_010", "테이블 레이아웃이 올바르지 않습니다."),
+	INVALID_TABLE_CAPACITY(HttpStatus.BAD_REQUEST, "STORE_011", "좌석 수는 1 이상이어야 합니다."),
+	INVALID_TABLE_ID(HttpStatus.BAD_REQUEST, "STORE_012", "유효하지 않은 테이블 ID입니다."),
+	TABLE_ZONE_STORE_MISMATCH(HttpStatus.BAD_REQUEST, "STORE_013", "다른 스토어의 테이블 존입니다."),
+	TABLE_ZONE_INACTIVE(HttpStatus.BAD_REQUEST, "STORE_014", "비활성화된 테이블 존입니다."),
 
 
 	// 메뉴

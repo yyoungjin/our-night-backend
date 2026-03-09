@@ -1,6 +1,7 @@
 package com.ournight.api_server.domain.store.domain
 
 import com.ournight.api_server.domain.store.model.StoreTableStatus
+import com.ournight.api_server.domain.store.model.StoreTableZone
 import jakarta.persistence.*
 import org.hibernate.annotations.CreationTimestamp
 import org.hibernate.annotations.UpdateTimestamp
@@ -51,7 +52,11 @@ class StoreTable(
 	@Column(name = "current_session_seq", nullable = false)
 	var currentSessionSeq: Int = 0,
 
-) {
+	@ManyToOne(fetch = FetchType.LAZY)
+	@JoinColumn(name = "zone_id", columnDefinition = "UUID")
+	var zone: StoreTableZone? = null,
+
+	) {
 	fun isTimeExpired(): Boolean {
 		if (occupiedAt == null || store.timeLimit == 0) return false
 

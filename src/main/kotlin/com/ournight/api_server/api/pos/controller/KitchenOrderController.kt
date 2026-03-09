@@ -66,7 +66,7 @@ class KitchenOrderController(
                     items = c.items.map { i ->
                         KitchenOrderItemDto(
                             orderItemId = i.orderItemId,
-                            menuName = i.name, // 도메인 모델에 따라 .name 또는 .menuName
+                            menuName = i.name,
                             qty = i.quantity,
                             status = i.status
                         )

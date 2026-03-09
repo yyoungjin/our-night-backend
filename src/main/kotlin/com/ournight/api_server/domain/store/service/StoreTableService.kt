@@ -2,14 +2,15 @@ package com.ournight.api_server.domain.store.application
 
 import com.ournight.api_server.api.customer.dto.CustomerStoreInfo
 import com.ournight.api_server.api.customer.dto.CustomerTableResponse
-import com.ournight.api_server.api.host.dto.HostStoreTableResponse
 import com.ournight.api_server.domain.store.dao.StoreRepository
 import com.ournight.api_server.domain.store.dao.StoreTableRepository
 import com.ournight.api_server.domain.store.domain.StoreTable
-import com.ournight.api_server.api.host.dto.StoreTableCreateRequest
-import com.ournight.api_server.api.host.dto.StoreTableUpdateRequest
-import com.ournight.api_server.domain.order.service.CartServiceImpl
 import com.ournight.api_server.domain.store.model.StoreTableStatus
+import com.ournight.api_server.domain.store.repository.StoreTableZoneRepository
+import com.ournight.api_server.domain.store.view.SaveStoreTableLayoutCommand
+import com.ournight.api_server.domain.store.view.StoreTableView
+import com.ournight.api_server.global.error.ErrorCode
+import com.ournight.api_server.global.error.exception.BusinessException
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.data.redis.core.RedisTemplate
 import org.springframework.stereotype.Service
@@ -22,6 +23,7 @@ class StoreTableService(
 	private val storeTableRepository: StoreTableRepository,
 	private val storeRepository: StoreRepository,
 	private val redisTemplate: RedisTemplate<String, String>,
+	private val storeTableZoneRepository: StoreTableZoneRepository,
 
 	@Value("\${app.client.base-url}")
 	private val clientBaseUrl: String,
@@ -56,80 +58,125 @@ class StoreTableService(
 
 	// =----- host ------
 
-	fun getStoreTablesByStoreId(storeId: UUID): List<HostStoreTableResponse> {
-		val tables = storeTableRepository.findByStoreId(storeId)
-		return tables.map { table ->
-			HostStoreTableResponse(
-				id = table.id!!,
-				tableNumber = table.tableNumber,
-				capacity = table.capacity,
-				qrLink = table.qrLink,
-				status = table.status.name,
-			)
+	fun getStoreTablesByZone(storeId: UUID, zoneId: UUID): List<StoreTableView> {
+		val zone = storeTableZoneRepository.findById(zoneId)
+			.orElseThrow { BusinessException(ErrorCode.TABLE_ZONE_NOT_FOUND) }
+
+		require(zone.store.id == storeId) { "해당 가게의 테이블 구역이 아닙니다." }
+
+		return storeTableRepository
+			.findByStoreIdAndZoneIdOrderByTableNumberAsc(storeId, zoneId)
+			.map { it.toView() }
+	}
+
+	@Transactional
+	fun saveTableLayout(command: SaveStoreTableLayoutCommand): List<StoreTableView> {
+		val store = storeRepository.findById(command.storeId)
+			.orElseThrow { BusinessException(ErrorCode.STORE_NOT_FOUND) }
+
+		if (command.tables.isEmpty()) {
+			val existingTables = storeTableRepository.findByStoreIdOrderByTableNumberAsc(store.id!!)
+			storeTableRepository.deleteAll(existingTables)
+			return emptyList()
 		}
-	}
 
-	fun getStoreTable(id: UUID): HostStoreTableResponse {
-		val table = findEntityById(id)
-		return HostStoreTableResponse(
-			id = table.id!!,
-			tableNumber = table.tableNumber,
-			capacity = table.capacity,
-			status = table.status.name,
-			qrLink = table.qrLink
-		)
-	}
-	fun findEntityById(id: UUID): StoreTable {
-		return storeTableRepository.findById(id)
-			.orElseThrow { IllegalArgumentException("존재하지 않는 테이블입니다.") }
-	}
-
-
-	@Transactional
-	fun createStoreTable(request: StoreTableCreateRequest): StoreTable? {
-		val store = storeRepository.findById(request.storeId).orElse(null) ?: return null
-
-		val newTable = StoreTable(
-			store = store,
-			tableNumber = request.tableNumber,
-			xPosition = request.xPosition,
-			yPosition = request.yPosition,
-			capacity = request.capacity,
-			qrLink = null,
-		)
-		val savedTable = storeTableRepository.save(newTable)
-
-		val generatedQrLink = "$clientBaseUrl/stores/${store.id}/tables/${savedTable.id}"
-
-		savedTable.qrLink = generatedQrLink
-
-		return savedTable
-	}
-
-	@Transactional
-	fun updateStoreTable(
-		id: UUID,
-		request: StoreTableUpdateRequest
-	): StoreTable? {
-		val storeTable = storeTableRepository.findById(id).orElse(null) ?: return null
-		
-		storeTable.tableNumber = request.tableNumber
-		storeTable.xPosition = request.xPosition
-		storeTable.yPosition = request.yPosition
-		storeTable.capacity = request.capacity
-
-		return storeTableRepository.save(storeTable)
-	}
-
-	@Transactional
-	fun deleteStoreTable(id: UUID): Boolean {
-		return if (storeTableRepository.existsById(id)) {
-			storeTableRepository.deleteById(id)
-			true
-		} else {
-			false
+		val requestedTableNumbers = command.tables.map { it.tableNumber }
+		if (requestedTableNumbers.size != requestedTableNumbers.toSet().size) {
+			throw BusinessException(ErrorCode.DUPLICATE_TABLE_NUMBER)
 		}
+
+		if (!command.tables.all { it.capacity > 0 }) {
+			throw BusinessException(ErrorCode.INVALID_TABLE_CAPACITY)
+		}
+
+		val zoneIds = command.tables.map { it.zoneId }.toSet()
+		val zones = storeTableZoneRepository.findAllById(zoneIds).associateBy { it.id!! }
+
+		if (zones.size != zoneIds.size) {
+			throw BusinessException(ErrorCode.TABLE_ZONE_NOT_FOUND)
+		}
+
+		zones.values.forEach { zone ->
+			if (zone.store.id != store.id) {
+				throw BusinessException(ErrorCode.TABLE_ZONE_STORE_MISMATCH)
+			}
+			if (!zone.isActive) {
+				throw BusinessException(ErrorCode.TABLE_ZONE_INACTIVE)
+			}
+		}
+
+		val existingTables = storeTableRepository.findByStoreIdOrderByTableNumberAsc(store.id!!)
+		val existingTableMap = existingTables.associateBy { it.id!! }
+
+		val requestedIds = command.tables.mapNotNull { it.id }.toSet()
+
+		require(requestedIds.size == command.tables.count { it.id != null }) {
+			"중복된 테이블 id가 포함되어 있습니다."
+		}
+
+		requestedIds.forEach { requestedId ->
+			require(existingTableMap.containsKey(requestedId)) {
+				"해당 가게에 속하지 않는 테이블이 포함되어 있습니다."
+			}
+		}
+
+		val result = mutableListOf<StoreTable>()
+
+		command.tables.forEach { item ->
+			val zone = zones[item.zoneId]
+				?: throw BusinessException(ErrorCode.TABLE_ZONE_NOT_FOUND)
+
+			val table = if (item.id == null) {
+				StoreTable(
+					store = store,
+					tableNumber = item.tableNumber,
+					xPosition = item.xPosition,
+					yPosition = item.yPosition,
+					capacity = item.capacity,
+					qrLink = null,
+					zone = zone,
+				).also { newTable ->
+					storeTableRepository.save(newTable)
+					newTable.qrLink = "$clientBaseUrl/stores/${store.id}/tables/${newTable.id}"
+				}
+			} else {
+				val existing = existingTableMap[item.id]
+					?: throw BusinessException(ErrorCode.TABLE_NOT_FOUND)
+
+				existing.tableNumber = item.tableNumber
+				existing.xPosition = item.xPosition
+				existing.yPosition = item.yPosition
+				existing.capacity = item.capacity
+				existing.zone = zone
+				existing
+			}
+
+			result.add(table)
+		}
+
+		val tablesToDelete = existingTables.filter { it.id!! !in requestedIds }
+		if (tablesToDelete.isNotEmpty()) {
+			storeTableRepository.deleteAll(tablesToDelete)
+		}
+
+		return result
+			.sortedBy { it.tableNumber }
+			.map { it.toView() }
 	}
+
+
+	private fun StoreTable.toView(): StoreTableView =
+		StoreTableView(
+			id = this.id!!,
+			tableNumber = this.tableNumber,
+			xPosition = this.xPosition,
+			yPosition = this.yPosition,
+			capacity = this.capacity,
+			status = this.status.name,
+			qrLink = this.qrLink,
+			zoneId = this.zone?.id,
+			zoneName = this.zone?.name,
+		)
 
 	/*
 	* ---- customer ----
@@ -139,7 +186,7 @@ class StoreTableService(
 	@Transactional
 	fun occupyTableAndGetInfo(tableId: UUID, userId: UUID): CustomerTableResponse {
 		val storeTable = storeTableRepository.findByIdWithStoreForUpdate(tableId)
-			?: throw IllegalArgumentException("존재하지 않는 테이블입니다.")
+			?: throw BusinessException(ErrorCode.TABLE_NOT_FOUND)
 
 		// 1. 비즈니스 로직 (상태 변경 및 세션 초기화)
 		if (storeTable.isTimeExpired()) throw IllegalStateException("이용 만료")
@@ -187,7 +234,7 @@ class StoreTableService(
 	// 테이블 존재 여부와 이용 가능 상태(시간 만료 등)를 한 번에 검증
 	private fun getValidatedTable(tableId: UUID): StoreTable {
 		val table = storeTableRepository.findById(tableId)
-			.orElseThrow { IllegalArgumentException("테이블을 찾을 수 없습니다.") }
+			.orElseThrow { BusinessException(ErrorCode.TABLE_NOT_FOUND) }
 
 		if (table.isTimeExpired()) {
 			// 시간이 만료되었다면 자동으로 VACANT 처리 로직을 넣거나 예외를 던짐
@@ -211,7 +258,7 @@ class StoreTableService(
 		}
 
 		val table = storeTableRepository.findById(tableId)
-			.orElseThrow { IllegalArgumentException("테이블을 찾을 수 없습니다.") }
+			.orElseThrow { BusinessException(ErrorCode.TABLE_NOT_FOUND) }
 
 		val remainingTtlSeconds: Long = redisTemplate.getExpire(tableKey) ?: -2L
 

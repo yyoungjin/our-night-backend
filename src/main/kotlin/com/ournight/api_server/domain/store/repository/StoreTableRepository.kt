@@ -24,5 +24,9 @@ interface StoreTableRepository : JpaRepository<StoreTable, UUID> {
 	fun findByIdWithStoreForUpdate(@Param("id") id: UUID): StoreTable?
 
 	fun findAllByStoreIdAndStatus(storeId: UUID, status: StoreTableStatus): List<StoreTable>
+
+	fun findByStoreIdOrderByTableNumberAsc(storeId: UUID): List<StoreTable>
+
+	fun findByStoreIdAndZoneIdOrderByTableNumberAsc(storeId: UUID, zoneId: UUID): List<StoreTable>
 }
 
