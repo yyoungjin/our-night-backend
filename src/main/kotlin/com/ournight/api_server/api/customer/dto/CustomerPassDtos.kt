@@ -6,7 +6,6 @@ import jakarta.validation.constraints.Size
 import java.time.LocalDateTime
 import java.util.UUID
 
-// 요청 DTO: 검증 어노테이션 추가
 data class ActivatePassRequest(
     @field:NotBlank(message = "인증 코드는 필수임")
     @field:Size(min = 6, max = 6, message = "인증 코드는 6자리여야 함")

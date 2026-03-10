@@ -27,12 +27,11 @@ class PassKey(
     var type: PassKeyType = PassKeyType.PIN, // PIN, QR(나중에 확장)
 
     @Column(nullable = false)
-    var value: String,
+    var value: String, // PIN -> 6자리 숫자.
 
     @UpdateTimestamp
     var updatedAt: LocalDateTime? = null
 ) {
-    // 키 갱신 로직 (호스트가 초기화할 때 사용)
     fun refresh(newValue: String, newType: PassKeyType = this.type) {
         this.value = newValue
         this.type = newType

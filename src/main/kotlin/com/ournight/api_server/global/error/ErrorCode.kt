@@ -28,6 +28,16 @@ enum class ErrorCode(
 	TABLE_ZONE_STORE_MISMATCH(HttpStatus.BAD_REQUEST, "STORE_013", "다른 스토어의 테이블 존입니다."),
 	TABLE_ZONE_INACTIVE(HttpStatus.BAD_REQUEST, "STORE_014", "비활성화된 테이블 존입니다."),
 
+	// pass
+	PASS_NOT_FOUND(HttpStatus.NOT_FOUND, "PASS_001", "pass가 없습니다."),
+	PASS_NOT_ORDERABLE(HttpStatus.UNAUTHORIZED, "PASS_002", "pass를 사용할 수 없습니다(Inactive or time over)"),
+
+	// table & session
+	ACTIVE_SESSION_NOT_FOUND(HttpStatus.NOT_FOUND, "SESSION_001", "활성화된 세션이 없습니다."),
+	TABLE_NOT_VACANT(HttpStatus.CONFLICT, "SESSION_002", "대상 테이블이 비어 있지 않습니다."),
+	TABLE_STORE_MISMATCH(HttpStatus.BAD_REQUEST, "SESSION_003", "해당 스토어의 테이블이 아닙니다."),
+
+
 
 	// 메뉴
 	CATEGORY_NOT_FOUND(HttpStatus.NOT_FOUND, "MENU_001", "존재하지 않는 카테고리입니다."),

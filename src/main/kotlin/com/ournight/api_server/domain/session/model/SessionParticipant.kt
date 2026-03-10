@@ -27,10 +27,6 @@ import java.util.UUID
             name = "uk_session_participant_session_user",
             columnNames = ["session_id", "user_id"]
         ),
-        UniqueConstraint(
-            name = "uk_session_participant_pass",
-            columnNames = ["pass_id"]
-        )
     ]
 )
 class SessionParticipant(

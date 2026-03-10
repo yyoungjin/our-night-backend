@@ -7,7 +7,6 @@ data class ActivationCodeResponse(
     val type: String
 )
 
-// Mapper: Domain View -> API Response
 fun PassKeyView.toResponse(): ActivationCodeResponse {
     return ActivationCodeResponse(
         code = this.code,
