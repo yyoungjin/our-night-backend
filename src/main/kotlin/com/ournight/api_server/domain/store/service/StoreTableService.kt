@@ -29,7 +29,7 @@ class StoreTableService(
 	private val clientBaseUrl: String,
 
 ) {
-
+	// =----------------------------- hall table 관리 ------------------------------
 	/**
 	 * [Staff] 테이블 정리 (손님 퇴장)
 	 * - DB: occupiedAt 초기화
@@ -56,7 +56,7 @@ class StoreTableService(
 	}
 
 
-	// =----- host ------
+	// =----------------------------- host table 정의 ------------------------------
 
 	fun getStoreTablesByZone(storeId: UUID, zoneId: UUID): List<StoreTableView> {
 		val zone = storeTableZoneRepository.findById(zoneId)
@@ -178,9 +178,7 @@ class StoreTableService(
 			zoneName = this.zone?.name,
 		)
 
-	/*
-	* ---- customer ----
-	* */
+	// =----------------------------- 손님 테이블 점유 ------------------------------
 
 	// QR 스캔 시 진입점: DB 상태 변경 + Redis 멤버십 등록 + 정보 반환
 	@Transactional

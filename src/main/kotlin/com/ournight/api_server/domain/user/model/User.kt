@@ -1,5 +1,6 @@
 package com.ournight.api_server.domain.user.model
 
+import com.ournight.api_server.domain.session.model.SessionParticipant
 import jakarta.persistence.Column
 import jakarta.persistence.Entity
 import jakarta.persistence.EnumType
@@ -7,6 +8,7 @@ import jakarta.persistence.Enumerated
 import jakarta.persistence.GeneratedValue
 import jakarta.persistence.GenerationType
 import jakarta.persistence.Id
+import jakarta.persistence.OneToMany
 import jakarta.persistence.Table
 import org.hibernate.annotations.GenericGenerator
 import java.util.UUID
@@ -26,7 +28,10 @@ class User (
     var nickname: String,
 
     @Enumerated(EnumType.STRING)
-    var role: UserRole = UserRole.USER
+    var role: UserRole = UserRole.USER,
+
+    @OneToMany(mappedBy = "user")
+    val sessionParticipants: MutableSet<SessionParticipant> = mutableSetOf(),
 )
 
 enum class UserRole { USER, ADMIN }

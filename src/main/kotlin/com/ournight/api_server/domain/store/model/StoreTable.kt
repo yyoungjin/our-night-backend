@@ -43,9 +43,6 @@ class StoreTable(
 	@Column(name = "qr_link", length = 500)
 	var qrLink: String? = null,
 
-	@Column(name = "occupied_at")
-	var occupiedAt: LocalDateTime? = null,
-
 	@Enumerated(EnumType.STRING)
 	var status: StoreTableStatus = StoreTableStatus.VACANT,
 
@@ -57,22 +54,18 @@ class StoreTable(
 	var zone: StoreTableZone? = null,
 
 	) {
-	fun isTimeExpired(): Boolean {
-		if (occupiedAt == null || store.timeLimit == 0) return false
-
-		val expirationTime = occupiedAt!!.plusMinutes(store.timeLimit.toLong())
-		return LocalDateTime.now().isAfter(expirationTime)
-	}
 
 	fun occupy() {
 		this.status = StoreTableStatus.OCCUPIED
-		this.occupiedAt = LocalDateTime.now()
-		this.currentSessionSeq = 0
 	}
 
 	fun clear() {
 		this.status = StoreTableStatus.VACANT
-		this.occupiedAt = null
+	}
+
+	fun nextSessionSeq(): Int {
+		this.currentSessionSeq += 1
+		return this.currentSessionSeq
 	}
 }
 
