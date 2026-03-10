@@ -13,7 +13,7 @@ spring:
   # 2. JPA (ORM) 설정
   jpa:
     hibernate:
-      ddl-auto: create-drop
+      ddl-auto: update  # 서버 재시작 시에도 데이터 유지 (스키마 변경사항만 업데이트)
     properties:
       hibernate:
         format_sql: true   # 실행되는 SQL을 예쁘게 보여줌

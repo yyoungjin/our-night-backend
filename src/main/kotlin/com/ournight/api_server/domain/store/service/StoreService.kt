@@ -29,18 +29,24 @@ class StoreService(
 
 	@Transactional
 	fun createOnboarding(user: User, command: StoreOnboardingCreateCommand): StoreOnboardingCreateResult {
+		// 이미 스토어가 존재하는지 확인
+		val existingStore = storeRepository.findByHost(user).firstOrNull()
+		if (existingStore != null) {
+			return StoreOnboardingCreateResult(storeId = existingStore.id ?: error("existing store id is null"))
+		}
+
 		require(command.timeSlots.isNotEmpty()) { "timeSlots must not be empty" }
 		command.timeSlots.forEach {
 			require(!it.endTime.isBefore(it.startTime)) { "endTime must be after startTime" }
-		}
+			}
 
 		val store = Store(
-			name = command.name,
-			description = command.description,
-			type = command.type,
-			host = user,
+					name = command.name,
+					description = command.description,
+					type = command.type,
+					host = user,
 			mainImageUrls = (command.mainImageUrls ?: emptyList()).toMutableList(),
-		)
+				)
 
 		command.timeSlots.forEach { slot ->
 			store.timeSlots += StoreTimeSlot(
@@ -131,6 +137,18 @@ class StoreService(
 		}
 
 		return store.id ?: error("store id is null")
+	}
+
+	fun getMyStores(user: User): List<Store> {
+		return storeRepository.findByHost(user)
+	}
+
+	fun getActiveStores(): List<Store> {
+		return storeRepository.findAll() // 활성화 여부와 관계없이 모든 스토어 반환
+	}
+
+	fun getStoreById(storeId: UUID): Store? {
+		return storeRepository.findById(storeId).orElse(null)
 	}
 
 	@Transactional

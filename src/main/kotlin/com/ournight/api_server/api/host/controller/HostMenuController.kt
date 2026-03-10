@@ -21,6 +21,7 @@ import org.springframework.web.bind.annotation.PutMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
+import jakarta.validation.Valid
 import java.util.UUID
 
 @RestController
@@ -76,7 +77,7 @@ class HostMenuController(
     fun createMenu(
         @LoginUser user: User,
         @PathVariable storeId: UUID,
-        @RequestBody request: StoreMenuCreateRequest
+        @Valid @RequestBody request: StoreMenuCreateRequest
     ): ResponseEntity<StoreMenuResponse> {
         val menu = storeMenuService.createMenu(storeId, request)
 
@@ -88,6 +89,7 @@ class HostMenuController(
                 salePrice = menu.salePrice,
                 imageUrl = menu.imageUrl,
                 status = menu.status,
+                badges = menu.badges.toList(),
             )
         )
     }
@@ -108,7 +110,8 @@ class HostMenuController(
                 name = menu.name,
                 salePrice = menu.salePrice,
                 imageUrl = menu.imageUrl,
-                status = menu.status
+                status = menu.status,
+                badges = menu.badges.toList()
             )
         )
     }
@@ -152,7 +155,8 @@ class HostMenuController(
                 name = menu.name,
                 salePrice = menu.salePrice,
                 imageUrl = menu.imageUrl,
-                status = menu.status
+                status = menu.status,
+                badges = menu.badges.toList()
             )
         )
     }

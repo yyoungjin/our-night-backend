@@ -18,7 +18,7 @@ enum class StoreType(val value: String) {
 
 	companion object {
 		@JvmStatic
-		@JsonCreator // JSON의 문자열 값을 Enum으로 변환할 때 사용
+		@JsonCreator(mode = JsonCreator.Mode.DELEGATING)
 		fun from(value: String): StoreType {
 			return values().find { it.value == value || it.name == value }
 				?: throw IllegalArgumentException("Invalid StoreType: $value")

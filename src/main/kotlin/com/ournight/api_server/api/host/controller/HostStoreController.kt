@@ -1,5 +1,8 @@
 package com.ournight.api_server.api.host.controller
 
+import com.ournight.api_server.api.host.dto.MyStoreSummaryResponse
+import com.ournight.api_server.api.host.dto.VenueInfo
+import com.ournight.api_server.api.host.dto.StoreTimeSlotResponse
 import com.ournight.api_server.api.host.dto.StoreBasicUpdateRequest
 import com.ournight.api_server.api.host.dto.StoreDetailResponse
 import com.ournight.api_server.api.host.dto.StoreOnboardingCreateRequest
@@ -28,6 +31,44 @@ import java.util.UUID
 class HostStoreController(
     private val storeService: StoreService
 ) {
+
+    // 내 상점 목록 조회
+    @GetMapping
+    fun getMyStores(
+        @LoginUser user: User
+    ): ResponseEntity<List<MyStoreSummaryResponse>> {
+        val stores = storeService.getMyStores(user)
+        val response = stores.map { store ->
+            MyStoreSummaryResponse(
+                storeId = store.id!!,
+                name = store.name,
+                type = store.type,
+                isActive = store.isActive,
+                description = store.description,
+                timeSlots = store.timeSlots
+                    .sortedBy { it.startTime }
+                    .map {
+                        StoreTimeSlotResponse(
+                            slotId = it.id!!,
+                            startTime = it.startTime,
+                            endTime = it.endTime,
+                        )
+                    },
+                venue = store.venue?.let { venue ->
+                    VenueInfo(
+                        venueId = venue.id!!,
+                        name = venue.name,
+                        address = venue.address,
+                        detailLocation = venue.detailLocation,
+                        latitude = venue.latitude,
+                        longitude = venue.longitude,
+                    )
+                },
+                mainImageUrls = store.mainImageUrls.toList(),
+            )
+        }
+        return ResponseEntity.ok(response)
+    }
 
     @PostMapping("/onboarding")
     fun createOnboarding(

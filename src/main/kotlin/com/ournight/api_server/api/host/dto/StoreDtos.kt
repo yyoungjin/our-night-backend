@@ -26,6 +26,27 @@ data class StoreOnboardingCreateResponse(
 	val storeId: UUID,
 )
 
+// ---------- my stores ----------
+data class MyStoreSummaryResponse(
+	val storeId: UUID,
+	val name: String,
+	val type: StoreType,
+	val isActive: Boolean,
+	val description: String,
+	val timeSlots: List<StoreTimeSlotResponse>,
+	val venue: VenueInfo?,
+	val mainImageUrls: List<String>,
+)
+
+data class VenueInfo(
+	val venueId: UUID,
+	val name: String,
+	val address: String,
+	val detailLocation: String?,
+	val latitude: Double,
+	val longitude: Double,
+)
+
 // ---------- read ----------
 data class StoreTimeSlotResponse(
 	val slotId: UUID,

@@ -9,8 +9,8 @@ data class CustomerStoreSummaryResponse(
     val description: String?,
     val imageUrl: String?,
     val type: String,
-    val latitude: Double,       // 위도
-    val longitude: Double       // 경도
+    val latitude: Double?,   
+    val longitude: Double?   
 )
 
 //주점 상세 조회용 DTO (상세 정보)
@@ -18,7 +18,7 @@ data class CustomerStoreDetailResponse(
     val id: UUID,
     val name: String,
     val description: String?,
-    val address: String,        // 상세 주소
+    val address: String?,       // 상세 주소 (venue가 없을 수 있음)
     val bankName: String?,      // 계좌 정보 
     val accountNumber: String?  // 계좌 번호
 )

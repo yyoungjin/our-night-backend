@@ -14,6 +14,15 @@ enum class StoreMenuStatus {
 	NOT_AVAILABLE // 판매 불가
 }
 
+enum class MenuBadge {
+	BEST_SELLER,  // 베스트셀러
+	NEW,          // 신메뉴
+	SPICY,        // 매운맛
+	VEGETARIAN,   // 채식
+	POPULAR,      // 인기
+	SEASONAL      // 시즌한정
+}
+
 @Entity
 @Table(name = "store_menus")
 @EntityListeners(AuditingEntityListener::class)
@@ -63,13 +72,11 @@ class StoreMenu(
 	@Column(name = "requires_cooking", nullable = false)
 	var requiresCooking: Boolean = true,
 
-//	@ManyToMany
-//	@JoinTable(
-//		name = "menu_badges",
-//		joinColumns = [JoinColumn(name = "menu_id", columnDefinition = "UUID")],
-//		inverseJoinColumns = [JoinColumn(name = "badge_id")]
-//	)
-//	var badges: MutableList<Badge> = mutableListOf(),
+	@Enumerated(EnumType.STRING)
+	@ElementCollection
+	@CollectionTable(name = "menu_badges", joinColumns = [JoinColumn(name = "menu_id", columnDefinition = "UUID")])
+	@Column(name = "badge")
+	var badges: MutableList<MenuBadge> = mutableListOf(),
 
 	@LastModifiedDate
 	@Column(name = "updated_at", nullable = false)

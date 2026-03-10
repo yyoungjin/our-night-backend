@@ -27,48 +27,46 @@ class CustomerStoreController(
     private val storeMenuService: StoreMenuService,
 ) {
 
-    //todo: 주점 생성 로직 (베뉴 처리) 정의후 다시
     // 1. 주점 목록 조회 (지도나 리스트용 - 가벼운 정보)
-//    @GetMapping
-//    fun getActiveStores(
-//    ): ResponseEntity<List<CustomerStoreSummaryResponse>> {
-//        val stores = storeService.getActiveStores() // 활성화된 것만
-//
-//        val response = stores.map { store ->
-//            CustomerStoreSummaryResponse(
-//                id = store.id!!,
-//                name = store.name,
-//                description = store.description,
-//                imageUrl = null,
-//                type = store.type.value,
-//                latitude = store.venue.latitude,
-//                longitude = store.venue.longitude
-//            )
-//        }
-//        return ResponseEntity.ok(response)
-//    }
-    //todo: 주점 생성 로직 (베뉴 처리) 정의후 다시
+    @GetMapping
+    fun getActiveStores(): ResponseEntity<List<CustomerStoreSummaryResponse>> {
+        val stores = storeService.getActiveStores() // 모든 스토어
+
+        val response = stores.map { store ->
+            val venue = store.venue
+            CustomerStoreSummaryResponse(
+                id = store.id!!,
+                name = store.name,
+                description = store.description,
+                imageUrl = store.mainImageUrls.firstOrNull(),
+                type = store.type.name, // enum 이름 사용 (FESTIVAL, RENTAL)
+                latitude = venue?.latitude, // venue가 null이면 null 반환
+                longitude = venue?.longitude // venue가 null이면 null 반환
+            )
+        }
+        return ResponseEntity.ok(response)
+    }
     // 2. 주점 상세 조회 (입장 전 확인용 - 상세 정보)
-//    @GetMapping("/{storeId}")
-//    fun getStoreDetail(
-//        @PathVariable storeId: UUID
-//    ): ResponseEntity<CustomerStoreDetailResponse> {
-//        val store = storeService.getStoreById(storeId)
-//            ?: return ResponseEntity.notFound().build()
-//
-//        // 만약 비활성화된 가게라면 404 처리할 수도 있음
-//        if (!store.isActive) return ResponseEntity.notFound().build()
-//
-//        val response = CustomerStoreDetailResponse(
-//            id = store.id!!,
-//            name = store.name,
-//            description = store.description,
-//            address = store.venue.address,
-//            bankName = store.bankName,
-//            accountNumber = store.accountNumber
-//        )
-//        return ResponseEntity.ok(response)
-//    }
+    @GetMapping("/{storeId}")
+    fun getStoreDetail(
+        @PathVariable storeId: UUID
+    ): ResponseEntity<CustomerStoreDetailResponse> {
+        val store = storeService.getStoreById(storeId)
+            ?: return ResponseEntity.notFound().build()
+
+        // 만약 비활성화된 가게라면 404 처리할 수도 있음
+        if (!store.isActive) return ResponseEntity.notFound().build()
+
+        val response = CustomerStoreDetailResponse(
+            id = store.id!!,
+            name = store.name,
+            description = store.description,
+            address = store.venue?.address, // venue가 null일 수 있음
+            bankName = store.bankName,
+            accountNumber = store.accountNumber
+        )
+        return ResponseEntity.ok(response)
+    }
 
     // 메뉴리스트 조회
     @GetMapping("/{storeId}/menus")
