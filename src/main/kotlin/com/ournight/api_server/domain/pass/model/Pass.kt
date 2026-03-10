@@ -1,6 +1,6 @@
 package com.ournight.api_server.domain.pass.model
 
-import com.ournight.api_server.domain.store.domain.Store
+import com.ournight.api_server.domain.store.model.StoreTimeSlot
 import com.ournight.api_server.domain.user.model.User
 import jakarta.persistence.Column
 import jakarta.persistence.Entity
@@ -32,8 +32,8 @@ class Pass(
     val user: User,
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "store_id", nullable = false)
-    val store: Store,
+    @JoinColumn(name = "slot_id", nullable = false)
+    val timeSlot: StoreTimeSlot,
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
@@ -51,6 +51,13 @@ class Pass(
     @UpdateTimestamp
     var updatedAt: LocalDateTime? = null
 ) {
+    fun activate(now: LocalDateTime = LocalDateTime.now()) {
+        if (this.status != PassStatus.INACTIVE) {
+            throw IllegalStateException("이미 활성화되었거나 만료된 패스임")
+        }
+        this.status = PassStatus.ACTIVATED
+        this.activatedAt = now
+    }
 
     fun expire(now: LocalDateTime = LocalDateTime.now()) {
         if (status == PassStatus.EXPIRED) return

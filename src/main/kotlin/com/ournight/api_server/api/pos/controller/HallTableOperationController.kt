@@ -2,6 +2,8 @@ package com.ournight.api_server.api.pos.controller
 
 import com.ournight.api_server.api.pos.dto.TableMergeRequest
 import com.ournight.api_server.api.pos.dto.TableMoveRequest
+import com.ournight.api_server.domain.session.service.SessionService
+import com.ournight.api_server.domain.store.application.StoreTableService
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestBody
