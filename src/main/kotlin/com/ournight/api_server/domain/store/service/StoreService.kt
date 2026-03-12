@@ -29,10 +29,11 @@ class StoreService(
 
 	@Transactional
 	fun createOnboarding(user: User, command: StoreOnboardingCreateCommand): StoreOnboardingCreateResult {
-		// 이미 스토어가 존재하는지 확인
-		val existingStore = storeRepository.findByHost(user).firstOrNull()
-		if (existingStore != null) {
-			return StoreOnboardingCreateResult(storeId = existingStore.id ?: error("existing store id is null"))
+		// 같은 유저가 같은 이름의 스토어를 이미 가지고 있는지 확인
+		val existingStores = storeRepository.findByHost(user)
+		val duplicateNameStore = existingStores.find { it.name == command.name }
+		if (duplicateNameStore != null) {
+			throw BusinessException(ErrorCode.DUPLICATE_STORE_NAME)
 		}
 
 		require(command.timeSlots.isNotEmpty()) { "timeSlots must not be empty" }

@@ -59,7 +59,7 @@ class Store(
 	@Column(name = "type", nullable = false, length = 20)
 	var type: StoreType,
 
-	@OneToOne(fetch = FetchType.LAZY)
+	@ManyToOne(fetch = FetchType.LAZY)
 	@JoinColumn(name = "user_id", nullable = false, columnDefinition = "UUID")
 	var host: User,
 
@@ -84,7 +84,7 @@ class Store(
 
 	@ElementCollection
 	@CollectionTable(name = "store_images", joinColumns = [JoinColumn(name = "store_id")])
-	@Column(name = "image_url", length = 500)
+	@Column(name = "image_url", columnDefinition = "TEXT")
 	var mainImageUrls: MutableList<String> = mutableListOf(),
 
 	@ElementCollection

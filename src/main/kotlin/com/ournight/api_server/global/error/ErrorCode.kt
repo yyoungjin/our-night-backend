@@ -17,6 +17,7 @@ enum class ErrorCode(
 	CLOUD_BE_OPEN(HttpStatus.UNAUTHORIZED, "STORE_001", "시작 시간이 종료 시간보다 뒤입니다."),
 	DUPLICATE_TABLE_NUMBER(HttpStatus.CONFLICT, "STORE_002", "이미 등록된 테이블 번호입니다."),
 	STORE_NOT_FOUND(HttpStatus.NOT_FOUND, "STORE_003", "존재하지 않는 스토어입니다."),
+	DUPLICATE_STORE_NAME(HttpStatus.CONFLICT, "STORE_004", "이미 같은 이름의 상점이 존재합니다."),
 	CATEGORY_STORE_MISMATCH(HttpStatus.BAD_REQUEST, "STORE_005", "해당 카테고리는 이 스토어에 속하지 않습니다."),
 	TABLE_NOT_FOUND(HttpStatus.NOT_FOUND, "STORE_006", "존재하지 않는 테이블입니다."),
 	UNAUTHORIZED_STORE(HttpStatus.UNAUTHORIZED, "STORE_007", "다른 스토어 입니다."),
