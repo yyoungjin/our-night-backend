@@ -20,7 +20,7 @@ object PosOrderViewAssembler {
         resolvedIssuesByOrderId: Map<UUID, List<IssueCase>>,
     ): PosTableOrderSummaryListView {
 
-        val ordersByTableId = ordersInSlot.groupBy { it.storeTable.id!! }
+        val ordersByTableId = ordersInSlot.groupBy { it.table.id!! }
 
         val tableViews = tables.map { t ->
             val tableOrders = ordersByTableId[t.id!!].orEmpty()
@@ -71,7 +71,7 @@ object PosOrderViewAssembler {
 
         val groups = orders.map { o ->
             PosOrderGroupView(
-                groupNo = o.tableOrderSequence,
+                groupNo = o.session.currentOrderSequence,
                 orderedAt = o.orderedAt,
                 orderId = o.id!!,
                 status = o.status,

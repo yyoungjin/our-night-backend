@@ -3,7 +3,6 @@ package com.ournight.api_server.domain.session.model
 import com.ournight.api_server.domain.store.domain.StoreTable
 import jakarta.persistence.*
 import org.hibernate.annotations.CreationTimestamp
-import org.hibernate.annotations.UpdateTimestamp
 import java.time.LocalDateTime
 import java.util.UUID
 
@@ -20,8 +19,12 @@ class TableSession(
     @JoinColumn(name = "store_table_id", nullable = false, columnDefinition = "UUID")
     var table: StoreTable,
 
-    @Column(name = "session_seq", nullable = false)
-    val sessionSeq: Int,
+    @OneToMany(
+        mappedBy = "session",
+        cascade = [CascadeType.ALL],
+        orphanRemoval = true
+    )
+    val participants: MutableSet<SessionParticipant> = mutableSetOf(),
 
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false, length = 30)
@@ -37,21 +40,21 @@ class TableSession(
     @Column(name = "merged_into_session_id", columnDefinition = "UUID")
     var mergedIntoSessionId: UUID? = null,
 
-    @OneToMany(
-        mappedBy = "session",
-        cascade = [CascadeType.ALL],
-        orphanRemoval = true
-    )
-    val participants: MutableSet<SessionParticipant> = mutableSetOf(),
 
-    @Column(name = "created_at", nullable = false, updatable = false)
-    @CreationTimestamp
-    val createdAt: LocalDateTime? = null,
+    @Column(name = "session_order_sequence", nullable = false)
+    var currentOrderSequence: Int = 0,
 
-    @Column(name = "updated_at", nullable = false)
-    @UpdateTimestamp
-    var updatedAt: LocalDateTime? = null,
+    @Version
+    @Column(nullable = false)
+    var version: Long = 0L
+
 ) {
+
+    fun nextOrderSeq(): Int {
+        this.currentOrderSequence += 1
+        return this.currentOrderSequence
+    }
+
 
     fun close() {
         require(status == SessionStatus.ACTIVE) { "이미 종료된 session 입니다." }
@@ -74,4 +77,5 @@ class TableSession(
     fun addParticipant(participant: SessionParticipant) {
         participants.add(participant)
     }
+
 }

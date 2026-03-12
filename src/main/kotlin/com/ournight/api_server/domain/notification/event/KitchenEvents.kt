@@ -28,7 +28,6 @@ data class KitchenOrderItemIncreasedEvent(
     override val storeId: UUID,
     val orderId: UUID,
     val orderItemId: UUID,
-    val orderItemChangeId: UUID,
     val tableNumber: Int,
     val menuName: String,
     val increasedQty: Int,

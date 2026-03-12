@@ -84,21 +84,28 @@ class OrderItem(
 
 	fun paymentConfirmed(nextStatus: OrderItemStatus) {
 		if (this.status == OrderItemStatus.CANCELED) return
+		if (this.status != OrderItemStatus.WAITING) {
+			throw BusinessException(ErrorCode.INVALID_ORDER_STATUS, "WAITING 상태의 item만 결제 확정 처리할 수 있습니다.")
+		}
 		this.status = nextStatus
 	}
 
-	fun applyIncrease(delta: Int) {
-		if (delta <= 0) {
-			throw BusinessException(ErrorCode.INVALID_ORDER_STATUS, "증가 수량은 1 이상이어야 합니다.")
-		}
+	fun ensureCancelable() {
 		if (this.status == OrderItemStatus.SERVED) {
-			throw BusinessException(ErrorCode.INVALID_ORDER_STATUS, "served item은 수량 증가 불가")
+			throw BusinessException(ErrorCode.INVALID_ORDER_STATUS, "이미 served 된 item은 cancel 못함. refund flow 써야 함.")
 		}
 		if (this.status == OrderItemStatus.CANCELED) {
-			throw BusinessException(ErrorCode.INVALID_ORDER_STATUS, "canceled item은 수량 증가 불가")
+			throw BusinessException(ErrorCode.INVALID_ORDER_STATUS, "이미 canceled 된 item입니다.")
 		}
+	}
 
-		this.quantity += delta
+	fun ensureDecreasable() {
+		if (this.status == OrderItemStatus.SERVED) {
+			throw BusinessException(ErrorCode.INVALID_ORDER_STATUS, "served item은 qty change 못함. refund flow.")
+		}
+		if (this.status == OrderItemStatus.CANCELED) {
+			throw BusinessException(ErrorCode.INVALID_ORDER_STATUS, "canceled item은 qty change 못함.")
+		}
 	}
 
 	fun applyDecrease(delta: Int) {
@@ -124,11 +131,7 @@ class OrderItem(
 	}
 
 	fun cancelAll() {
-		if (this.status == OrderItemStatus.SERVED) {
-			throw BusinessException(ErrorCode.INVALID_ORDER_STATUS, "이미 서빙된 메뉴는 취소할 수 없습니다.")
-		}
-		if (this.status == OrderItemStatus.CANCELED) return
-
+		ensureCancelable()
 		this.status = OrderItemStatus.CANCELED
 		this.quantity = 0
 	}

@@ -1,7 +1,8 @@
 package com.ournight.api_server.domain.order.service
 
 import com.ournight.api_server.api.pos.dto.OrderItemCancelRequest
-import com.ournight.api_server.api.pos.dto.OrderItemQtyDeltaRequest
+import com.ournight.api_server.api.pos.dto.OrderItemDecreaseRequest
+import com.ournight.api_server.api.pos.dto.OrderItemIncreaseRequest
 import com.ournight.api_server.domain.notification.event.CookingRequestedEvent
 import com.ournight.api_server.domain.notification.event.HallOrderItemCanceledEvent
 import com.ournight.api_server.domain.notification.event.HallOrderItemDecreasedEvent
@@ -14,10 +15,14 @@ import com.ournight.api_server.domain.notification.event.KitchenOrderItemDecreas
 import com.ournight.api_server.domain.notification.event.KitchenOrderItemIncreasedEvent
 import com.ournight.api_server.domain.notification.event.PaymentVerificationNeededEvent
 import com.ournight.api_server.domain.notification.event.ServingRequestedEvent
+import com.ournight.api_server.domain.order.domain.OrderItem
 import com.ournight.api_server.domain.order.domain.OrderItemChange
 import com.ournight.api_server.domain.order.domain.OrderItemChangeType
+import com.ournight.api_server.domain.order.model.IssueActionType
+import com.ournight.api_server.domain.order.model.IssueCase
 import com.ournight.api_server.domain.order.model.OrderItemStatus
 import com.ournight.api_server.domain.order.model.OrderStatus
+import com.ournight.api_server.domain.order.repository.IssueCaseRepository
 import com.ournight.api_server.domain.order.repository.OrderItemChangeRepository
 import com.ournight.api_server.domain.order.repository.OrderItemRepository
 import com.ournight.api_server.domain.order.repository.OrderRepository
@@ -26,8 +31,8 @@ import com.ournight.api_server.global.error.exception.BusinessException
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
+import java.math.BigDecimal
 import java.util.UUID
-import kotlin.math.abs
 
 @Service
 @Transactional
@@ -35,6 +40,7 @@ class OrderCommandService(
     private val orderRepository: OrderRepository,
     private val orderItemRepository: OrderItemRepository,
     private val orderItemChangeRepository: OrderItemChangeRepository,
+    private val issueCaseRepository: IssueCaseRepository,
     private val eventPublisher: ApplicationEventPublisher,
 ) {
 
@@ -45,14 +51,13 @@ class OrderCommandService(
             throw BusinessException(ErrorCode.INVALID_ORDER_STATUS, "입금 확인 요청을 할 수 없는 상태입니다.")
         }
 
-        // todo: 이 주문 테이블에 해당 user 접근 권한 체크
         order.markPaymentVerifying()
 
         eventPublisher.publishEvent(
             PaymentVerificationNeededEvent(
                 storeId = order.store.id!!,
                 orderId = order.id!!,
-                tableNumber = order.storeTable.tableNumber.toString(),
+                tableNumber = order.table.tableNumber.toString(),
                 totalAmount = order.totalAmount
             )
         )
@@ -70,11 +75,12 @@ class OrderCommandService(
             HallPaymentResolvedEvent(
                 storeId = order.store.id!!,
                 orderId = order.id!!,
-                tableNumber = order.storeTable.tableNumber.toString()
+                tableNumber = order.table.tableNumber.toString()
             )
         )
 
         items.forEach { orderItem ->
+            if (orderItem.status == OrderItemStatus.CANCELED) return@forEach
             if (orderItem.menu.requiresCooking) {
                 orderItem.status = OrderItemStatus.COOKING
                 eventPublisher.publishEvent(
@@ -94,11 +100,301 @@ class OrderCommandService(
                         orderId = order.id!!,
                         orderItemId = orderItem.id!!,
                         menuName = orderItem.name,
-                        tableNumber = order.storeTable.tableNumber.toString()
+                        tableNumber = order.table.tableNumber.toString()
                     )
                 )
             }
         }
+    }
+
+    fun addOrderItem(orderId: UUID, request: OrderItemIncreaseRequest) {
+        val order = orderRepository.findByIdForUpdate(orderId)
+            ?: throw BusinessException(ErrorCode.ORDER_NOT_FOUND)
+
+        if (request.quantity <= 0) {
+            throw BusinessException(ErrorCode.INVALID_ORDER_STATUS, "추가 수량은 1 이상이어야 합니다.")
+        }
+
+        if (order.status == OrderStatus.CANCELED || order.status == OrderStatus.COMPLETED) {
+            throw BusinessException(ErrorCode.INVALID_ORDER_STATUS, "추가 주문이 불가능한 주문 상태입니다.")
+        }
+
+        val baseItem = orderItemRepository.findById(request.baseOrderItemId)
+            .orElseThrow { throw BusinessException(ErrorCode.ORDER_ITEM_NOT_FOUND) }
+
+        if (baseItem.order.id != order.id) {
+            throw BusinessException(ErrorCode.INVALID_ORDER_STATUS, "해당 주문의 item이 아닙니다.")
+        }
+
+        val menu = baseItem.menu
+
+        val newItem = orderItemRepository.save(
+            OrderItem(
+                order = order,
+                menu = menu,
+                quantity = request.quantity,
+                price = menu.salePrice,
+                name = menu.name,
+                status = OrderItemStatus.WAITING
+            )
+        )
+
+        eventPublisher.publishEvent(
+            HallOrderItemIncreasedEvent(
+                storeId = order.store.id!!,
+                orderId = order.id!!,
+                orderItemId = newItem.id!!,
+                tableNumber = order.table.tableNumber,
+                menuName = newItem.name,
+                increasedQty = newItem.quantity,
+                currentQty = newItem.quantity
+            )
+        )
+
+        eventPublisher.publishEvent(
+            KitchenOrderItemIncreasedEvent(
+                storeId = order.store.id!!,
+                orderId = order.id!!,
+                orderItemId = newItem.id!!,
+                tableNumber = order.table.tableNumber,
+                menuName = newItem.name,
+                increasedQty = newItem.quantity,
+                currentQty = newItem.quantity
+            )
+        )
+    }
+
+    fun decreaseOrderItem(orderItemId: UUID, request: OrderItemDecreaseRequest) {
+        val orderId = orderItemRepository.findOrderIdByOrderItemId(orderItemId)
+            ?: throw BusinessException(ErrorCode.ORDER_NOT_FOUND)
+
+        val order = orderRepository.findByIdForUpdate(orderId)
+            ?: throw BusinessException(ErrorCode.ORDER_NOT_FOUND)
+
+        val item = orderItemRepository.findByIdWithMenuForUpdate(orderItemId)
+            ?: throw BusinessException(ErrorCode.ORDER_ITEM_NOT_FOUND)
+
+        item.ensureDecreasable()
+
+        val previousStatus = item.status
+        val beforeQty = item.quantity
+
+        if (request.quantity <= 0) {
+            throw BusinessException(ErrorCode.INVALID_ORDER_STATUS, "감소 수량은 1 이상이어야 합니다.")
+        }
+        if (request.quantity > beforeQty) {
+            throw BusinessException(ErrorCode.ORDER_NEGATIVE_QTY)
+        }
+
+        val afterQty = beforeQty - request.quantity
+        val changeType = if (afterQty == 0) {
+            OrderItemChangeType.CANCELED
+        } else {
+            OrderItemChangeType.DECREASED
+        }
+
+        val change = orderItemChangeRepository.save(
+            OrderItemChange(
+                orderItem = item,
+                type = changeType,
+                delta = request.quantity,
+                beforeQty = beforeQty,
+                afterQty = afterQty,
+                reason = request.reason
+            )
+        )
+
+        item.applyDecrease(request.quantity)
+        order.checkAndCompleteOrder()
+
+        if (requiresIssue(previousStatus)) {
+            createIssueCase(
+                orderId = order.id!!,
+                orderItemId = item.id!!,
+                amount = item.price.multiply(request.quantity.toBigDecimal()),
+                clientRequestId = request.clientRequestId,
+                memo = buildIssueMemo(
+                    action = if (changeType == OrderItemChangeType.CANCELED) "cancel" else "decrease",
+                    previousStatus = previousStatus,
+                    reason = request.reason
+                )
+            )
+        }
+
+        when (changeType) {
+            OrderItemChangeType.DECREASED -> {
+                eventPublisher.publishEvent(
+                    HallOrderItemDecreasedEvent(
+                        storeId = order.store.id!!,
+                        orderId = order.id!!,
+                        orderItemId = item.id!!,
+                        orderItemChangeId = change.id!!,
+                        tableNumber = order.table.tableNumber,
+                        menuName = item.menu.name,
+                        decreasedQty = request.quantity,
+                        currentQty = item.quantity
+                    )
+                )
+                eventPublisher.publishEvent(
+                    KitchenOrderItemDecreasedEvent(
+                        storeId = order.store.id!!,
+                        orderId = order.id!!,
+                        orderItemId = item.id!!,
+                        orderItemChangeId = change.id!!,
+                        tableNumber = order.table.tableNumber,
+                        menuName = item.menu.name,
+                        decreasedQty = request.quantity,
+                        currentQty = item.quantity
+                    )
+                )
+            }
+
+            OrderItemChangeType.CANCELED -> {
+                eventPublisher.publishEvent(
+                    HallOrderItemCanceledEvent(
+                        storeId = order.store.id!!,
+                        orderId = order.id!!,
+                        orderItemId = item.id!!,
+                        orderItemChangeId = change.id!!,
+                        tableNumber = order.table.tableNumber,
+                        menuName = item.menu.name,
+                        previousStatus = previousStatus.name
+                    )
+                )
+                eventPublisher.publishEvent(
+                    KitchenOrderItemCanceledEvent(
+                        storeId = order.store.id!!,
+                        orderId = order.id!!,
+                        orderItemId = item.id!!,
+                        orderItemChangeId = change.id!!,
+                        tableNumber = order.table.tableNumber,
+                        menuName = item.menu.name,
+                        previousStatus = previousStatus.name
+                    )
+                )
+            }
+
+            OrderItemChangeType.INCREASED -> {
+                throw IllegalStateException("increase는 decreaseOrderItem에서 처리하면 안 됩니다.")
+            }
+        }
+    }
+
+    fun cancelOrderItem(orderItemId: UUID, request: OrderItemCancelRequest) {
+        val orderId = orderItemRepository.findOrderIdByOrderItemId(orderItemId)
+            ?: throw BusinessException(ErrorCode.ORDER_NOT_FOUND)
+
+        val order = orderRepository.findByIdForUpdate(orderId)
+            ?: throw BusinessException(ErrorCode.ORDER_NOT_FOUND)
+
+        val item = orderItemRepository.findByIdWithMenuForUpdate(orderItemId)
+            ?: throw BusinessException(ErrorCode.ORDER_ITEM_NOT_FOUND)
+
+        item.ensureCancelable()
+
+        val previousStatus = item.status
+        val beforeQty = item.quantity
+
+        val change = orderItemChangeRepository.save(
+            OrderItemChange(
+                orderItem = item,
+                type = OrderItemChangeType.CANCELED,
+                delta = beforeQty,
+                beforeQty = beforeQty,
+                afterQty = 0,
+                reason = request.reason
+            )
+        )
+
+        item.cancelAll()
+        order.checkAndCompleteOrder()
+
+        if (requiresIssue(previousStatus)) {
+            createIssueCase(
+                orderId = order.id!!,
+                orderItemId = item.id!!,
+                amount = item.price.multiply(beforeQty.toBigDecimal()),
+                clientRequestId = request.clientRequestId,
+                memo = buildIssueMemo(
+                    action = "cancel",
+                    previousStatus = previousStatus,
+                    reason = request.reason
+                )
+            )
+        }
+
+        eventPublisher.publishEvent(
+            HallOrderItemCanceledEvent(
+                storeId = order.store.id!!,
+                orderId = order.id!!,
+                orderItemId = item.id!!,
+                orderItemChangeId = change.id!!,
+                tableNumber = order.table.tableNumber,
+                menuName = item.menu.name,
+                previousStatus = previousStatus.name
+            )
+        )
+        eventPublisher.publishEvent(
+            KitchenOrderItemCanceledEvent(
+                storeId = order.store.id!!,
+                orderId = order.id!!,
+                orderItemId = item.id!!,
+                orderItemChangeId = change.id!!,
+                tableNumber = order.table.tableNumber,
+                menuName = item.menu.name,
+                previousStatus = previousStatus.name
+            )
+        )
+    }
+
+    fun cancelOrder(orderId: UUID, reason: String?, clientRequestId: UUID) {
+        val order = orderRepository.findByIdForUpdate(orderId)
+            ?: throw BusinessException(ErrorCode.ORDER_NOT_FOUND)
+        val items = orderItemRepository.findAllByOrderIdForUpdate(orderId)
+
+        if (order.status == OrderStatus.COMPLETED) {
+            throw BusinessException(ErrorCode.INVALID_ORDER_STATUS, "이미 완료된 주문은 취소할 수 없습니다.")
+        }
+
+        if (items.any { it.status == OrderItemStatus.SERVED }) {
+            throw BusinessException(ErrorCode.INVALID_ORDER_STATUS, "이미 서빙된 메뉴가 있어 전체 취소가 불가능합니다. 개별 환불 flow를 이용해주세요.")
+        }
+
+        items.forEach { item ->
+            if (item.status == OrderItemStatus.CANCELED) return@forEach
+
+            val previousStatus = item.status
+            val beforeQty = item.quantity
+
+            orderItemChangeRepository.save(
+                OrderItemChange(
+                    orderItem = item,
+                    type = OrderItemChangeType.CANCELED,
+                    delta = beforeQty,
+                    beforeQty = beforeQty,
+                    afterQty = 0,
+                    reason = reason
+                )
+            )
+
+            item.cancelAll()
+
+            if (requiresIssue(previousStatus)) {
+                createIssueCase(
+                    orderId = order.id!!,
+                    orderItemId = item.id!!,
+                    amount = item.price.multiply(beforeQty.toBigDecimal()),
+                    clientRequestId = clientRequestId,
+                    memo = buildIssueMemo(
+                        action = "order cancel",
+                        previousStatus = previousStatus,
+                        reason = reason
+                    )
+                )
+            }
+        }
+
+        order.cancel()
     }
 
     fun completeCookingItem(orderItemId: UUID) {
@@ -131,240 +427,9 @@ class OrderCommandService(
                 orderId = order.id!!,
                 orderItemId = item.id!!,
                 menuName = item.name,
-                tableNumber = order.storeTable.tableNumber.toString()
+                tableNumber = order.table.tableNumber.toString()
             )
         )
-    }
-
-    fun cancelOrder(orderId: UUID) {
-        val order = orderRepository.findByIdForUpdate(orderId) ?: throw BusinessException(ErrorCode.ORDER_NOT_FOUND)
-        val items = orderItemRepository.findAllByOrderIdForUpdate(orderId)
-
-        if (order.status == OrderStatus.COMPLETED) {
-            throw BusinessException(ErrorCode.INVALID_ORDER_STATUS, "이미 완료된 주문은 취소할 수 없습니다.")
-        }
-
-        // served item 있으면 전체 취소 금지
-        if (items.any { it.status == OrderItemStatus.SERVED }) {
-            throw BusinessException(ErrorCode.INVALID_ORDER_STATUS, "이미 서빙된 메뉴가 있어 전체 취소가 불가능합니다. 개별 취소를 이용해주세요.")
-        }
-
-        order.cancel()
-        items.forEach { item ->
-            if (item.status != OrderItemStatus.CANCELED) {
-                val beforeQty = item.quantity
-                orderItemChangeRepository.save(
-                    OrderItemChange(
-                        orderItem = item,
-                        type = OrderItemChangeType.CANCELED,
-                        delta = beforeQty,
-                        beforeQty = beforeQty,
-                        afterQty = 0,
-                        reason = null
-                    )
-                )
-                item.cancelAll()
-            }
-        }
-    }
-
-    fun cancelOrderItem(orderItemId: UUID, request: OrderItemCancelRequest) {
-        val orderId = orderItemRepository.findOrderIdByOrderItemId(orderItemId)
-            ?: throw BusinessException(ErrorCode.ORDER_NOT_FOUND)
-
-        val order = orderRepository.findByIdForUpdate(orderId)
-            ?: throw BusinessException(ErrorCode.ORDER_NOT_FOUND)
-
-        val item = orderItemRepository.findByIdWithMenuForUpdate(orderItemId)
-            ?: throw BusinessException(ErrorCode.ORDER_ITEM_NOT_FOUND)
-
-        if (item.status == OrderItemStatus.SERVED) {
-            throw BusinessException(ErrorCode.INVALID_ORDER_STATUS, "이미 served 된 item은 cancel 못함. refund flow 써야 함.")
-        }
-        if (item.status == OrderItemStatus.CANCELED) return
-
-        val previousStatus = item.status
-        val beforeQty = item.quantity
-
-        val change = orderItemChangeRepository.save(
-            OrderItemChange(
-                orderItem = item,
-                type = OrderItemChangeType.CANCELED,
-                delta = beforeQty,
-                beforeQty = beforeQty,
-                afterQty = 0,
-                reason = null
-            )
-        )
-
-        item.cancelAll()
-        order.checkAndCompleteOrder()
-
-        val storeId = order.store.id!!
-        val tableNumber = order.storeTable.tableNumber
-        val menuName = item.menu.name
-
-        eventPublisher.publishEvent(
-            HallOrderItemCanceledEvent(
-                storeId = storeId,
-                orderId = orderId,
-                orderItemId = item.id!!,
-                orderItemChangeId = change.id!!,
-                tableNumber = tableNumber,
-                menuName = menuName,
-                previousStatus = previousStatus.toString()
-            )
-        )
-        eventPublisher.publishEvent(
-            KitchenOrderItemCanceledEvent(
-                storeId = storeId,
-                orderId = orderId,
-                orderItemId = item.id!!,
-                orderItemChangeId = change.id!!,
-                tableNumber = tableNumber,
-                menuName = menuName,
-                previousStatus = previousStatus.toString()
-            )
-        )
-    }
-
-    fun changeOrderItemQtyByDelta(orderItemId: UUID, request: OrderItemQtyDeltaRequest) {
-        val orderId = orderItemRepository.findOrderIdByOrderItemId(orderItemId)
-            ?: throw BusinessException(ErrorCode.ORDER_NOT_FOUND)
-
-        val order = orderRepository.findByIdForUpdate(orderId)
-            ?: throw BusinessException(ErrorCode.ORDER_NOT_FOUND)
-
-        val item = orderItemRepository.findByIdWithMenuForUpdate(orderItemId)
-            ?: throw BusinessException(ErrorCode.ORDER_ITEM_NOT_FOUND)
-
-        if (request.delta == 0) return
-
-        if (item.status == OrderItemStatus.SERVED) {
-            throw BusinessException(ErrorCode.INVALID_ORDER_STATUS, "served item은 qty change 못함. refund flow.")
-        }
-        if (item.status == OrderItemStatus.CANCELED) {
-            throw BusinessException(ErrorCode.INVALID_ORDER_STATUS, "canceled item은 qty change 못함.")
-        }
-
-        val previousStatus = item.status
-        val beforeQty = item.quantity
-        val afterQty = beforeQty + request.delta
-
-        if (afterQty < 0) {
-            throw BusinessException(ErrorCode.ORDER_NEGATIVE_QTY)
-        }
-
-        val changeType = when {
-            request.delta > 0 -> OrderItemChangeType.INCREASED
-            request.delta < 0 && afterQty > 0 -> OrderItemChangeType.DECREASED
-            request.delta < 0 && afterQty == 0 -> OrderItemChangeType.CANCELED
-            else -> throw BusinessException(ErrorCode.INVALID_ORDER_STATUS, "지원하지 않는 qty 변경")
-        }
-
-        val change = orderItemChangeRepository.save(
-            OrderItemChange(
-                orderItem = item,
-                type = changeType,
-                delta = abs(request.delta),
-                beforeQty = beforeQty,
-                afterQty = afterQty,
-                reason = null
-            )
-        )
-
-        when (changeType) {
-            OrderItemChangeType.INCREASED -> item.applyIncrease(change.delta)
-            OrderItemChangeType.DECREASED,
-            OrderItemChangeType.CANCELED -> item.applyDecrease(change.delta)
-        }
-
-        order.checkAndCompleteOrder()
-
-        val storeId = order.store.id!!
-        val tableNumber = order.storeTable.tableNumber
-        val menuName = item.menu.name
-
-        when (changeType) {
-            OrderItemChangeType.INCREASED -> {
-                eventPublisher.publishEvent(
-                    HallOrderItemIncreasedEvent(
-                        storeId = storeId,
-                        orderId = orderId,
-                        orderItemId = item.id!!,
-                        orderItemChangeId = change.id!!,
-                        tableNumber = tableNumber,
-                        menuName = menuName,
-                        increasedQty = change.delta,
-                        currentQty = item.quantity
-                    )
-                )
-                eventPublisher.publishEvent(
-                    KitchenOrderItemIncreasedEvent(
-                        storeId = storeId,
-                        orderId = orderId,
-                        orderItemId = item.id!!,
-                        orderItemChangeId = change.id!!,
-                        tableNumber = tableNumber,
-                        menuName = menuName,
-                        increasedQty = change.delta,
-                        currentQty = item.quantity
-                    )
-                )
-            }
-
-            OrderItemChangeType.DECREASED -> {
-                eventPublisher.publishEvent(
-                    HallOrderItemDecreasedEvent(
-                        storeId = storeId,
-                        orderId = orderId,
-                        orderItemId = item.id!!,
-                        orderItemChangeId = change.id!!,
-                        tableNumber = tableNumber,
-                        menuName = menuName,
-                        decreasedQty = change.delta,
-                        currentQty = item.quantity
-                    )
-                )
-                eventPublisher.publishEvent(
-                    KitchenOrderItemDecreasedEvent(
-                        storeId = storeId,
-                        orderId = orderId,
-                        orderItemId = item.id!!,
-                        orderItemChangeId = change.id!!,
-                        tableNumber = tableNumber,
-                        menuName = menuName,
-                        decreasedQty = change.delta,
-                        currentQty = item.quantity
-                    )
-                )
-            }
-
-            OrderItemChangeType.CANCELED -> {
-                eventPublisher.publishEvent(
-                    HallOrderItemCanceledEvent(
-                        storeId = storeId,
-                        orderId = orderId,
-                        orderItemId = item.id!!,
-                        orderItemChangeId = change.id!!,
-                        tableNumber = tableNumber,
-                        menuName = menuName,
-                        previousStatus = previousStatus.toString()
-                    )
-                )
-                eventPublisher.publishEvent(
-                    KitchenOrderItemCanceledEvent(
-                        storeId = storeId,
-                        orderId = orderId,
-                        orderItemId = item.id!!,
-                        orderItemChangeId = change.id!!,
-                        tableNumber = tableNumber,
-                        menuName = menuName,
-                        previousStatus = previousStatus.toString()
-                    )
-                )
-            }
-        }
     }
 
     fun completeServingItem(orderItemId: UUID) {
@@ -394,8 +459,43 @@ class OrderCommandService(
             HallServeResolvedEvent(
                 storeId = order.store.id!!,
                 orderItemId = item.id!!,
-                tableNumber = order.storeTable.tableNumber.toString()
+                tableNumber = order.table.tableNumber.toString()
             )
         )
+    }
+
+    private fun requiresIssue(status: OrderItemStatus): Boolean {
+        return status == OrderItemStatus.COOKING ||
+                status == OrderItemStatus.COOKED ||
+                status == OrderItemStatus.READY
+    }
+
+    private fun createIssueCase(
+        orderId: UUID,
+        orderItemId: UUID,
+        amount: BigDecimal,
+        clientRequestId: UUID,
+        memo: String?
+    ) {
+        val issueCase = IssueCase(
+            orderId = orderId,
+            orderItemId = orderItemId,
+            amount = amount,
+            clientRequestId = clientRequestId
+        )
+        issueCase.addAction(IssueActionType.REQUESTED, memo)
+        issueCaseRepository.save(issueCase)
+    }
+
+    private fun buildIssueMemo(
+        action: String,
+        previousStatus: OrderItemStatus,
+        reason: String?
+    ): String {
+        return if (reason.isNullOrBlank()) {
+            "action=$action, previousStatus=${previousStatus.name}"
+        } else {
+            "action=$action, previousStatus=${previousStatus.name}, reason=$reason"
+        }
     }
 }

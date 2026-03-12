@@ -1,5 +1,6 @@
 package com.ournight.api_server.domain.pass.model
 
+import com.ournight.api_server.domain.store.domain.Store
 import com.ournight.api_server.domain.store.model.StoreTimeSlot
 import com.ournight.api_server.domain.user.model.User
 import jakarta.persistence.Column
@@ -13,10 +14,14 @@ import jakarta.persistence.Id
 import jakarta.persistence.JoinColumn
 import jakarta.persistence.ManyToOne
 import jakarta.persistence.Table
-import org.hibernate.annotations.CreationTimestamp
-import org.hibernate.annotations.UpdateTimestamp
 import java.time.LocalDateTime
 import java.util.UUID
+
+/*
+Store 1 - N Pass N - 1 User
+Pass 1 - N SessionParticipant N - 1 TableSession
+* */
+
 
 @Entity
 @Table(name = "passes")
@@ -45,12 +50,11 @@ class Pass(
     @Column(name = "expired_at")
     var expiredAt: LocalDateTime? = null,
 
-    @CreationTimestamp
-    val createdAt: LocalDateTime? = null,
-
-    @UpdateTimestamp
-    var updatedAt: LocalDateTime? = null
 ) {
+
+    val store: Store
+        get() = timeSlot.store
+
     fun activate(now: LocalDateTime = LocalDateTime.now()) {
         if (this.status != PassStatus.INACTIVE) {
             throw IllegalStateException("이미 활성화되었거나 만료된 패스임")

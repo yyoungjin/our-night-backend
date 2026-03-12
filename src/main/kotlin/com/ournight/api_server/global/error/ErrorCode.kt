@@ -27,6 +27,8 @@ enum class ErrorCode(
 	INVALID_TABLE_ID(HttpStatus.BAD_REQUEST, "STORE_012", "유효하지 않은 테이블 ID입니다."),
 	TABLE_ZONE_STORE_MISMATCH(HttpStatus.BAD_REQUEST, "STORE_013", "다른 스토어의 테이블 존입니다."),
 	TABLE_ZONE_INACTIVE(HttpStatus.BAD_REQUEST, "STORE_014", "비활성화된 테이블 존입니다."),
+	ACTIVE_TIME_SLOT_NOT_FOUND(HttpStatus.NOT_FOUND, "STORE_015", "현재 시간에 해당하는 time slot이 없어요."),
+	MULTIPLE_ACTIVE_TIME_SLOTS(HttpStatus.UNAUTHORIZED, "STORE_016", "겹치는 timeslot이 존재해요. 고치세요"),
 
 	// pass
 	PASS_NOT_FOUND(HttpStatus.NOT_FOUND, "PASS_001", "pass가 없습니다."),
@@ -36,6 +38,7 @@ enum class ErrorCode(
 	ACTIVE_SESSION_NOT_FOUND(HttpStatus.NOT_FOUND, "SESSION_001", "활성화된 세션이 없습니다."),
 	TABLE_NOT_VACANT(HttpStatus.CONFLICT, "SESSION_002", "대상 테이블이 비어 있지 않습니다."),
 	TABLE_STORE_MISMATCH(HttpStatus.BAD_REQUEST, "SESSION_003", "해당 스토어의 테이블이 아닙니다."),
+	FORBIDDEN_USER_IN_SESSION(HttpStatus.FORBIDDEN, "SESSION_004", "해당 유저는 세션 참가자가 아닙니다."),
 
 
 

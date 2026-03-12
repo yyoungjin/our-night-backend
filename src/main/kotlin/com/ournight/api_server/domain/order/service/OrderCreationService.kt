@@ -8,10 +8,16 @@ import com.ournight.api_server.domain.order.model.OrderItemStatus
 import com.ournight.api_server.domain.order.model.OrderStatus
 import com.ournight.api_server.domain.order.model.OutOfStockException
 import com.ournight.api_server.domain.order.repository.OrderRepository
+import com.ournight.api_server.domain.pass.repository.PassRepository
+import com.ournight.api_server.domain.session.repository.SessionParticipantRepository
+import com.ournight.api_server.domain.session.repository.TableSessionRepository
 import com.ournight.api_server.domain.store.dao.StoreMenuRepository
 import com.ournight.api_server.domain.store.dao.StoreRepository
 import com.ournight.api_server.domain.store.dao.StoreTableRepository
 import com.ournight.api_server.domain.store.model.StoreTableStatus
+import com.ournight.api_server.domain.store.service.StoreTimeSlotService
+import com.ournight.api_server.global.error.ErrorCode
+import com.ournight.api_server.global.error.exception.BusinessException
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -24,6 +30,10 @@ class OrderCreationService(
     private val storeTableRepository: StoreTableRepository,
     private val storeMenuRepository: StoreMenuRepository,
     private val storeRepository: StoreRepository,
+    private val storeTimeSlotService: StoreTimeSlotService,
+    private val tableSessionRepository: TableSessionRepository,
+    private val passRepository: PassRepository,
+    private val sessionParticipantRepository: SessionParticipantRepository,
     private val eventPublisher: ApplicationEventPublisher,
 ) {
 
@@ -34,34 +44,41 @@ class OrderCreationService(
         items: List<CartItem>,
         cartVersion: Int
     ): UUID {
+        val session = tableSessionRepository.findActiveSessionByTableId(tableId)
+            ?: throw BusinessException(ErrorCode.ACTIVE_SESSION_NOT_FOUND)
+
+        val storeId = session.table.store.id!!
+        val activeSlot = storeTimeSlotService.getActiveSlot(storeId)
+        val pass = passRepository.findByUserIdAndTimeSlotId(userId, activeSlot.id!!)
+            ?: throw BusinessException(ErrorCode.PASS_NOT_FOUND)
+
+        if (!pass.isOrderable()) {
+            throw BusinessException(ErrorCode.PASS_NOT_ORDERABLE)
+        }
+
+        val participant = sessionParticipantRepository.findBySessionIdAndPassId(session.id!!, pass.id!!)
+        if (participant == null) {
+            throw BusinessException(ErrorCode.FORBIDDEN_USER_IN_SESSION)
+        }
+
         val menuIds = items.map { it.menuId }
-        val storeId = storeTableRepository.findById(tableId)
-            .orElseThrow { IllegalStateException("Table not found") }
-            .store.id!!
 
-        // stock/판매 가능 검증
         val unavailableMenuIds = storeMenuRepository.findUnavailableMenuIds(storeId, menuIds)
-        if (unavailableMenuIds.isNotEmpty()) throw OutOfStockException(unavailableMenuIds)
-
-        val storeRef = storeRepository.getReferenceById(storeId)
-        val tableRef = storeTableRepository.getReferenceById(tableId)
+        if (unavailableMenuIds.isNotEmpty()) {
+            throw OutOfStockException(unavailableMenuIds)
+        }
 
         val menus = storeMenuRepository.findAllByIds(menuIds)
         val menuMap = menus.associateBy { it.id }
 
-        if (tableRef.status != StoreTableStatus.OCCUPIED) tableRef.occupy()
-
-        tableRef.currentSessionSeq += 1
-        val seq = tableRef.currentSessionSeq
+        session.nextOrderSeq()
 
         val order = Order(
-            store = storeRef,
-            storeTable = tableRef,
-            userId = userId,
+            session = session,
             commitId = commitId,
             cartVersion = cartVersion,
             status = OrderStatus.PENDING_PAYMENT,
-            tableOrderSequence = seq
+            sessionOrderSequence = session.currentOrderSequence
         )
 
         items.forEach { cartItem ->
@@ -85,7 +102,7 @@ class OrderCreationService(
             PaymentVerificationNeededEvent(
                 storeId = savedOrder.store.id!!,
                 orderId = savedOrder.id!!,
-                tableNumber = savedOrder.storeTable.tableNumber.toString(),
+                tableNumber = savedOrder.session.table.tableNumber.toString(),
                 totalAmount = savedOrder.totalAmount
             )
         )

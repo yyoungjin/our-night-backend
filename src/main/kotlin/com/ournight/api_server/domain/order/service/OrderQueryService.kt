@@ -1,7 +1,10 @@
 package com.ournight.api_server.domain.order.service
 
+import com.ournight.api_server.api.customer.dto.UserOrderItemResponse
+import com.ournight.api_server.api.customer.dto.UserOrderResponse
 import com.ournight.api_server.api.pos.dto.HallPaymentResponse
 import com.ournight.api_server.api.pos.dto.HallServingResponse
+import com.ournight.api_server.domain.order.domain.Order
 import com.ournight.api_server.domain.order.model.IssueCaseStatus
 import com.ournight.api_server.domain.order.model.OrderCursor
 import com.ournight.api_server.domain.order.model.OrderItemStatus
@@ -19,6 +22,7 @@ import com.ournight.api_server.domain.order.view.PosOrderViewAssembler
 import com.ournight.api_server.domain.order.view.PosOrderViewModeView
 import com.ournight.api_server.domain.order.view.PosTableOrderDetailView
 import com.ournight.api_server.domain.order.view.PosTableOrderSummaryListView
+import com.ournight.api_server.domain.session.model.SessionStatus
 import com.ournight.api_server.domain.store.dao.StoreTableRepository
 import com.ournight.api_server.domain.store.model.StoreTableStatus
 import com.ournight.api_server.domain.store.repository.StoreTimeSlotRepository
@@ -26,6 +30,7 @@ import com.ournight.api_server.global.error.ErrorCode
 import com.ournight.api_server.global.error.exception.BusinessException
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
+import java.time.LocalDateTime
 import java.util.UUID
 
 @Service
@@ -38,6 +43,35 @@ class OrderQueryService(
     private val storeTableRepository: StoreTableRepository,
     private val issueCaseRepository: IssueCaseRepository,
 ) {
+    fun listUserOrders(userId: UUID, storeId: UUID): List<UserOrderResponse> {
+        val orders = orderRepository.findUserOrders(userId, storeId)
+        if (orders.isEmpty()) return emptyList()
+
+        val orderIds = orders.mapNotNull { it.id }
+        val itemsByOrderId = orderItemRepository.findAllByOrderIdIn(orderIds)
+            .groupBy { it.order.id!! }
+
+        return orders.map { order ->
+            UserOrderResponse(
+                orderId = order.id!!,
+                sessionId = order.session.id!!,
+                storeId = order.session.table.store.id!!,
+                tableNumber = order.session.table.tableNumber,
+                totalAmount = order.totalAmount,
+                status = order.status,
+                orderedAt = order.orderedAt,
+                items = itemsByOrderId[order.id!!]
+                    ?.map { item ->
+                        UserOrderItemResponse(
+                            menuId = item.menu.id!!,
+                            menuName = item.name,
+                            quantity = item.quantity
+                        )
+                    }
+                    ?: emptyList()
+            )
+        }
+    }
 
     fun listKitchenOrders(
         storeId: UUID,
@@ -62,7 +96,7 @@ class OrderQueryService(
             val oid = o.id!!
             KitchenOrderCard(
                 orderId = oid,
-                tableNo = o.storeTable.tableNumber,
+                tableNo = o.table.tableNumber,
                 status = o.status,
                 totalAmount = o.totalAmount,
                 orderedAt = o.orderedAt,
@@ -74,7 +108,7 @@ class OrderQueryService(
                         status = oi.status
                     )
                 },
-                tableOrderSequence = o.tableOrderSequence
+                tableOrderSequence = o.sessionOrderSequence
             )
         }
 
@@ -99,7 +133,7 @@ class OrderQueryService(
         return orders.map { order ->
             HallPaymentResponse(
                 orderId = order.id!!,
-                tableNumber = order.storeTable.tableNumber,
+                tableNumber = order.session.table.tableNumber,
                 totalAmount = order.totalAmount,
                 status = order.status.name
             )
@@ -115,7 +149,7 @@ class OrderQueryService(
                 orderItemId = item.id!!,
                 menuName = item.name,
                 quantity = item.quantity,
-                tableNumber = item.order.storeTable.tableNumber,
+                tableNumber = item.order.session.table.tableNumber,
                 status = item.status.name,
                 requiresCooking = item.menu.requiresCooking
             )
@@ -147,7 +181,7 @@ class OrderQueryService(
             val oid = o.id!!
             HallOrderCard(
                 orderId = oid,
-                tableNo = o.storeTable.tableNumber,
+                tableNo = o.table.tableNumber,
                 status = o.status,
                 totalAmount = o.totalAmount,
                 orderedAt = o.orderedAt,
@@ -159,7 +193,7 @@ class OrderQueryService(
                         status = oi.status
                     )
                 },
-                tableOrderSequence = o.tableOrderSequence
+                tableOrderSequence = o.sessionOrderSequence
             )
         }
 
@@ -182,14 +216,19 @@ class OrderQueryService(
     /**
      *  POS 호스트 전용
      */
+
     // POS: active table list
     fun listActiveTables(storeId: UUID, timeSlotId: UUID): PosTableOrderSummaryListView {
         val slot = storeTimeSlotRepository.findById(timeSlotId)
             .orElseThrow { BusinessException(ErrorCode.TIMESLOT_INVALID, "timeSlot not found") }
 
-        val tables = storeTableRepository.findAllByStoreIdAndStatus(storeId, StoreTableStatus.OCCUPIED)
+        val orders = orderRepository.findAllPosOrdersInRangeBySessionStatus(
+            storeId = storeId,
+            from = slot.startTime,
+            to = slot.endTime,
+            sessionStatuses = listOf(SessionStatus.ACTIVE)
+        )
 
-        val orders = orderRepository.findAllPosOrdersInRange(storeId, slot.startTime, slot.endTime)
         val orderIds = orders.mapNotNull { it.id }
 
         val resolvedIssues = if (orderIds.isEmpty()) emptyList()
@@ -197,16 +236,16 @@ class OrderQueryService(
 
         val resolvedByOrderId = resolvedIssues.groupBy { it.orderId }
 
-        // slot 내 주문 중, active table에 속한 것만 반영
-        val activeTableIds = tables.map { it.id!! }.toHashSet()
-        val ordersFiltered = orders.filter { activeTableIds.contains(it.storeTable.id!!) }
+        val tables = orders
+            .map { it.session.table }
+            .distinctBy { it.id }
 
         return PosOrderViewAssembler.summaryList(
             storeId = storeId,
             timeSlotId = timeSlotId,
             mode = PosOrderViewModeView.ACTIVE,
             tables = tables,
-            ordersInSlot = ordersFiltered,
+            ordersInSlot = orders,
             resolvedIssuesByOrderId = resolvedByOrderId
         )
     }
@@ -216,9 +255,13 @@ class OrderQueryService(
         val slot = storeTimeSlotRepository.findById(timeSlotId)
             .orElseThrow { BusinessException(ErrorCode.TIMESLOT_INVALID, "timeSlot not found") }
 
-        val tables = storeTableRepository.findAllByStoreIdAndStatus(storeId, StoreTableStatus.VACANT)
+        val orders = orderRepository.findAllPosOrdersInRangeBySessionStatus(
+            storeId = storeId,
+            from = slot.startTime,
+            to = slot.endTime,
+            sessionStatuses = listOf(SessionStatus.CLOSED, SessionStatus.CLOSED_BY_MERGE)
+        )
 
-        val orders = orderRepository.findAllPosOrdersInRange(storeId, slot.startTime, slot.endTime)
         val orderIds = orders.mapNotNull { it.id }
 
         val resolvedIssues = if (orderIds.isEmpty()) emptyList()
@@ -226,15 +269,16 @@ class OrderQueryService(
 
         val resolvedByOrderId = resolvedIssues.groupBy { it.orderId }
 
-        val historyTableIds = tables.map { it.id!! }.toHashSet()
-        val ordersFiltered = orders.filter { historyTableIds.contains(it.storeTable.id!!) }
+        val tables = orders
+            .map { it.session.table }
+            .distinctBy { it.id }
 
         return PosOrderViewAssembler.summaryList(
             storeId = storeId,
             timeSlotId = timeSlotId,
             mode = PosOrderViewModeView.HISTORY,
             tables = tables,
-            ordersInSlot = ordersFiltered,
+            ordersInSlot = orders,
             resolvedIssuesByOrderId = resolvedByOrderId
         )
     }
@@ -245,13 +289,13 @@ class OrderQueryService(
         timeSlotId: UUID,
         tableId: UUID,
     ): PosTableOrderDetailView {
-        val table = validateTableScopeAndStatus(
+        validateTableScope(storeId, tableId)
+        return buildTableDetail(
             storeId = storeId,
+            timeSlotId = timeSlotId,
             tableId = tableId,
-            expectedStatus = StoreTableStatus.OCCUPIED,
-            notMatchedMessage = "active table이 아닙니다."
+            sessionStatuses = listOf(SessionStatus.ACTIVE)
         )
-        return buildTableDetail(storeId, timeSlotId, table.id!!)
     }
     // POS: historical table detail
     fun getHistoryTableDetail(
@@ -259,19 +303,20 @@ class OrderQueryService(
         timeSlotId: UUID,
         tableId: UUID,
     ): PosTableOrderDetailView {
-        val table = validateTableScopeAndStatus(
+        validateTableScope(storeId, tableId)
+        return buildTableDetail(
             storeId = storeId,
+            timeSlotId = timeSlotId,
             tableId = tableId,
-            expectedStatus = StoreTableStatus.VACANT,
-            notMatchedMessage = "history table이 아닙니다."
+            sessionStatuses = listOf(SessionStatus.CLOSED, SessionStatus.CLOSED_BY_MERGE)
         )
-        return buildTableDetail(storeId, timeSlotId, table.id!!)
     }
 
     private fun buildTableDetail(
         storeId: UUID,
         timeSlotId: UUID,
         tableId: UUID,
+        sessionStatuses: List<SessionStatus>,
     ): PosTableOrderDetailView {
         val slot = storeTimeSlotRepository.findById(timeSlotId)
             .orElseThrow { BusinessException(ErrorCode.TIMESLOT_INVALID, "timeSlot not found") }
@@ -283,11 +328,12 @@ class OrderQueryService(
             throw BusinessException(ErrorCode.TABLE_NOT_FOUND, "table not in store")
         }
 
-        val orders = orderRepository.findAllPosOrdersInRangeByTable(
+        val orders = orderRepository.findAllPosOrdersInRangeByTableAndSessionStatus(
             storeId = storeId,
             tableId = tableId,
             from = slot.startTime,
-            to = slot.endTime
+            to = slot.endTime,
+            sessionStatuses = sessionStatuses
         )
 
         val orderIds = orders.mapNotNull { it.id }
@@ -320,22 +366,13 @@ class OrderQueryService(
         )
     }
 
-    private fun validateTableScopeAndStatus(
-        storeId: UUID,
-        tableId: UUID,
-        expectedStatus: StoreTableStatus,
-        notMatchedMessage: String,
-    ) = storeTableRepository.findById(tableId)
-        .orElseThrow { BusinessException(ErrorCode.TABLE_NOT_FOUND) }
-        .also { table ->
-            if (table.store.id != storeId) {
-                throw BusinessException(ErrorCode.TABLE_NOT_FOUND, "table not in store")
+    private fun validateTableScope(storeId: UUID, tableId: UUID) =
+        storeTableRepository.findById(tableId)
+            .orElseThrow { BusinessException(ErrorCode.TABLE_NOT_FOUND) }
+            .also { table ->
+                if (table.store.id != storeId) {
+                    throw BusinessException(ErrorCode.TABLE_NOT_FOUND, "table not in store")
+                }
             }
-            if (table.status != expectedStatus) {
-                throw BusinessException(ErrorCode.INVALID_ORDER_STATUS, notMatchedMessage)
-            }
-        }
-
-
 
 }

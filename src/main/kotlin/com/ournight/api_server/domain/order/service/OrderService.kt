@@ -1,9 +1,12 @@
 package com.ournight.api_server.domain.order.service
 
+import com.ournight.api_server.api.customer.dto.UserOrderResponse
 import com.ournight.api_server.api.pos.dto.HallPaymentResponse
 import com.ournight.api_server.api.pos.dto.HallServingResponse
+import com.ournight.api_server.api.pos.dto.OrderCancelRequest
 import com.ournight.api_server.api.pos.dto.OrderItemCancelRequest
-import com.ournight.api_server.api.pos.dto.OrderItemQtyDeltaRequest
+import com.ournight.api_server.api.pos.dto.OrderItemDecreaseRequest
+import com.ournight.api_server.api.pos.dto.OrderItemIncreaseRequest
 import com.ournight.api_server.domain.order.model.CartItem
 import com.ournight.api_server.domain.order.model.OrderCursor
 import com.ournight.api_server.domain.order.model.OrderStatus
@@ -40,6 +43,9 @@ class OrderService(
     fun getServingPendingItems(storeId: UUID): List<HallServingResponse> =
         query.getServingPendingItems(storeId)
 
+    fun listUserOrders(userId: UUID, storeId: UUID): List<UserOrderResponse> =
+        query.listUserOrders(userId, storeId)
+
     // command
     fun notifyPaymentComplete(orderId: UUID, userId: UUID) =
         command.notifyPaymentComplete(orderId, userId)
@@ -53,12 +59,15 @@ class OrderService(
     fun completeServingItem(orderItemId: UUID) =
         command.completeServingItem(orderItemId)
 
-    fun cancelOrder(orderId: UUID) =
-        command.cancelOrder(orderId)
+    fun addOrderItem(orderId: UUID, request: OrderItemIncreaseRequest) =
+        command.addOrderItem(orderId, request)
+
+    fun decreaseOrderItem(orderItemId: UUID, request: OrderItemDecreaseRequest) =
+        command.decreaseOrderItem(orderItemId, request)
 
     fun cancelOrderItem(orderItemId: UUID, request: OrderItemCancelRequest) =
         command.cancelOrderItem(orderItemId, request)
 
-    fun changeOrderItemQtyByDelta(orderItemId: UUID, request: OrderItemQtyDeltaRequest) =
-        command.changeOrderItemQtyByDelta(orderItemId, request)
+    fun cancelOrder(orderId: UUID, request: OrderCancelRequest) =
+        command.cancelOrder(orderId, request.reason, request.clientRequestId)
 }

@@ -7,13 +7,25 @@ import java.time.Instant
 import java.time.LocalDateTime
 import java.util.UUID
 
-data class OrderItemCancelRequest(
-    val reason: String,
+data class OrderCancelRequest(
+    val reason: String? = null,
+    val clientRequestId: UUID
 )
 
-data class OrderItemQtyDeltaRequest(
-    val delta: Int,
-    val reason: String? = null
+data class OrderItemIncreaseRequest(
+    val quantity: Int,
+    val baseOrderItemId: UUID,
+)
+
+data class OrderItemDecreaseRequest(
+    val quantity: Int,
+    val reason: String? = null,
+    val clientRequestId: UUID
+)
+
+data class OrderItemCancelRequest(
+    val reason: String? = null,
+    val clientRequestId: UUID
 )
 
 data class HallServingResponse(

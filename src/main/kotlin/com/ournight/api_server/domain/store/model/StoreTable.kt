@@ -46,9 +46,6 @@ class StoreTable(
 	@Enumerated(EnumType.STRING)
 	var status: StoreTableStatus = StoreTableStatus.VACANT,
 
-	@Column(name = "current_session_seq", nullable = false)
-	var currentSessionSeq: Int = 0,
-
 	@ManyToOne(fetch = FetchType.LAZY)
 	@JoinColumn(name = "zone_id", columnDefinition = "UUID")
 	var zone: StoreTableZone? = null,
@@ -63,9 +60,5 @@ class StoreTable(
 		this.status = StoreTableStatus.VACANT
 	}
 
-	fun nextSessionSeq(): Int {
-		this.currentSessionSeq += 1
-		return this.currentSessionSeq
-	}
 }
 

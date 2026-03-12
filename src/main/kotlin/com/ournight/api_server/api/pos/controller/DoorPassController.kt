@@ -1,7 +1,7 @@
-package com.ournight.api_server.api.host.controller
+package com.ournight.api_server.api.pos.controller
 
-import com.ournight.api_server.api.host.dto.ActivationCodeResponse
-import com.ournight.api_server.api.host.dto.toResponse
+import com.ournight.api_server.api.pos.dto.ActivationCodeResponse
+import com.ournight.api_server.api.pos.dto.toResponse
 import com.ournight.api_server.domain.pass.service.PassKeyService
 import com.ournight.api_server.domain.user.model.User
 import com.ournight.api_server.global.annotation.LoginUser
@@ -14,7 +14,7 @@ import java.util.UUID
 
 @RestController
 @RequestMapping("/api/host/stores/{storeId}/timeslots/{slotId}/activation-code")
-class HostPassController(
+class DoorPassController(
     private val passKeyService: PassKeyService,
 ) {
 
@@ -39,4 +39,5 @@ class HostPassController(
         val view = passKeyService.resetActivationCode(slotId)
         return view.toResponse() // Mapper 적용
     }
+
 }

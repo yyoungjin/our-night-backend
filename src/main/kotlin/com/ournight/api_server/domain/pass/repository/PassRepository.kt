@@ -6,6 +6,4 @@ import java.util.UUID
 
 interface PassRepository : JpaRepository<Pass, UUID> {
     fun findByUserIdAndTimeSlotId(userId: UUID, slotId: UUID): Pass?
-
-    fun findByUserIdAndStoreId(userId: UUID, storeId: UUID): Pass?
 }

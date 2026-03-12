@@ -1,4 +1,4 @@
-package com.ournight.api_server.api.host.dto
+package com.ournight.api_server.api.pos.dto
 
 import com.ournight.api_server.domain.pass.view.PassKeyView
 

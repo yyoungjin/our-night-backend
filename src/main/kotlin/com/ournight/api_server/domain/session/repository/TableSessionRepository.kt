@@ -12,7 +12,7 @@ interface TableSessionRepository : JpaRepository<TableSession, UUID> {
         select ts
         from TableSession ts
         left join fetch ts.participants p
-        left join fetch p.user
+        left join fetch p.pass
         where ts.table.id = :tableId
         and ts.status = 'ACTIVE'
         """

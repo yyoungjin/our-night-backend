@@ -42,6 +42,6 @@ class PassKeyService(
         return PassKeyView(passKey.value, passKey.type.name)
     }
 
-    private fun generateRandomPin(): String = (100000..999999).random().toString()
+    private fun generateRandomPin(): String = (1000..9999).random().toString()
 
 }

@@ -2,6 +2,7 @@ package com.ournight.api_server.domain.order.domain
 
 import com.ournight.api_server.domain.order.model.OrderItemStatus
 import com.ournight.api_server.domain.order.model.OrderStatus
+import com.ournight.api_server.domain.session.model.TableSession
 import com.ournight.api_server.domain.store.domain.Store
 import com.ournight.api_server.domain.store.domain.StoreTable
 import com.ournight.api_server.global.error.ErrorCode
@@ -16,8 +17,7 @@ import java.util.UUID
 @Table(
 	name = "orders",
 	uniqueConstraints = [
-		// (table_id, commit_id) 조합은 유일해야 함 -> DB 레벨 멱등성 보장
-		UniqueConstraint(name = "uk_order_commit", columnNames = ["store_table_id", "commit_id"])
+		UniqueConstraint(name = "uk_order_commit", columnNames = ["session_id", "commit_id"])
 	]
 )
 class Order(
@@ -31,22 +31,15 @@ class Order(
 	var version: Long = 0L,
 
 	@ManyToOne(fetch = FetchType.LAZY)
-	@JoinColumn(name = "store_id", nullable = false, columnDefinition = "UUID")
-	val store: Store,
-
-	@Column(name = "user_id", nullable = false, columnDefinition = "UUID")
-	val userId: UUID,
-
-	@ManyToOne(fetch = FetchType.LAZY)
-	@JoinColumn(name = "store_table_id", nullable = false, columnDefinition = "UUID")
-	val storeTable: StoreTable,
+	@JoinColumn(name = "session_id", nullable = false, columnDefinition = "UUID")
+	val session: TableSession,
 
 	@Column(name = "ordered_at", nullable = false)
 	@CreationTimestamp
 	var orderedAt: LocalDateTime = LocalDateTime.now(),
 
-	@Column(name = "completed_at", nullable = true)
-	var completedAt: LocalDateTime = LocalDateTime.now(),
+	@Column(name = "completed_at")
+	var completedAt: LocalDateTime? = null,
 
 	@Column(name="total_amount")
 	var totalAmount: BigDecimal = BigDecimal.ZERO,
@@ -64,10 +57,15 @@ class Order(
 	@Column(name = "cart_version", nullable = false)
 	val cartVersion: Int,
 
-	@Column(name = "table_order_sequence", nullable = false)
-	val tableOrderSequence: Int
-
+	val sessionOrderSequence: Int
 ) {
+
+	val table: StoreTable
+		get() = session.table
+
+	val store: Store
+		get() = session.table.store
+
 	// 손님: cart
 	fun addOrderItem(item: OrderItem) {
 		this.orderItems.add(item)
