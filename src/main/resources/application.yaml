@@ -43,3 +43,11 @@ kakao:
 app:
   client:
     base-url: http://localhost:3000
+
+aws:
+  s3:
+    bucket: ${AWS_S3_BUCKET:ournight-bucket}
+    region: ${AWS_REGION:ap-northeast-2}
+    access-key-id: ${AWS_ACCESS_KEY_ID:}
+    secret-access-key: ${AWS_SECRET_ACCESS_KEY:}
+    domain: ${AWS_S3_DOMAIN:image.ournight.co.kr}

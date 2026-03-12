@@ -51,6 +51,10 @@ dependencies {
 	runtimeOnly("io.jsonwebtoken:jjwt-impl:${jjwtVersion}")
 	runtimeOnly("io.jsonwebtoken:jjwt-jackson:${jjwtVersion}")
 
+	// AWS S3 SDK
+	implementation("software.amazon.awssdk:s3:2.20.0")
+	implementation("software.amazon.awssdk:auth:2.20.0")
+
 	// QueryDSL
 	implementation("com.querydsl:querydsl-jpa:5.1.0:jakarta")
 	kapt("com.querydsl:querydsl-apt:5.1.0:jakarta")
