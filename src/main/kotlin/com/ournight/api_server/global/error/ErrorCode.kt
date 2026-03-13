@@ -14,13 +14,33 @@ enum class ErrorCode(
 	DATA_INTEGRITY_VIOLATION(HttpStatus.CONFLICT, "DB_001", "데이터 무결성 위반"),
 
 	// 스토어
-	CLOUD_BE_OPEN(HttpStatus.UNAUTHORIZED, "STORE_001", "시작 시간이 종료 시간보다 뒤입니다."),
+	INCORRECT_HOST_FORBIDDEN(HttpStatus.FORBIDDEN, "STORE_001", "당신은 이 팝업주점의 주인이 아닙니다."),
 	DUPLICATE_TABLE_NUMBER(HttpStatus.CONFLICT, "STORE_002", "이미 등록된 테이블 번호입니다."),
 	STORE_NOT_FOUND(HttpStatus.NOT_FOUND, "STORE_003", "존재하지 않는 스토어입니다."),
 	CATEGORY_STORE_MISMATCH(HttpStatus.BAD_REQUEST, "STORE_005", "해당 카테고리는 이 스토어에 속하지 않습니다."),
 	TABLE_NOT_FOUND(HttpStatus.NOT_FOUND, "STORE_006", "존재하지 않는 테이블입니다."),
 	UNAUTHORIZED_STORE(HttpStatus.UNAUTHORIZED, "STORE_007", "다른 스토어 입니다."),
-	STORE_NO_GROUP(HttpStatus.UNAUTHORIZED, "STORE_008", "Store의 group Id가 정의되지 않았습니다."),
+	TIMESLOT_INVALID(HttpStatus.NOT_FOUND, "STORE_008", "해당 시간대가 정의되지 않았습니다."),
+	TABLE_ZONE_NOT_FOUND(HttpStatus.NOT_FOUND, "STORE_009", "테이블 존이 정의되지 않았습니다"),
+	INVALID_TABLE_LAYOUT(HttpStatus.BAD_REQUEST, "STORE_010", "테이블 레이아웃이 올바르지 않습니다."),
+	INVALID_TABLE_CAPACITY(HttpStatus.BAD_REQUEST, "STORE_011", "좌석 수는 1 이상이어야 합니다."),
+	INVALID_TABLE_ID(HttpStatus.BAD_REQUEST, "STORE_012", "유효하지 않은 테이블 ID입니다."),
+	TABLE_ZONE_STORE_MISMATCH(HttpStatus.BAD_REQUEST, "STORE_013", "다른 스토어의 테이블 존입니다."),
+	TABLE_ZONE_INACTIVE(HttpStatus.BAD_REQUEST, "STORE_014", "비활성화된 테이블 존입니다."),
+	ACTIVE_TIME_SLOT_NOT_FOUND(HttpStatus.NOT_FOUND, "STORE_015", "현재 시간에 해당하는 time slot이 없어요."),
+	MULTIPLE_ACTIVE_TIME_SLOTS(HttpStatus.UNAUTHORIZED, "STORE_016", "겹치는 timeslot이 존재해요. 고치세요"),
+	STORE_HOST_NOT_FOUND(HttpStatus.NOT_FOUND, "STORE_017", "해당 주점의 호스트가 정의되지 않았습니다. 로직 점검 필요."),
+
+	// pass
+	PASS_NOT_FOUND(HttpStatus.NOT_FOUND, "PASS_001", "pass가 없습니다."),
+	PASS_NOT_ORDERABLE(HttpStatus.UNAUTHORIZED, "PASS_002", "pass를 사용할 수 없습니다(Inactive or time over)"),
+
+	// table & session
+	ACTIVE_SESSION_NOT_FOUND(HttpStatus.NOT_FOUND, "SESSION_001", "활성화된 세션이 없습니다."),
+	TABLE_NOT_VACANT(HttpStatus.CONFLICT, "SESSION_002", "대상 테이블이 비어 있지 않습니다."),
+	TABLE_STORE_MISMATCH(HttpStatus.BAD_REQUEST, "SESSION_003", "해당 스토어의 테이블이 아닙니다."),
+	FORBIDDEN_USER_IN_SESSION(HttpStatus.FORBIDDEN, "SESSION_004", "해당 유저는 세션 참가자가 아닙니다."),
+
 
 
 	// 메뉴
@@ -38,6 +58,7 @@ enum class ErrorCode(
 	ORDER_ITEM_NOT_FOUND(HttpStatus.NOT_FOUND, "ORDER_007", "존재하지 않는 주문 항목입니다."),
 	INVALID_ORDER_STATUS(HttpStatus.CONFLICT, "ORDER_008", "현재 상태에서는 해당 작업을 수행할 수 없습니다."),
 	ORDER_NEGATIVE_QTY(HttpStatus.UNAUTHORIZED, "ORDER_009", "특정 메뉴의 수량은 음수일 수 없습니다."),
+	INVALID_ORDER_ITEM(HttpStatus.FORBIDDEN, "ORDER_010", "OrderItem의 데이터가 틀렸습니다."),
 
 	// 호출 (Call)
 	CALL_REQUEST_NOT_FOUND(HttpStatus.NOT_FOUND, "CALL_001", "존재하지 않는 호출 요청입니다."),

@@ -7,13 +7,41 @@ import java.time.Instant
 import java.time.LocalDateTime
 import java.util.UUID
 
-data class OrderItemCancelRequest(
-    val reason: String,
+// 홀에서 테이블 선택해서 직접 주문 생성할 때 (손님이 QR을 안쓸 경우)
+data class CreateHallOrderRequest(
+    val tableId: UUID,
+    val clientRequestId: UUID,
+    val items: List<CreateHallOrderItemRequest>
 )
 
-data class OrderItemQtyDeltaRequest(
-    val delta: Int,
-    val reason: String? = null
+data class CreateHallOrderItemRequest(
+    val menuId: UUID,
+    val quantity: Int
+)
+
+data class CreateHallOrderResponse(
+    val orderId: UUID,
+)
+
+data class OrderCancelRequest(
+    val reason: String? = null,
+    val clientRequestId: UUID
+)
+
+data class OrderItemIncreaseRequest(
+    val quantity: Int,
+    val baseOrderItemId: UUID,
+)
+
+data class OrderItemDecreaseRequest(
+    val quantity: Int,
+    val reason: String? = null,
+    val clientRequestId: UUID
+)
+
+data class OrderItemCancelRequest(
+    val reason: String? = null,
+    val clientRequestId: UUID
 )
 
 data class HallServingResponse(

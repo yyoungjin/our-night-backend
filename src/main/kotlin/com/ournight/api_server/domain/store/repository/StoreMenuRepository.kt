@@ -35,15 +35,11 @@ interface StoreMenuRepository : JpaRepository<StoreMenu, UUID> {
 	fun findMaxUpdatedAtByStoreId(@Param("storeId") storeId: UUID): Instant?
 
 	@Query("""
-		select vm.id
+		select sm
 		from StoreMenu sm
-		join sm.venueMenu vm
 		where sm.store.id = :storeId
-		  and vm.id in :venueMenuIds
+		  and sm.id in :menuIds
 	""")
-	fun findVenueMenuIdsByStoreIdAndVenueMenuIds(
-		@Param("storeId") storeId: UUID,
-		@Param("venueMenuIds") venueMenuIds: List<UUID>
-	): List<UUID>
+	fun findAllByStoreIdAndIds(storeId: UUID, menuIds: List<UUID>): List<StoreMenu>
 }
 

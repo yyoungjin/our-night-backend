@@ -30,4 +30,6 @@ class StoreTimeSlot(
     @Column(name = "end_time", nullable = false)
     val endTime: LocalDateTime,
 
+    @Column(name="has_waiting", nullable = false)
+    var hasWaiting: Boolean = false
 )

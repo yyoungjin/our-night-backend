@@ -75,7 +75,7 @@ class CartServiceImpl(
                     )
                     return orderId
                 } catch (e: Exception) {
-                    val existingOrder = orderRepository.findByTableIdAndCommitId(tableId, commitId)
+                    val existingOrder = orderRepository.findByCommitId(commitId)
 
                     if (existingOrder != null) {
                         // CASE A: 이미 DB에 주문이 들어간 경우 -> Redis 정리 재시도

@@ -7,9 +7,6 @@ import com.ournight.api_server.domain.venue.model.Venue
 import jakarta.persistence.*
 import jakarta.persistence.AttributeConverter
 import jakarta.persistence.Converter
-import org.hibernate.annotations.CreationTimestamp
-import org.hibernate.annotations.UpdateTimestamp
-import java.time.LocalDateTime
 import java.util.UUID
 
 enum class StoreType(val value: String) {
@@ -38,7 +35,6 @@ class StoreCategoryConverter : AttributeConverter<StoreType, String> {
 		}
 	}
 }
-
 
 
 @Entity
@@ -76,7 +72,7 @@ class Store(
 	@Column(name = "is_active", nullable = false)
 	var isActive: Boolean = true,
 
-	@Column("time_limit", nullable = false)
+	@Column(name = "time_limit", nullable = false)
 	var timeLimit: Int = 120,
 
 	@OneToMany(mappedBy = "store", cascade = [CascadeType.ALL], orphanRemoval = true)
@@ -91,6 +87,9 @@ class Store(
 	@CollectionTable(name = "store_notices", joinColumns = [JoinColumn(name= "store_id")])
 	@Column(name= "content")
 	var notices: MutableList<String> = mutableListOf(),
+
+//	@Column(name = "use_pos", nullable = false)
+//	var usePos: Boolean = false,
 
 )
 

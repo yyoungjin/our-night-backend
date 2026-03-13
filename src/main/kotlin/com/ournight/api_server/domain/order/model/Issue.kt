@@ -86,6 +86,25 @@ class IssueCase(
         resolvedAt = LocalDateTime.now()
         addAction(IssueActionType.NOTE, memo ?: "void")
     }
+
+    fun execute(memo: String? = null) {
+        check(status == IssueCaseStatus.OPEN) { "Only OPEN issue can be executed." }
+        status = IssueCaseStatus.RESOLVED
+        resolvedAt = LocalDateTime.now()
+        addAction(IssueActionType.EXECUTED, memo)
+    }
+
+    fun reject(memo: String? = null) {
+        check(status == IssueCaseStatus.OPEN) { "Only OPEN issue can be rejected." }
+        status = IssueCaseStatus.VOID
+        resolvedAt = LocalDateTime.now()
+        addAction(IssueActionType.REJECTED, memo)
+    }
+
+    fun addNote(memo: String? = null) {
+        addAction(IssueActionType.NOTE, memo)
+    }
+
 }
 
 @Entity

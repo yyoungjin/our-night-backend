@@ -75,7 +75,6 @@ class HostStoreController(
         return ResponseEntity.ok(StoreOnboardingCreateResponse(storeId = updatedId))
     }
 
-    // timeSlots 전체 교체
     @PutMapping("/{storeId}/time-slots")
     fun replaceTimeSlots(
         @LoginUser user: User,

@@ -6,6 +6,8 @@ import com.ournight.api_server.domain.order.domain.QOrder.order
 import com.ournight.api_server.domain.order.domain.QOrderItem.orderItem
 import com.ournight.api_server.domain.order.model.OrderCursor
 import com.ournight.api_server.domain.order.model.OrderStatus
+import com.ournight.api_server.domain.session.model.QTableSession.tableSession
+import com.ournight.api_server.domain.session.model.SessionStatus
 import com.ournight.api_server.domain.store.domain.QStoreMenu.storeMenu
 import com.ournight.api_server.domain.store.domain.QStore.store
 import com.ournight.api_server.domain.store.domain.QStoreTable.storeTable
@@ -18,15 +20,17 @@ import org.springframework.data.jpa.repository.Lock
 import org.springframework.data.jpa.repository.Query
 import org.springframework.data.repository.query.Param
 import org.springframework.stereotype.Repository
+import java.time.LocalDateTime
 import java.util.UUID
 
 interface OrderRepository : JpaRepository<Order, UUID>, OrderRepositoryCustom {
     // 홀 입금 확인 대기 조회용 (PENDING_PAYMENT)
     @Query("""
         SELECT o FROM Order o 
-        JOIN FETCH o.storeTable 
-        WHERE o.store.id = :storeId 
-        AND o.status = :status
+        JOIN FETCH o.session s
+        JOIN FETCH s.table t
+        WHERE t.store.id = :storeId
+          AND o.status = :status
         ORDER BY o.orderedAt ASC
     """)
     fun findAllByStoreIdAndStatus(
@@ -42,6 +46,62 @@ interface OrderRepository : JpaRepository<Order, UUID>, OrderRepositoryCustom {
     fun findByIdForUpdate(@Param("id") id: UUID): Order?
 
 
+    @Query("""
+        select distinct o from Order o
+        join fetch o.session s
+        join fetch s.table t
+        left join fetch o.orderItems oi
+        left join fetch oi.menu m
+        where t.store.id = :storeId
+          and s.status in :sessionStatuses
+          and o.orderedAt >= :from and o.orderedAt < :to
+        order by o.orderedAt asc, t.tableNumber asc 
+        """
+    )
+    fun findAllPosOrdersInRangeBySessionStatus(
+        @Param("storeId") storeId: UUID,
+        @Param("from") from: LocalDateTime,
+        @Param("to") to: LocalDateTime,
+        @Param("sessionStatuses") sessionStatuses: List<SessionStatus>
+    ): List<Order>
+
+    @Query("""
+        select distinct o from Order o
+        join fetch o.session s
+        join fetch s.table t
+        left join fetch o.orderItems oi
+        left join fetch oi.menu m
+        where t.store.id = :storeId
+          and t.id = :tableId
+          and s.status in :sessionStatuses
+          and o.orderedAt >= :from and o.orderedAt < :to
+        order by o.orderedAt asc
+        """
+    )
+    fun findAllPosOrdersInRangeByTableAndSessionStatus(
+        @Param("storeId") storeId: UUID,
+        @Param("tableId") tableId: UUID,
+        @Param("from") from: LocalDateTime,
+        @Param("to") to: LocalDateTime,
+        @Param("sessionStatuses") sessionStatuses: List<SessionStatus>
+    ): List<Order>
+
+    fun findByCommitId(commitId: UUID): Order?
+
+    @Query("""
+        select distinct o
+        from Order o
+        join o.session s
+        join s.participants sp
+        join sp.pass p
+        where p.user.id = :userId
+          and o.session.table.store.id = :storeId
+        order by o.orderedAt desc, o.sessionOrderSequence desc
+    """)
+    fun findUserOrders(
+        @Param("userId") userId: UUID,
+        @Param("storeId") storeId: UUID
+    ): List<Order>
 }
 
 interface OrderRepositoryCustom {
@@ -71,10 +131,10 @@ class OrderRepositoryImpl(
     override fun findOrderWithDetails(orderId: UUID): Order? {
         return queryFactory
             .selectFrom(order)
-            .join(order.store, store).fetchJoin()           // N:1 Fetch Join
-            .join(order.storeTable, storeTable).fetchJoin() // N:1 Fetch Join
-            .leftJoin(order.orderItems, orderItem).fetchJoin() // 1:N Fetch Join
-            .join(orderItem.menu, storeMenu).fetchJoin()         // 1:N -> N:1 Fetch Join
+            .join(order.session, tableSession).fetchJoin()
+            .join(tableSession.table, storeTable).fetchJoin()
+            .leftJoin(order.orderItems, orderItem).fetchJoin()
+            .leftJoin(orderItem.menu, storeMenu).fetchJoin()
             .where(order.id.eq(orderId))
             .distinct()
             .fetchOne()
@@ -83,8 +143,9 @@ class OrderRepositoryImpl(
     override fun findByTableIdAndCommitId(tableId: UUID, commitId: UUID): Order? {
         return queryFactory
             .selectFrom(order)
+            .join(order.session, tableSession)
             .where(
-                order.storeTable.id.eq(tableId),
+                tableSession.table.id.eq(tableId),
                 order.commitId.eq(commitId)
             )
             .fetchOne()
@@ -98,20 +159,20 @@ class OrderRepositoryImpl(
     ): List<Order> {
         return queryFactory
             .selectFrom(order)
-            .join(order.storeTable, storeTable).fetchJoin()
+            .join(order.session, tableSession).fetchJoin()
+            .join(tableSession.table, storeTable).fetchJoin()
             .where(
-                order.store.id.eq(storeId),
+                storeTable.store.id.eq(storeId),
                 order.status.eq(status),
-                cursorPredicate(cursor)
+                hallCursorPredicate(cursor)
             )
             .orderBy(order.orderedAt.desc(), order.id.desc())
             .limit(limitPlusOne.toLong())
             .fetch()
     }
 
-    private fun cursorPredicate(cursor: OrderCursor?): BooleanExpression? {
+    private fun hallCursorPredicate(cursor: OrderCursor?): BooleanExpression? {
         if (cursor == null) return null
-        // (orderedAt < c.orderedAt) OR (orderedAt = c.orderedAt AND id < c.orderId)
         return order.orderedAt.lt(cursor.orderedAt)
             .or(order.orderedAt.eq(cursor.orderedAt).and(order.id.lt(cursor.orderId)))
     }
@@ -125,20 +186,21 @@ class OrderRepositoryImpl(
             .fetch()
     }
 
+
     override fun findKitchenOrdersPage(
         storeId: UUID,
         cursor: OrderCursor?,
-        limitPlusOne: Int,
+        limitPlusOne: Int
     ): List<Order> {
         return queryFactory
             .selectFrom(order)
-            .join(order.storeTable, storeTable).fetchJoin()
+            .join(order.session, tableSession).fetchJoin()
+            .join(tableSession.table, storeTable).fetchJoin()
             .where(
-                order.store.id.eq(storeId),
+                storeTable.store.id.eq(storeId),
                 order.status.eq(OrderStatus.CONFIRMED),
-                kitchenCursorPredicate(cursor) // 오름차순용 커서 조건
+                kitchenCursorPredicate(cursor)
             )
-            // 주방 현황: 먼저 들어온 주문(오래된 시간)이 먼저 보여야 함 (ASC)
             .orderBy(order.orderedAt.asc(), order.id.asc())
             .limit(limitPlusOne.toLong())
             .fetch()
@@ -147,9 +209,6 @@ class OrderRepositoryImpl(
     private fun kitchenCursorPredicate(cursor: OrderCursor?): BooleanExpression? {
         if (cursor == null) return null
         return order.orderedAt.gt(cursor.orderedAt)
-            .or(
-                order.orderedAt.eq(cursor.orderedAt)
-                    .and(order.id.gt(cursor.orderId))
-            )
+            .or(order.orderedAt.eq(cursor.orderedAt).and(order.id.gt(cursor.orderId)))
     }
 }
