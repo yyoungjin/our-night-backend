@@ -10,8 +10,16 @@ import com.ournight.api_server.domain.store.domain.StoreMenu
 import org.springframework.data.repository.findByIdOrNull
 import com.ournight.api_server.api.host.dto.StoreMenuCreateRequest
 import com.ournight.api_server.api.host.dto.StoreMenuUpdateRequest
+import com.ournight.api_server.api.pos.dto.KitchenMenuCategoryResponse
+import com.ournight.api_server.api.pos.dto.KitchenMenuDetailResponse
+import com.ournight.api_server.api.pos.dto.KitchenMenuPageResponse
+import com.ournight.api_server.api.pos.dto.KitchenMenuSummaryResponse
+import com.ournight.api_server.api.pos.dto.UpdateKitchenMenuRequest
+import com.ournight.api_server.api.pos.dto.toKitchenMenuDetailResponse
+import com.ournight.api_server.api.pos.dto.toKitchenMenuSummaryResponse
 import com.ournight.api_server.domain.store.model.StoreMenuCategory
 import com.ournight.api_server.domain.store.repository.StoreMenuCategoryRepository
+import com.ournight.api_server.domain.user.model.User
 import com.ournight.api_server.global.error.ErrorCode
 import com.ournight.api_server.global.error.exception.BusinessException
 import org.springframework.stereotype.Service
@@ -137,13 +145,6 @@ class StoreMenuService(
 		return storeMenuRepository.findByIdOrNull(menuId)
 	}
 
-
-	private fun validateStoreExists(storeId: UUID) {
-		if (!storeRepository.existsById(storeId)) {
-			throw BusinessException(ErrorCode.STORE_NOT_FOUND)
-		}
-	}
-
 	@Transactional
 	fun createCategory(storeId: UUID, req: StoreMenuCategoryCreateRequest): StoreMenuCategory {
 		val store = storeRepository.findByIdOrNull(storeId)
@@ -190,5 +191,68 @@ class StoreMenuService(
 		validateStoreExists(storeId)
 		return storeMenuCategoryRepository.findAllByStoreIdOrderBySequenceAsc(storeId)
 	}
+
+	@Transactional(readOnly = true)
+	fun getKitchenMenus(storeId: UUID, user: User): KitchenMenuPageResponse {
+		validateStoreExists(storeId)
+
+		val categories = storeMenuCategoryRepository.findAllWithMenusByStoreId(storeId)
+
+		return KitchenMenuPageResponse(
+			categories = categories
+				.sortedBy { it.sequence }
+				.map { category ->
+					KitchenMenuCategoryResponse(
+						categoryId = category.id,
+						categoryName = category.name,
+						sequence = category.sequence
+					)
+				},
+			menus = categories
+				.flatMap { category ->
+					category.menus.map { menu ->
+						menu.toKitchenMenuSummaryResponse()
+					}
+				}
+				.sortedWith(
+					compareBy<KitchenMenuSummaryResponse> { it.categoryId.toString() }
+						.thenBy { it.name }
+				)
+		)
+	}
+
+	@Transactional
+	fun updateKitchenMenu(
+		storeId: UUID,
+		menuId: UUID,
+		user: User,
+		request: UpdateKitchenMenuRequest,
+	): KitchenMenuDetailResponse {
+		validateStoreExists(storeId)
+
+		val menu = storeMenuRepository.findByIdOrNull(menuId)
+			?: throw BusinessException(ErrorCode.MENU_NOT_FOUND)
+
+		if (menu.store.id != storeId) {
+			throw BusinessException(ErrorCode.MENU_NOT_FOUND)
+		}
+
+		request.status?.let { newStatus ->
+			menu.status = newStatus
+		}
+
+		request.inventory?.enabled?.let { enabled ->
+			menu.isUnlimited = !enabled
+		}
+
+		return storeMenuRepository.save(menu).toKitchenMenuDetailResponse()
+	}
+
+	private fun validateStoreExists(storeId: UUID) {
+		if (!storeRepository.existsById(storeId)) {
+			throw BusinessException(ErrorCode.STORE_NOT_FOUND)
+		}
+	}
+
 }
 

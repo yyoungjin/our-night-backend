@@ -11,4 +11,6 @@ interface StoreTimeSlotRepository : JpaRepository<StoreTimeSlot, UUID> {
         now: LocalDateTime,
         now2: LocalDateTime
     ): List<StoreTimeSlot>
+
+    fun findByIdAndStore_Id(slotId: UUID, storeId: UUID): StoreTimeSlot?
 }

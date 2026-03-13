@@ -4,7 +4,6 @@ import com.ournight.api_server.api.customer.dto.UserOrderItemResponse
 import com.ournight.api_server.api.customer.dto.UserOrderResponse
 import com.ournight.api_server.api.pos.dto.HallPaymentResponse
 import com.ournight.api_server.api.pos.dto.HallServingResponse
-import com.ournight.api_server.domain.order.domain.Order
 import com.ournight.api_server.domain.order.model.IssueCaseStatus
 import com.ournight.api_server.domain.order.model.OrderCursor
 import com.ournight.api_server.domain.order.model.OrderItemStatus
@@ -20,16 +19,21 @@ import com.ournight.api_server.domain.order.view.KitchenOrderItem
 import com.ournight.api_server.domain.order.view.KitchenOrderListResult
 import com.ournight.api_server.domain.order.view.PosOrderViewAssembler
 import com.ournight.api_server.domain.order.view.PosOrderViewModeView
+import com.ournight.api_server.domain.order.view.PosSessionTimeView
 import com.ournight.api_server.domain.order.view.PosTableOrderDetailView
 import com.ournight.api_server.domain.order.view.PosTableOrderSummaryListView
+import com.ournight.api_server.domain.order.view.PosTimeBasisView
 import com.ournight.api_server.domain.session.model.SessionStatus
+import com.ournight.api_server.domain.session.model.TableSession
+import com.ournight.api_server.domain.session.repository.SessionParticipantRepository
+import com.ournight.api_server.domain.session.repository.TableSessionRepository
 import com.ournight.api_server.domain.store.dao.StoreTableRepository
-import com.ournight.api_server.domain.store.model.StoreTableStatus
 import com.ournight.api_server.domain.store.repository.StoreTimeSlotRepository
 import com.ournight.api_server.global.error.ErrorCode
 import com.ournight.api_server.global.error.exception.BusinessException
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
+import java.time.Duration
 import java.time.LocalDateTime
 import java.util.UUID
 
@@ -38,11 +42,12 @@ import java.util.UUID
 class OrderQueryService(
     private val orderRepository: OrderRepository,
     private val orderItemRepository: OrderItemRepository,
-
+    private val tableSessionRepository: TableSessionRepository,
     private val storeTimeSlotRepository: StoreTimeSlotRepository,
     private val storeTableRepository: StoreTableRepository,
     private val issueCaseRepository: IssueCaseRepository,
 ) {
+
     fun listUserOrders(userId: UUID, storeId: UUID): List<UserOrderResponse> {
         val orders = orderRepository.findUserOrders(userId, storeId)
         if (orders.isEmpty()) return emptyList()
@@ -222,12 +227,22 @@ class OrderQueryService(
         val slot = storeTimeSlotRepository.findById(timeSlotId)
             .orElseThrow { BusinessException(ErrorCode.TIMESLOT_INVALID, "timeSlot not found") }
 
-        val orders = orderRepository.findAllPosOrdersInRangeBySessionStatus(
-            storeId = storeId,
-            from = slot.startTime,
-            to = slot.endTime,
-            sessionStatuses = listOf(SessionStatus.ACTIVE)
-        )
+        val now = LocalDateTime.now()
+
+        val sessions = tableSessionRepository.findAllActiveSessionsByStoreId(storeId)
+
+        val tableIds = sessions.mapNotNull { it.table.id }.distinct()
+
+        val orders = if (tableIds.isEmpty()) {
+            emptyList()
+        } else {
+            orderRepository.findAllPosOrdersInRangeBySessionStatus(
+                storeId = storeId,
+                from = slot.startTime,
+                to = slot.endTime,
+                sessionStatuses = listOf(SessionStatus.ACTIVE)
+            )
+        }
 
         val orderIds = orders.mapNotNull { it.id }
 
@@ -236,9 +251,13 @@ class OrderQueryService(
 
         val resolvedByOrderId = resolvedIssues.groupBy { it.orderId }
 
-        val tables = orders
-            .map { it.session.table }
+        val tables = sessions
+            .map { it.table }
             .distinctBy { it.id }
+
+        val timeByTableId = sessions.associate { session ->
+            session.table.id!! to resolveSessionTime(session, now)
+        }
 
         return PosOrderViewAssembler.summaryList(
             storeId = storeId,
@@ -246,7 +265,8 @@ class OrderQueryService(
             mode = PosOrderViewModeView.ACTIVE,
             tables = tables,
             ordersInSlot = orders,
-            resolvedIssuesByOrderId = resolvedByOrderId
+            resolvedIssuesByOrderId = resolvedByOrderId,
+            timeByTableId = timeByTableId
         )
     }
 
@@ -279,7 +299,8 @@ class OrderQueryService(
             mode = PosOrderViewModeView.HISTORY,
             tables = tables,
             ordersInSlot = orders,
-            resolvedIssuesByOrderId = resolvedByOrderId
+            resolvedIssuesByOrderId = resolvedByOrderId,
+            timeByTableId = emptyMap()
         )
     }
 
@@ -356,13 +377,25 @@ class OrderQueryService(
             issueCaseRepository.findAllByStatusAndOrderIds(IssueCaseStatus.RESOLVED, orderIds)
         }
 
+        val targetSession = when {
+            sessionStatuses.contains(SessionStatus.ACTIVE) ->
+                tableSessionRepository.findActiveSessionByTableId(tableId)
+
+            else ->
+                tableSessionRepository.findSessionsByTableIdAndStatuses(tableId, sessionStatuses)
+                    .firstOrNull()
+        }
+
+        val time = targetSession?.let { resolveSessionTime(it, LocalDateTime.now()) }
+
         return PosOrderViewAssembler.detail(
             storeId = storeId,
             timeSlotId = timeSlotId,
             table = table,
             orders = orders,
             latestIssueByOrderItemId = latestIssueByItemId,
-            resolvedIssuesByOrderId = resolvedIssues
+            resolvedIssuesByOrderId = resolvedIssues,
+            time = time
         )
     }
 
@@ -374,5 +407,45 @@ class OrderQueryService(
                     throw BusinessException(ErrorCode.TABLE_NOT_FOUND, "table not in store")
                 }
             }
+
+    private fun resolveSessionTime(
+        session: TableSession,
+        now: LocalDateTime
+    ): PosSessionTimeView {
+        val participantPasses = session.participants
+            .map { it.pass }
+
+        if (participantPasses.isNotEmpty()) {
+            val enteredAt = participantPasses.mapNotNull { it.activatedAt }.minOrNull()
+            val expiresAt = participantPasses.mapNotNull { it.expiresAt }.maxOrNull()
+            val remainingMinutes = expiresAt
+                ?.let { Duration.between(now, it).toMinutes().coerceAtLeast(0) }
+
+            val timeOver = participantPasses.none { it.isOrderable(now) }
+
+            return PosSessionTimeView(
+                enteredAt = enteredAt,
+                expiresAt = expiresAt,
+                remainingMinutes = remainingMinutes,
+                timeOver = timeOver,
+                basis = PosTimeBasisView.PASS
+            )
+        }
+
+        val enteredAt = session.startedAt
+        val expiresAt = enteredAt?.plusMinutes(session.table.store.timeLimit.toLong())
+        val remainingMinutes = expiresAt
+            ?.let { Duration.between(now, it).toMinutes().coerceAtLeast(0) }
+
+        val timeOver = expiresAt?.let { !it.isAfter(now) } ?: false
+
+        return PosSessionTimeView(
+            enteredAt = enteredAt,
+            expiresAt = expiresAt,
+            remainingMinutes = remainingMinutes,
+            timeOver = timeOver,
+            basis = PosTimeBasisView.SESSION
+        )
+    }
 
 }

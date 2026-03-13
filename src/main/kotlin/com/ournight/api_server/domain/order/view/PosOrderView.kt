@@ -25,6 +25,11 @@ data class PosTableOrderSummaryView(
     val paidAmount: Long,
     val itemCount: Int,
     val itemPreview: String,
+    val enteredAt: LocalDateTime?,
+    val expiresAt: LocalDateTime?,
+    val remainingMinutes: Long?,
+    val timeOver: Boolean,
+    val timeBasis: PosTimeBasisView?
 )
 
 data class PosTableOrderDetailView(
@@ -40,6 +45,10 @@ data class PosTableHeaderView(
     val tableNumber: Int,
     val tableStatus: StoreTableStatus,
     val enteredAt: LocalDateTime?,
+    val expiresAt: LocalDateTime?,
+    val remainingMinutes: Long?,
+    val timeOver: Boolean,
+    val timeBasis: PosTimeBasisView?
 )
 
 data class PosPaymentSummaryView(
@@ -73,4 +82,17 @@ data class PosIssueSummaryView(
     val amount: Long,
     val createdAt: LocalDateTime,
     val resolvedAt: LocalDateTime?,
+)
+
+enum class PosTimeBasisView {
+    PASS,
+    SESSION
+}
+
+data class PosSessionTimeView(
+    val enteredAt: LocalDateTime?,
+    val expiresAt: LocalDateTime?,
+    val remainingMinutes: Long?,
+    val timeOver: Boolean,
+    val basis: PosTimeBasisView
 )

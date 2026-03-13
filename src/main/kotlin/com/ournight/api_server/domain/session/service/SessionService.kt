@@ -12,6 +12,7 @@ import com.ournight.api_server.domain.session.repository.TableSessionRepository
 import com.ournight.api_server.domain.session.view.TableClearView
 import com.ournight.api_server.domain.session.view.TableMergeView
 import com.ournight.api_server.domain.store.application.StoreTableService
+import com.ournight.api_server.domain.store.dao.StoreTableRepository
 import com.ournight.api_server.domain.store.domain.StoreTable
 import com.ournight.api_server.domain.store.model.StoreTableStatus
 import com.ournight.api_server.domain.store.service.StoreTimeSlotService
@@ -30,7 +31,22 @@ class SessionService(
     private val passRepository: PassRepository,
     private val storeTableService: StoreTableService,
     private val storeTimeSlotService: StoreTimeSlotService,
+    private val storeTableRepository: StoreTableRepository,
 ) {
+    @Transactional
+    fun getOrCreateActiveSession(tableId: UUID): TableSession {
+        val table = storeTableRepository.findByIdForUpdate(tableId)
+            ?: throw BusinessException(ErrorCode.TABLE_STORE_MISMATCH)
+
+        val existing = tableSessionRepository.findSimpleActiveSessionByTableId(tableId)
+        if (existing != null) return existing
+
+        val session = TableSession(
+            table = table,
+            status = SessionStatus.ACTIVE
+        )
+        return tableSessionRepository.save(session)
+    }
 
     fun createSession(table: StoreTable): TableSession {
         val existing = tableSessionRepository.findActiveSessionByTableId(table.id!!)

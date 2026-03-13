@@ -1,6 +1,7 @@
 package com.ournight.api_server.domain.order.service
 
 import com.ournight.api_server.api.customer.dto.UserOrderResponse
+import com.ournight.api_server.api.pos.dto.CreateHallOrderRequest
 import com.ournight.api_server.api.pos.dto.HallPaymentResponse
 import com.ournight.api_server.api.pos.dto.HallServingResponse
 import com.ournight.api_server.api.pos.dto.OrderCancelRequest
@@ -29,6 +30,9 @@ class OrderService(
         items: List<CartItem>,
         cartVersion: Int
     ): UUID = creation.createOrderFromCart(tableId, userId, commitId, items, cartVersion)
+
+    fun createHallOrder(storeId: UUID, request: CreateHallOrderRequest): UUID =
+        creation.createHallOrder(storeId, request)
 
     // query
     fun listKitchenOrders(storeId: UUID, cursor: OrderCursor?, limit: Int): KitchenOrderListResult =

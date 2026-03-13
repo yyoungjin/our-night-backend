@@ -37,7 +37,6 @@ class StoreCategoryConverter : AttributeConverter<StoreType, String> {
 }
 
 
-
 @Entity
 @Table(name = "stores")
 class Store(
@@ -73,7 +72,7 @@ class Store(
 	@Column(name = "is_active", nullable = false)
 	var isActive: Boolean = true,
 
-	@Column("time_limit", nullable = false)
+	@Column(name = "time_limit", nullable = false)
 	var timeLimit: Int = 120,
 
 	@OneToMany(mappedBy = "store", cascade = [CascadeType.ALL], orphanRemoval = true)

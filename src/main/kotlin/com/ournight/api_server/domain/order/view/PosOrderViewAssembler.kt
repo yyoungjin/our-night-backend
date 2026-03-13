@@ -2,7 +2,6 @@ package com.ournight.api_server.domain.order.view
 
 import com.ournight.api_server.domain.order.domain.Order
 import com.ournight.api_server.domain.order.model.IssueCase
-import com.ournight.api_server.domain.order.model.IssueCaseStatus
 import com.ournight.api_server.domain.order.model.OrderItemStatus
 import com.ournight.api_server.domain.store.domain.StoreTable
 import java.math.BigDecimal
@@ -18,12 +17,14 @@ object PosOrderViewAssembler {
         tables: List<StoreTable>,
         ordersInSlot: List<Order>,
         resolvedIssuesByOrderId: Map<UUID, List<IssueCase>>,
+        timeByTableId: Map<UUID, PosSessionTimeView>,
     ): PosTableOrderSummaryListView {
 
         val ordersByTableId = ordersInSlot.groupBy { it.table.id!! }
 
         val tableViews = tables.map { t ->
             val tableOrders = ordersByTableId[t.id!!].orEmpty()
+            val time = timeByTableId[t.id!!]
 
             val lastEventAt = tableOrders
                 .flatMap { listOf(it.orderedAt, it.completedAt) }
@@ -31,7 +32,11 @@ object PosOrderViewAssembler {
                 .maxOrNull() ?: LocalDateTime.MIN
 
             val orderAmount = sumNonCanceledItemsAmount(tableOrders)
-            val refundAmount = (resolvedIssuesByOrderId.values.flatten()).sumAmount()
+
+            val refundAmount = tableOrders
+                .mapNotNull { it.id }
+                .flatMap { orderId -> resolvedIssuesByOrderId[orderId].orEmpty() }
+                .sumAmount()
 
             val paidAmount = (orderAmount - refundAmount).coerceAtLeast(0L)
 
@@ -44,7 +49,12 @@ object PosOrderViewAssembler {
                 lastEventAt = lastEventAt,
                 paidAmount = paidAmount,
                 itemCount = itemCount,
-                itemPreview = preview
+                itemPreview = preview,
+                enteredAt = time?.enteredAt,
+                expiresAt = time?.expiresAt,
+                remainingMinutes = time?.remainingMinutes,
+                timeOver = time?.timeOver ?: false,
+                timeBasis = time?.basis
             )
         }.sortedByDescending { it.lastEventAt }
 
@@ -63,6 +73,7 @@ object PosOrderViewAssembler {
         orders: List<Order>,
         latestIssueByOrderItemId: Map<UUID, IssueCase>,
         resolvedIssuesByOrderId: List<IssueCase>,
+        time: PosSessionTimeView?,
     ): PosTableOrderDetailView {
 
         val orderAmount = sumNonCanceledItemsAmount(orders)
@@ -71,7 +82,7 @@ object PosOrderViewAssembler {
 
         val groups = orders.map { o ->
             PosOrderGroupView(
-                groupNo = o.session.currentOrderSequence,
+                groupNo = o.sessionOrderSequence,
                 orderedAt = o.orderedAt,
                 orderId = o.id!!,
                 status = o.status,
@@ -104,7 +115,11 @@ object PosOrderViewAssembler {
                 tableId = table.id!!,
                 tableNumber = table.tableNumber,
                 tableStatus = table.status,
-                enteredAt = null // todo: 나중에 입장권(pass) 생성 시간으로 정의.
+                enteredAt = time?.enteredAt,
+                expiresAt = time?.expiresAt,
+                remainingMinutes = time?.remainingMinutes,
+                timeOver = time?.timeOver ?: false,
+                timeBasis = time?.basis
             ),
             summary = PosPaymentSummaryView(
                 paidAmount = paidAmount,
@@ -164,4 +179,5 @@ object PosOrderViewAssembler {
         this.fold(0L) { acc, ic -> acc + ic.amount.toLongSafe() }
 
     private fun BigDecimal.toLongSafe(): Long = this.toLong()
+
 }

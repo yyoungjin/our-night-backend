@@ -1,5 +1,6 @@
 package com.ournight.api_server.domain.order.service
 
+import com.ournight.api_server.api.pos.dto.CreateHallOrderRequest
 import com.ournight.api_server.domain.notification.event.PaymentVerificationNeededEvent
 import com.ournight.api_server.domain.order.domain.Order
 import com.ournight.api_server.domain.order.domain.OrderItem
@@ -11,6 +12,7 @@ import com.ournight.api_server.domain.order.repository.OrderRepository
 import com.ournight.api_server.domain.pass.repository.PassRepository
 import com.ournight.api_server.domain.session.repository.SessionParticipantRepository
 import com.ournight.api_server.domain.session.repository.TableSessionRepository
+import com.ournight.api_server.domain.session.service.SessionService
 import com.ournight.api_server.domain.store.dao.StoreMenuRepository
 import com.ournight.api_server.domain.store.dao.StoreRepository
 import com.ournight.api_server.domain.store.dao.StoreTableRepository
@@ -27,9 +29,8 @@ import java.util.UUID
 @Transactional
 class OrderCreationService(
     private val orderRepository: OrderRepository,
-    private val storeTableRepository: StoreTableRepository,
+    private val sessionService: SessionService,
     private val storeMenuRepository: StoreMenuRepository,
-    private val storeRepository: StoreRepository,
     private val storeTimeSlotService: StoreTimeSlotService,
     private val tableSessionRepository: TableSessionRepository,
     private val passRepository: PassRepository,
@@ -106,6 +107,67 @@ class OrderCreationService(
                 totalAmount = savedOrder.totalAmount
             )
         )
+
+        return savedOrder.id!!
+    }
+
+    fun createHallOrder(storeId: UUID, request: CreateHallOrderRequest): UUID {
+
+        if (request.items.isEmpty()) {
+            throw BusinessException(ErrorCode.INVALID_ORDER_ITEM)
+        }
+        request.items.forEach {
+            if (it.quantity <= 0) {
+                throw BusinessException(ErrorCode.INVALID_ORDER_ITEM)
+            }
+        }
+
+        val session = sessionService.getOrCreateActiveSession(request.tableId)
+        if (session.table.store.id != storeId) {
+            throw BusinessException(ErrorCode.TABLE_NOT_FOUND)
+        }
+
+        val menuIds = request.items.map { it.menuId }.distinct()
+
+        val unavailableMenuIds = storeMenuRepository.findUnavailableMenuIds(storeId, menuIds)
+        if (unavailableMenuIds.isNotEmpty()) {
+            throw OutOfStockException(unavailableMenuIds)
+        }
+
+        val menus = storeMenuRepository.findAllByStoreIdAndIds(storeId, menuIds)
+        if (menus.size != menuIds.size) {
+            throw BusinessException(ErrorCode.INVALID_ORDER_ITEM)
+        }
+
+        val menuMap = menus.associateBy { it.id }
+
+        val nextSeq = session.nextOrderSeq()
+
+        val order = Order(
+            session = session,
+            commitId = request.clientRequestId,
+            cartVersion = 0,
+            status = OrderStatus.CONFIRMED,
+            sessionOrderSequence = nextSeq
+        )
+
+
+        request.items.forEach { reqItem ->
+            val menu = menuMap[reqItem.menuId]
+                ?: throw BusinessException(ErrorCode.INVALID_ORDER_ITEM)
+
+            val orderItem = OrderItem(
+                order = order,
+                menu = menu,
+                quantity = reqItem.quantity,
+                price = menu.salePrice,
+                name = menu.name,
+                status = OrderItemStatus.WAITING
+            )
+            order.addOrderItem(orderItem)
+        }
+
+        val savedOrder = orderRepository.save(order)
 
         return savedOrder.id!!
     }

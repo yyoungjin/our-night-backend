@@ -55,7 +55,6 @@ class TableSession(
         return this.currentOrderSequence
     }
 
-
     fun close() {
         require(status == SessionStatus.ACTIVE) { "이미 종료된 session 입니다." }
         status = SessionStatus.CLOSED

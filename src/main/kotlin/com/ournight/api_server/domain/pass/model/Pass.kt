@@ -48,37 +48,38 @@ class Pass(
     var activatedAt: LocalDateTime? = null,
 
     @Column(name = "expired_at")
-    var expiredAt: LocalDateTime? = null,
+    var expiresAt: LocalDateTime? = null,
 
 ) {
 
     val store: Store
         get() = timeSlot.store
 
-    fun activate(now: LocalDateTime = LocalDateTime.now()) {
+    fun activate(
+        now: LocalDateTime = LocalDateTime.now(),
+        timeLimitMinutes: Long
+    ) {
         if (this.status != PassStatus.INACTIVE) {
             throw IllegalStateException("이미 활성화되었거나 만료된 패스임")
         }
         this.status = PassStatus.ACTIVATED
         this.activatedAt = now
+        this.expiresAt = now.plusMinutes(timeLimitMinutes)
     }
 
-    fun expire(now: LocalDateTime = LocalDateTime.now()) {
+    fun expire() {
         if (status == PassStatus.EXPIRED) return
         status = PassStatus.EXPIRED
-        if (expiredAt == null || expiredAt!!.isAfter(now)) {
-            expiredAt = now
-        }
     }
 
     fun isExpired(now: LocalDateTime = LocalDateTime.now()): Boolean {
-        val exp = expiredAt ?: return false
-        return now.isAfter(exp)
+        val exp = expiresAt ?: return false
+        return !exp.isAfter(now)
     }
 
     fun isOrderable(now: LocalDateTime = LocalDateTime.now()): Boolean {
         if (status != PassStatus.ACTIVATED) return false
-        val exp = expiredAt ?: return false
+        val exp = expiresAt ?: return false
         return !now.isAfter(exp)
     }
 

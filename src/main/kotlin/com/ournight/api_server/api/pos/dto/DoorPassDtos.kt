@@ -7,6 +7,8 @@ data class ActivationCodeResponse(
     val type: String
 )
 
+
+
 fun PassKeyView.toResponse(): ActivationCodeResponse {
     return ActivationCodeResponse(
         code = this.code,

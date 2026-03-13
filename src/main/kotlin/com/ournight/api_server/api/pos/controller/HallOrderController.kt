@@ -1,5 +1,7 @@
 package com.ournight.api_server.api.pos.controller
 
+import com.ournight.api_server.api.pos.dto.CreateHallOrderRequest
+import com.ournight.api_server.api.pos.dto.CreateHallOrderResponse
 import com.ournight.api_server.api.pos.dto.HallOrderCardDto
 import com.ournight.api_server.api.pos.dto.HallOrderItemDto
 import com.ournight.api_server.api.pos.dto.HallOrderListResponse
@@ -86,6 +88,23 @@ class HallOrderController(
     ): ResponseEntity<Void> {
         orderService.addOrderItem(orderId, request)
         return ResponseEntity.noContent().build()
+    }
+
+    @PostMapping
+    fun createHallOrder(
+        @PathVariable storeId: UUID,
+        @RequestBody request: CreateHallOrderRequest
+    ): ResponseEntity<CreateHallOrderResponse> {
+        val result = orderService.createHallOrder(
+            storeId = storeId,
+            request = request
+        )
+
+        return ResponseEntity.ok(
+            CreateHallOrderResponse(
+                orderId = result
+            )
+        )
     }
 
     @PatchMapping("/{orderId}/order-items/{orderItemId}/decrease")

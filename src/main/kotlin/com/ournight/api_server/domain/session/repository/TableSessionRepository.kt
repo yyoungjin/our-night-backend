@@ -1,5 +1,6 @@
 package com.ournight.api_server.domain.session.repository
 
+import com.ournight.api_server.domain.session.model.SessionStatus
 import com.ournight.api_server.domain.session.model.TableSession
 import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Query
@@ -18,4 +19,40 @@ interface TableSessionRepository : JpaRepository<TableSession, UUID> {
         """
     )
     fun findActiveSessionByTableId(tableId: UUID): TableSession?
+
+    @Query("""
+        select ts
+        from TableSession ts
+        where ts.table.id = :tableId
+          and ts.status = 'ACTIVE'
+    """)
+    fun findSimpleActiveSessionByTableId(tableId: UUID): TableSession?
+
+    @Query(
+        """
+        select distinct ts
+        from TableSession ts
+        join fetch ts.table t
+        left join fetch ts.participants p
+        left join fetch p.pass
+        where t.store.id = :storeId
+          and ts.status = 'ACTIVE'
+        """
+    )
+    fun findAllActiveSessionsByStoreId(storeId: UUID): List<TableSession>
+
+    @Query(
+        """
+        select distinct ts
+        from TableSession ts
+        join fetch ts.table t
+        left join fetch ts.participants p
+        left join fetch p.pass
+        where t.id = :tableId
+          and ts.status in :statuses
+        order by ts.startedAt desc
+        """
+    )
+    fun findSessionsByTableIdAndStatuses(tableId: UUID, statuses: List<SessionStatus>): List<TableSession>
+
 }

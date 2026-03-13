@@ -1,7 +1,12 @@
 package com.ournight.api_server.domain.store.service
 
+import com.ournight.api_server.domain.store.dao.StoreTableRepository
+import com.ournight.api_server.domain.store.model.StoreTableStatus
 import com.ournight.api_server.domain.store.model.StoreTimeSlot
 import com.ournight.api_server.domain.store.repository.StoreTimeSlotRepository
+import com.ournight.api_server.domain.store.view.DoorStatusView
+import com.ournight.api_server.domain.store.view.StoreCongestionLevel
+import com.ournight.api_server.domain.user.model.User
 import com.ournight.api_server.global.error.ErrorCode
 import com.ournight.api_server.global.error.exception.BusinessException
 import org.springframework.stereotype.Service
@@ -13,6 +18,7 @@ import java.util.UUID
 @Transactional(readOnly = true)
 class StoreTimeSlotService(
     private val storeTimeSlotRepository: StoreTimeSlotRepository,
+    private val storeTableRepository: StoreTableRepository,
 ) {
     fun getActiveSlot(storeId: UUID, now: LocalDateTime = LocalDateTime.now()): StoreTimeSlot {
         val slots = storeTimeSlotRepository
@@ -22,6 +28,85 @@ class StoreTimeSlotService(
             1 -> slots[0]
             0 -> throw BusinessException(ErrorCode.ACTIVE_TIME_SLOT_NOT_FOUND)
             else -> throw BusinessException(ErrorCode.MULTIPLE_ACTIVE_TIME_SLOTS)
+        }
+    }
+
+    fun getDoorStatus(user: User, storeId: UUID, slotId: UUID): DoorStatusView {
+        val slot = storeTimeSlotRepository.findByIdAndStore_Id(slotId, storeId)
+            ?: throw BusinessException(ErrorCode.ACTIVE_TIME_SLOT_NOT_FOUND)
+
+        if (slot.store.host.id != user.id) {
+            throw BusinessException(ErrorCode.INCORRECT_HOST_FORBIDDEN)
+        }
+
+        val totalTableCount = storeTableRepository.countByStoreId(storeId).toInt()
+        if (totalTableCount == 0) {
+            throw BusinessException(ErrorCode.TABLE_NOT_FOUND)
+        }
+
+        val remainingTableCount = storeTableRepository
+            .countByStoreIdAndStatus(storeId, StoreTableStatus.VACANT)
+            .toInt()
+
+        val congestion = calculateCongestion(
+            totalTableCount = totalTableCount,
+            remainingTableCount = remainingTableCount
+        )
+
+        return DoorStatusView(
+            congestion = congestion,
+            remainingTableCount = remainingTableCount,
+            waitingEnabled = slot.hasWaiting
+        )
+    }
+
+    @Transactional
+    fun updateWaitingStatus(user: User, storeId: UUID, slotId: UUID, waitingEnabled: Boolean): DoorStatusView {
+
+        val slot = storeTimeSlotRepository.findByIdAndStore_Id(slotId, storeId)
+            ?: throw BusinessException(ErrorCode.ACTIVE_TIME_SLOT_NOT_FOUND)
+
+        if (slot.store.host.id != user.id) {
+            throw BusinessException(ErrorCode.INCORRECT_HOST_FORBIDDEN)
+        }
+
+        slot.hasWaiting = waitingEnabled
+
+        val totalTableCount = storeTableRepository.countByStoreId(storeId).toInt()
+        if (totalTableCount == 0) {
+            throw BusinessException(ErrorCode.TABLE_NOT_FOUND)
+        }
+
+        val remainingTableCount = storeTableRepository
+            .countByStoreIdAndStatus(storeId, StoreTableStatus.VACANT)
+            .toInt()
+
+        val congestion = calculateCongestion(
+            totalTableCount = totalTableCount,
+            remainingTableCount = remainingTableCount
+        )
+
+        return DoorStatusView(
+            congestion = congestion,
+            remainingTableCount = remainingTableCount,
+            waitingEnabled = slot.hasWaiting
+        )
+    }
+
+    private fun calculateCongestion(
+        totalTableCount: Int,
+        remainingTableCount: Int
+    ): StoreCongestionLevel {
+        if (totalTableCount <= 0) {
+            throw BusinessException(ErrorCode.TABLE_NOT_FOUND)
+        }
+
+        val vacantRatio = remainingTableCount.toDouble() / totalTableCount.toDouble()
+
+        return when {
+            vacantRatio >= 0.5 -> StoreCongestionLevel.RELAXED
+            vacantRatio >= 0.2 -> StoreCongestionLevel.NORMAL
+            else -> StoreCongestionLevel.CROWDED
         }
     }
 }
