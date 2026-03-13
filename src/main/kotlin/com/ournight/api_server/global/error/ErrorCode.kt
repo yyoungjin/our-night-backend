@@ -9,6 +9,9 @@ enum class ErrorCode(
 ) {
 	// 공통
 	INTERNAL_SERVER_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "COMMON_001", "서버 내부 오류가 발생했습니다."),
+	BAD_REQUEST(HttpStatus.BAD_REQUEST, "COMMON_002", ""),
+	UNAUTHORIZED(HttpStatus.UNAUTHORIZED, "COMMON_003", ""),
+
 
 	// 무결성
 	DATA_INTEGRITY_VIOLATION(HttpStatus.CONFLICT, "DB_001", "데이터 무결성 위반"),

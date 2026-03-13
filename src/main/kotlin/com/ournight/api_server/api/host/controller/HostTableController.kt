@@ -5,6 +5,7 @@ import com.ournight.api_server.api.host.mapper.HostStoreTableMapper
 import com.ournight.api_server.domain.store.application.StoreTableService
 import com.ournight.api_server.domain.store.service.StoreTableZoneService
 import com.ournight.api_server.domain.user.model.User
+import com.ournight.api_server.global.annotation.CheckStoreOwner
 import com.ournight.api_server.global.annotation.LoginUser
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
@@ -19,6 +20,7 @@ class HostTableController(
 ) {
 
     @PostMapping("/table-zones")
+    @CheckStoreOwner
     fun createZone(
         @LoginUser user: User,
         @PathVariable storeId: UUID,
@@ -34,6 +36,7 @@ class HostTableController(
     }
 
     @GetMapping("/table-zones")
+    @CheckStoreOwner
     fun getZones(
         @LoginUser user: User,
         @PathVariable storeId: UUID
@@ -44,6 +47,7 @@ class HostTableController(
     }
 
     @GetMapping("/table-zones/with-tables")
+    @CheckStoreOwner
     fun getZonesWithTables(
         @LoginUser user: User,
         @PathVariable storeId: UUID
@@ -54,6 +58,7 @@ class HostTableController(
     }
 
     @GetMapping("/table-zones/{zoneId}/tables")
+    @CheckStoreOwner
     fun getStoreTablesByZone(
         @LoginUser user: User,
         @PathVariable storeId: UUID,
@@ -66,6 +71,7 @@ class HostTableController(
     }
 
     @PutMapping("/table-zones/{zoneId}")
+    @CheckStoreOwner
     fun updateZone(
         @LoginUser user: User,
         @PathVariable storeId: UUID,
@@ -79,6 +85,7 @@ class HostTableController(
     }
 
     @DeleteMapping("/table-zones/{zoneId}")
+    @CheckStoreOwner
     fun deleteZone(
         @LoginUser user: User,
         @PathVariable storeId: UUID,
@@ -90,6 +97,7 @@ class HostTableController(
 
     // 편집 완료 클릭 시
     @PutMapping("/table-layout")
+    @CheckStoreOwner
     fun saveTableLayout(
         @LoginUser user: User,
         @PathVariable storeId: UUID,

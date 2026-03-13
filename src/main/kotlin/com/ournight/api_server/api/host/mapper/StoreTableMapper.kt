@@ -33,6 +33,8 @@ object HostStoreTableMapper {
             qrLink = view.qrLink,
             zoneId = view.zoneId,
             zoneName = view.zoneName,
+            xPosition = view.xPosition,
+            yPosition = view.yPosition,
         )
 
     fun toDetailResponse(view: StoreTableView): HostStoreTableDetailResponse =

@@ -23,7 +23,10 @@ data class HostStoreTableResponse(
 	val qrLink: String?,
 	val zoneId: UUID?,
 	val zoneName: String?,
+	val xPosition: Double,
+	val yPosition: Double
 )
+
 
 data class HostStoreTableDetailResponse(
 	val id: UUID,
