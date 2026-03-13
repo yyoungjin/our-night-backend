@@ -1,70 +1,104 @@
 package com.ournight.api_server.api.host.controller
 
-import com.ournight.api_server.api.host.dto.HostStoreTableResponse
-import com.ournight.api_server.api.host.dto.StoreTableCreateRequest
-import com.ournight.api_server.api.host.dto.StoreTableUpdateRequest
+import com.ournight.api_server.api.host.dto.*
+import com.ournight.api_server.api.host.mapper.HostStoreTableMapper
 import com.ournight.api_server.domain.store.application.StoreTableService
+import com.ournight.api_server.domain.store.service.StoreTableZoneService
 import com.ournight.api_server.domain.user.model.User
 import com.ournight.api_server.global.annotation.LoginUser
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
-import org.springframework.web.bind.annotation.DeleteMapping
-import org.springframework.web.bind.annotation.GetMapping
-import org.springframework.web.bind.annotation.PathVariable
-import org.springframework.web.bind.annotation.PostMapping
-import org.springframework.web.bind.annotation.PutMapping
-import org.springframework.web.bind.annotation.RequestBody
-import org.springframework.web.bind.annotation.RequestMapping
-import org.springframework.web.bind.annotation.RestController
+import org.springframework.web.bind.annotation.*
 import java.util.UUID
 
 @RestController
-@RequestMapping("/api/host/stores/{storeId}/tables")
+@RequestMapping("/api/host/stores/{storeId}")
 class HostTableController(
-    private val storeTableService: StoreTableService
+    private val storeTableService: StoreTableService,
+    private val storeTableZoneService: StoreTableZoneService
 ) {
-    @PostMapping
-    fun createStoreTable(
+
+    @PostMapping("/table-zones")
+    fun createZone(
         @LoginUser user: User,
         @PathVariable storeId: UUID,
-        @RequestBody request: StoreTableCreateRequest
-    ): ResponseEntity<HostStoreTableResponse> {
-        val table = storeTableService.createStoreTable(request) ?: return ResponseEntity.notFound().build()
+        @RequestBody request: StoreTableZoneCreateRequest
+    ): ResponseEntity<HostStoreTableZoneResponse> {
+        require(storeId == request.storeId) { "path storeId와 body storeId가 다릅니다." }
 
-        return ResponseEntity.status(HttpStatus.CREATED).body(
-            HostStoreTableResponse(table.id!!, table.tableNumber, table.capacity, table.status.name, table.qrLink)
-        )
+        val command = HostStoreTableMapper.toZoneCreateCommand(request)
+        val view = storeTableZoneService.createZone(command)
+
+        return ResponseEntity.status(HttpStatus.CREATED)
+            .body(HostStoreTableMapper.toZoneResponse(view))
     }
 
-    @PutMapping("/{tableId}")
-    fun updateStoreTable(
-        @LoginUser user: User,
-        @PathVariable tableId: UUID,
-        @RequestBody request: StoreTableUpdateRequest
-    ): ResponseEntity<HostStoreTableResponse> {
-        val table = storeTableService.updateStoreTable(tableId, request) ?: return ResponseEntity.notFound().build()
-
-        return ResponseEntity.ok(
-            HostStoreTableResponse(table.id!!, table.tableNumber, table.capacity, table.status.name, table.qrLink)
-        )
-    }
-
-    @GetMapping
-    fun getStoreTables(
+    @GetMapping("/table-zones")
+    fun getZones(
         @LoginUser user: User,
         @PathVariable storeId: UUID
-    ): ResponseEntity<List<HostStoreTableResponse>> {
-        val response = storeTableService.getStoreTablesByStoreId(storeId)
+    ): ResponseEntity<List<HostStoreTableZoneResponse>> {
+        val response = storeTableZoneService.getZones(storeId)
+            .map(HostStoreTableMapper::toZoneResponse)
         return ResponseEntity.ok(response)
     }
 
-    @DeleteMapping("/{tableId}")
-    fun deleteStoreTable(
+    @GetMapping("/table-zones/with-tables")
+    fun getZonesWithTables(
+        @LoginUser user: User,
+        @PathVariable storeId: UUID
+    ): ResponseEntity<List<HostStoreTableZoneWithTablesResponse>> {
+        val response = storeTableZoneService.getZonesWithTables(storeId)
+            .map(HostStoreTableMapper::toZoneWithTablesResponse)
+        return ResponseEntity.ok(response)
+    }
+
+    @GetMapping("/table-zones/{zoneId}/tables")
+    fun getStoreTablesByZone(
         @LoginUser user: User,
         @PathVariable storeId: UUID,
-        @PathVariable tableId: UUID
+        @PathVariable zoneId: UUID
+    ): ResponseEntity<List<HostStoreTableResponse>> {
+        val response = storeTableService.getStoreTablesByZone(storeId, zoneId)
+            .map(HostStoreTableMapper::toResponse)
+
+        return ResponseEntity.ok(response)
+    }
+
+    @PutMapping("/table-zones/{zoneId}")
+    fun updateZone(
+        @LoginUser user: User,
+        @PathVariable storeId: UUID,
+        @PathVariable zoneId: UUID,
+        @RequestBody request: StoreTableZoneUpdateRequest
+    ): ResponseEntity<HostStoreTableZoneResponse> {
+        val command = HostStoreTableMapper.toZoneUpdateCommand(request)
+        val view = storeTableZoneService.updateZone(zoneId, command)
+
+        return ResponseEntity.ok(HostStoreTableMapper.toZoneResponse(view))
+    }
+
+    @DeleteMapping("/table-zones/{zoneId}")
+    fun deleteZone(
+        @LoginUser user: User,
+        @PathVariable storeId: UUID,
+        @PathVariable zoneId: UUID
     ): ResponseEntity<Void> {
-        val deleted = storeTableService.deleteStoreTable(tableId)
+        val deleted = storeTableZoneService.deleteZone(zoneId)
         return if (deleted) ResponseEntity.ok().build() else ResponseEntity.notFound().build()
+    }
+
+    // 편집 완료 클릭 시
+    @PutMapping("/table-layout")
+    fun saveTableLayout(
+        @LoginUser user: User,
+        @PathVariable storeId: UUID,
+        @RequestBody request: SaveStoreTableLayoutRequest
+    ): ResponseEntity<List<HostStoreTableDetailResponse>> {
+        val command = HostStoreTableMapper.toCommand(storeId, request)
+        val result = storeTableService.saveTableLayout(command)
+            .map(HostStoreTableMapper::toDetailResponse)
+
+        return ResponseEntity.ok(result)
     }
 }

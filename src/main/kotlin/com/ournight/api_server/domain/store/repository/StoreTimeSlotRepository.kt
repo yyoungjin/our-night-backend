@@ -1,0 +1,16 @@
+package com.ournight.api_server.domain.store.repository
+
+import com.ournight.api_server.domain.store.model.StoreTimeSlot
+import org.springframework.data.jpa.repository.JpaRepository
+import java.time.LocalDateTime
+import java.util.UUID
+
+interface StoreTimeSlotRepository : JpaRepository<StoreTimeSlot, UUID> {
+    fun findAllByStore_IdAndStartTimeLessThanEqualAndEndTimeGreaterThan(
+        storeId: UUID,
+        now: LocalDateTime,
+        now2: LocalDateTime
+    ): List<StoreTimeSlot>
+
+    fun findByIdAndStore_Id(slotId: UUID, storeId: UUID): StoreTimeSlot?
+}

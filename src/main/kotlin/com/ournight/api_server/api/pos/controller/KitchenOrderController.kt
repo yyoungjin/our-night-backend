@@ -39,7 +39,7 @@ class KitchenOrderController(
 
     private val ZONE: ZoneId = ZoneId.of("Asia/Seoul")
 
-    //Order=CONFIRMED인것만 보여주기. OrderItem -> COOKING, COOKED, SERVED, CANCELED 가능
+    //Order=CONFIRMED인 것만 보여주기. OrderItem -> COOKING, COOKED, SERVED, CANCELED 가능
     @GetMapping("/active-items")
     fun getActiveKitchenItems(
         @PathVariable storeId: UUID,
@@ -66,7 +66,7 @@ class KitchenOrderController(
                     items = c.items.map { i ->
                         KitchenOrderItemDto(
                             orderItemId = i.orderItemId,
-                            menuName = i.name, // 도메인 모델에 따라 .name 또는 .menuName
+                            menuName = i.name,
                             qty = i.quantity,
                             status = i.status
                         )

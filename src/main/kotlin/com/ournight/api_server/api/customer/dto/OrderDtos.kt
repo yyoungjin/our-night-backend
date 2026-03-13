@@ -2,34 +2,25 @@ package com.ournight.api_server.api.customer.dto
 
 import com.ournight.api_server.domain.order.model.OrderStatus
 import java.math.BigDecimal
+import java.time.LocalDateTime
 import java.util.UUID
 
 
-data class OrderRequest (
-    val tableId: UUID,
-    val storeId: UUID,
-    val items: List<OrderItemDto>,
-)
-
-data class OrderItemDto(
+data class UserOrderItemResponse(
     val menuId: UUID,
+    val menuName: String,
     val quantity: Int,
-    val requestDetail: String? = null
 )
 
-data class OrderResponse(
+
+data class UserOrderResponse(
     val orderId: UUID,
-    val storeName: String,
+    val sessionId: UUID,
+    val storeId: UUID,
     val tableNumber: Int,
     val totalAmount: BigDecimal,
     val status: OrderStatus,
-    val bankName: String,
-    val accountNumber: String,
-    val items: List<OrderItemResponse>
+    val orderedAt: LocalDateTime,
+    val items: List<UserOrderItemResponse>
 )
 
-data class OrderItemResponse(
-    val menuName: String,
-    val quantity: Int,
-    val price: BigDecimal
-)

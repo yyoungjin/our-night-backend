@@ -1,12 +1,16 @@
 package com.ournight.api_server.api.pos.controller
 
+import com.ournight.api_server.api.pos.dto.CreateHallOrderRequest
+import com.ournight.api_server.api.pos.dto.CreateHallOrderResponse
 import com.ournight.api_server.api.pos.dto.HallOrderCardDto
 import com.ournight.api_server.api.pos.dto.HallOrderItemDto
 import com.ournight.api_server.api.pos.dto.HallOrderListResponse
 import com.ournight.api_server.api.pos.dto.HallPaymentResponse
 import com.ournight.api_server.api.pos.dto.HallServingResponse
+import com.ournight.api_server.api.pos.dto.OrderCancelRequest
 import com.ournight.api_server.api.pos.dto.OrderItemCancelRequest
-import com.ournight.api_server.api.pos.dto.OrderItemQtyDeltaRequest
+import com.ournight.api_server.api.pos.dto.OrderItemDecreaseRequest
+import com.ournight.api_server.api.pos.dto.OrderItemIncreaseRequest
 import com.ournight.api_server.domain.order.model.OrderCursor
 import com.ournight.api_server.domain.order.model.OrderStatus
 import com.ournight.api_server.domain.order.model.decodeCursor
@@ -60,10 +64,11 @@ class HallOrderController(
     @PostMapping("/{orderId}/cancel")
     fun cancelOrder(
         @PathVariable storeId: UUID,
-        @PathVariable orderId: UUID
+        @PathVariable orderId: UUID,
+        @RequestBody request: OrderCancelRequest
     ): ResponseEntity<Void> {
-        orderService.cancelOrder(orderId)
-        return ResponseEntity.ok().build()
+        orderService.cancelOrder(orderId, request)
+        return ResponseEntity.noContent().build()
     }
 
     // 4. 일부 아이템 취소
@@ -76,16 +81,40 @@ class HallOrderController(
         return ResponseEntity.noContent().build()
     }
 
-    // 일부 아이템 수량 변경 (델타 반영 방식)
-    @PatchMapping("/{orderId}/order-items/{orderItemId}/delta")
-    fun changeQtyByDelta(
-        @PathVariable orderItemId: UUID,
-        @RequestBody request: OrderItemQtyDeltaRequest
+    @PostMapping("/{orderId}/order-items")
+    fun addOrderItem(
+        @PathVariable orderId: UUID,
+        @RequestBody request: OrderItemIncreaseRequest
     ): ResponseEntity<Void> {
-        orderService.changeOrderItemQtyByDelta(orderItemId, request)
+        orderService.addOrderItem(orderId, request)
         return ResponseEntity.noContent().build()
     }
 
+    @PostMapping
+    fun createHallOrder(
+        @PathVariable storeId: UUID,
+        @RequestBody request: CreateHallOrderRequest
+    ): ResponseEntity<CreateHallOrderResponse> {
+        val result = orderService.createHallOrder(
+            storeId = storeId,
+            request = request
+        )
+
+        return ResponseEntity.ok(
+            CreateHallOrderResponse(
+                orderId = result
+            )
+        )
+    }
+
+    @PatchMapping("/{orderId}/order-items/{orderItemId}/decrease")
+    fun decreaseOrderItem(
+        @PathVariable orderItemId: UUID,
+        @RequestBody request: OrderItemDecreaseRequest
+    ): ResponseEntity<Void> {
+        orderService.decreaseOrderItem(orderItemId, request)
+        return ResponseEntity.noContent().build()
+    }
 
     @GetMapping("/pending-payments")
     fun getPendingPayments(

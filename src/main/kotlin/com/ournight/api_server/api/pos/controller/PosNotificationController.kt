@@ -1,6 +1,7 @@
 package com.ournight.api_server.api.pos.controller
 
 import com.ournight.api_server.domain.notification.service.SseNotificationService
+import com.ournight.api_server.domain.store.application.StoreService
 import com.ournight.api_server.domain.user.model.User
 import com.ournight.api_server.global.annotation.LoginUser
 import org.springframework.http.ResponseEntity
@@ -17,6 +18,7 @@ import java.util.UUID
 @RestController
 @RequestMapping("/api/pos/{storeId}/notifications")
 class PosNotificationController(
+    private val storeService: StoreService,
     private val sseNotificationService: SseNotificationService
 ) {
     // 1. 티켓 발급
@@ -25,7 +27,8 @@ class PosNotificationController(
         @LoginUser user: User,
         @PathVariable storeId: UUID,
     ): ResponseEntity<Map<String, String>> {
-        // TODO: user가 storeId에 접근 권한이 있는지 확인하는 로직 추가
+
+        storeService.assertHost(storeId, user.id!!)
         val ticket = sseNotificationService.createTicket(storeId)
         return ResponseEntity.ok(mapOf("ticket" to ticket))
     }
@@ -33,11 +36,13 @@ class PosNotificationController(
     // 2. 구독
     @GetMapping("/subscribe/{role}", produces = ["text/event-stream"])
     fun subscribe(
+        @LoginUser user: User,
+        @PathVariable storeId: UUID,
         @PathVariable role: String,
         @RequestParam ticket: String,
         @RequestHeader(value = "Last-Event-ID", required = false) lastEventId: String?
     ): SseEmitter {
-        // TODO: user가 storeId에 접근 권한이 있는지 확인하는 로직 추가
+        storeService.assertHost(storeId, user.id!!)
         return sseNotificationService.subscribe(ticket, role, lastEventId)
     }
 }

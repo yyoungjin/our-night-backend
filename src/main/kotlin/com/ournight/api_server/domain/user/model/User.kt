@@ -8,7 +8,6 @@ import jakarta.persistence.GeneratedValue
 import jakarta.persistence.GenerationType
 import jakarta.persistence.Id
 import jakarta.persistence.Table
-import org.hibernate.annotations.GenericGenerator
 import java.util.UUID
 
 @Entity
@@ -26,7 +25,9 @@ class User (
     var nickname: String,
 
     @Enumerated(EnumType.STRING)
-    var role: UserRole = UserRole.USER
+    var role: UserRole = UserRole.USER,
+
+
 )
 
 enum class UserRole { USER, ADMIN }

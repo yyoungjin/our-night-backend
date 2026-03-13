@@ -1,6 +1,7 @@
 package com.ournight.api_server.api.customer.controller
 
 import com.ournight.api_server.api.customer.dto.CustomerTableResponse
+import com.ournight.api_server.domain.session.service.SessionService
 import com.ournight.api_server.domain.store.application.StoreTableService
 import com.ournight.api_server.domain.user.model.User
 import com.ournight.api_server.global.annotation.LoginUser
@@ -15,7 +16,7 @@ import java.util.UUID
 @RestController
 @RequestMapping("/api/customer/tables")
 class CustomerTableController(
-    private val storeTableService: StoreTableService
+    private val sessionService: SessionService
 ) {
 
     // 비대면 주문을 위한 QR 스캔시 1st step: 테이블 점유 로직 실행 및 기본 정보 반환
@@ -24,7 +25,7 @@ class CustomerTableController(
         @LoginUser user: User,
         @PathVariable tableId: UUID
     ): ResponseEntity<CustomerTableResponse> {
-        val response = storeTableService.occupyTableAndGetInfo(tableId, user.id!!)
+        val response = sessionService.enterByQr(tableId, user.id!!)
         return ResponseEntity.ok(response)
     }
 }

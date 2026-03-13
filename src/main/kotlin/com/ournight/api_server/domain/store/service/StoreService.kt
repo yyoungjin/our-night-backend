@@ -161,5 +161,18 @@ class StoreService(
 			false
 		}
 	}
+
+	@Transactional
+	fun assertHost(storeId: UUID, userId: UUID) {
+		val store = storeRepository.findById(storeId)
+			.orElseThrow { BusinessException(ErrorCode.STORE_NOT_FOUND, "존재하지 않는 store 입니다. storeId=$storeId")}
+
+		val hostId = store.host.id
+			?: throw BusinessException(ErrorCode.STORE_HOST_NOT_FOUND,"store.host.id 가 없습니다. storeId=$storeId")
+
+		if (hostId != userId) {
+			throw BusinessException(ErrorCode.INCORRECT_HOST_FORBIDDEN)
+		}
+	}
 }
 
