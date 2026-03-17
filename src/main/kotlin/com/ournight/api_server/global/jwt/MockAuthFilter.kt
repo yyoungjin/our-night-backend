@@ -13,22 +13,21 @@ import org.springframework.stereotype.Component
 import org.springframework.web.filter.OncePerRequestFilter
 import java.util.UUID
 
+
 @Component
-@Profile("dev") // 개발 환경에서만 동작하도록 설정
+@Profile("local")
 class MockAuthFilter(
-    private val userRepository: UserRepository // 실제 DB에서 유저를 조회하거나 Mocking
+    private val userRepository: UserRepository
 ) : OncePerRequestFilter() {
 
-
-    override fun doFilterInternal(request: HttpServletRequest, response: HttpServletResponse, filterChain: FilterChain) {
-        val testUserId = request.getHeader("X-Test-User-Id")
-            ?: request.getParameter("testUserId")
-        println("🔍 요청 들어온 ID: $testUserId")
-
-        if (testUserId != null) {
-            // 1. DB에서 유저 조회 (또는 가짜 유저 생성)
-            val user = userRepository.findByIdOrNull(UUID.fromString(testUserId))
-                ?: throw IllegalArgumentException("테스트 유저가 없습니다.")
+    override fun doFilterInternal(
+        request: HttpServletRequest,
+        response: HttpServletResponse,
+        filterChain: FilterChain
+    ) {
+        if (SecurityContextHolder.getContext().authentication == null) {
+            val user = userRepository.findAll().firstOrNull()
+                ?: throw IllegalStateException("local dev user가 없습니다.")
 
             val userDetails = CustomUserDetails(user)
             val auth = UsernamePasswordAuthenticationToken(

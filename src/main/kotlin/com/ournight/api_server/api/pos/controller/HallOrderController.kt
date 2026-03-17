@@ -81,14 +81,15 @@ class HallOrderController(
         return ResponseEntity.noContent().build()
     }
 
-    @PostMapping("/{orderId}/order-items")
-    fun addOrderItem(
-        @PathVariable orderId: UUID,
-        @RequestBody request: OrderItemIncreaseRequest
-    ): ResponseEntity<Void> {
-        orderService.addOrderItem(orderId, request)
-        return ResponseEntity.noContent().build()
-    }
+    // todo: 주문 수량의 증가는 또 다른 UI 가 필요하므로 우선 손님이 직접 QR로 추가하도록 하기 배제
+//    @PostMapping("/{orderId}/order-items")
+//    fun addOrderItem(
+//        @PathVariable orderId: UUID,
+//        @RequestBody request: OrderItemIncreaseRequest
+//    ): ResponseEntity<Void> {
+//        orderService.addOrderItem(orderId, request)
+//        return ResponseEntity.noContent().build()
+//    }
 
     @PostMapping
     fun createHallOrder(

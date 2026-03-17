@@ -17,8 +17,8 @@ data class TableMoveView(
     val toTableStatus: String,
 )
 
-data class TableMergeView(
-    val mergedSessionId: UUID,
+data class TableRejoinView(
+    val targetSessionId: UUID,
     val sourceTableId: UUID,
     val targetTableId: UUID,
     val targetTableStatus: String,

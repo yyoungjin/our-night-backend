@@ -2,6 +2,7 @@ package com.ournight.api_server.domain.session.service
 
 import com.ournight.api_server.api.customer.dto.CustomerStoreInfo
 import com.ournight.api_server.api.customer.dto.CustomerTableResponse
+import com.ournight.api_server.domain.order.repository.OrderRepository
 import com.ournight.api_server.domain.pass.model.Pass
 import com.ournight.api_server.domain.pass.repository.PassRepository
 import com.ournight.api_server.domain.session.model.SessionParticipant
@@ -10,7 +11,7 @@ import com.ournight.api_server.domain.session.model.TableSession
 import com.ournight.api_server.domain.session.repository.SessionParticipantRepository
 import com.ournight.api_server.domain.session.repository.TableSessionRepository
 import com.ournight.api_server.domain.session.view.TableClearView
-import com.ournight.api_server.domain.session.view.TableMergeView
+import com.ournight.api_server.domain.session.view.TableRejoinView
 import com.ournight.api_server.domain.store.application.StoreTableService
 import com.ournight.api_server.domain.store.dao.StoreTableRepository
 import com.ournight.api_server.domain.store.domain.StoreTable
@@ -20,7 +21,6 @@ import com.ournight.api_server.global.error.ErrorCode
 import com.ournight.api_server.global.error.exception.BusinessException
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
-import java.time.LocalDateTime
 import java.util.UUID
 
 @Service
@@ -29,6 +29,7 @@ class SessionService(
     private val tableSessionRepository: TableSessionRepository,
     private val sessionParticipantRepository: SessionParticipantRepository,
     private val passRepository: PassRepository,
+    private val orderRepository: OrderRepository,
     private val storeTableService: StoreTableService,
     private val storeTimeSlotService: StoreTimeSlotService,
     private val storeTableRepository: StoreTableRepository,
@@ -44,17 +45,6 @@ class SessionService(
         val session = TableSession(
             table = table,
             status = SessionStatus.ACTIVE
-        )
-        return tableSessionRepository.save(session)
-    }
-
-    fun createSession(table: StoreTable): TableSession {
-        val existing = tableSessionRepository.findActiveSessionByTableId(table.id!!)
-        if (existing != null) return existing
-
-        val session = TableSession(
-            table = table,
-            status = SessionStatus.ACTIVE,
         )
         return tableSessionRepository.save(session)
     }
@@ -101,6 +91,11 @@ class SessionService(
         require(pass.isOrderable()) { "주문 가능한 pass가 아닙니다." }
         require(session.status == SessionStatus.ACTIVE) { "종료된 session에는 참가할 수 없습니다." }
 
+        val existingByPass = sessionParticipantRepository.findByPassId(pass.id!!)
+        if (existingByPass != null && existingByPass.session.id != session.id) {
+            throw BusinessException(ErrorCode.PASS_ALREADY_JOINED_OTHER_SESSION)
+        }
+
         val existing = sessionParticipantRepository.findBySessionIdAndPassId(
             session.id!!,
             pass.id!!,
@@ -132,7 +127,8 @@ class SessionService(
             table.occupy()
         }
 
-        val session = createSession(table)
+        leaveCurrentSession(pass)
+        val session = getOrCreateActiveSession(table.id!!)
         addParticipant(session, pass)
 
         return CustomerTableResponse(
@@ -149,74 +145,74 @@ class SessionService(
         )
     }
 
-    fun mergeSessions(
+    fun rejoinParticipants(
         sourceSession: TableSession,
-        targetSession: TableSession,
         targetTable: StoreTable,
-    ): TableMergeView {
-        val sourceTable = sourceSession.table
-        val targetSessionTable = targetSession.table
-        val sourceTableId = sourceTable.id!!
-        val targetSessionTableId = targetSessionTable.id!!
-        val targetTableId = targetTable.id!!
-
-        require(sourceSession.id != targetSession.id) { "같은 session끼리는 merge할 수 없습니다." }
+    ): TableRejoinView {
         require(sourceSession.status == SessionStatus.ACTIVE) { "source session이 ACTIVE가 아닙니다." }
-        require(targetSession.status == SessionStatus.ACTIVE) { "target session이 ACTIVE가 아닙니다." }
 
-        val targetActiveSession = tableSessionRepository.findActiveSessionByTableId(targetTableId)
-        require(
-            targetActiveSession == null ||
-                    targetActiveSession.id == sourceSession.id ||
-                    targetActiveSession.id == targetSession.id
-        ) {
-            "target table에 이미 다른 active session이 있습니다."
+        val targetSession = getOrCreateActiveSession(targetTable.id!!)
+
+        require(sourceSession.id != targetSession.id) { "같은 session으로는 rejoin 할 수 없습니다." }
+
+        val sourceParticipants = sessionParticipantRepository.findAllBySessionId(sourceSession.id!!)
+
+        sourceParticipants.forEach { participant ->
+            // 1. source에서 제거
+            sessionParticipantRepository.delete(participant)
+
+            // 2. target에 없으면 추가
+            val exists = sessionParticipantRepository.findBySessionIdAndPassId(
+                targetSession.id!!,
+                participant.pass.id!!
+            )
+            if (exists == null) {
+                val newParticipant = SessionParticipant(
+                    session = targetSession,
+                    pass = participant.pass
+                )
+                sessionParticipantRepository.save(newParticipant)
+            }
         }
-
-        val merged = TableSession(
-            table = targetTable,
-            status = SessionStatus.ACTIVE,
-        )
-        tableSessionRepository.save(merged)
-
-        copyParticipants(sourceSession, merged)
-        copyParticipants(targetSession, merged)
-
-        sourceSession.closeByMerge(merged.id)
-        targetSession.closeByMerge(merged.id)
 
         if (targetTable.status == StoreTableStatus.VACANT) {
             targetTable.occupy()
         }
 
-        if (sourceSession.table.id != targetTable.id) {
-            val sourceTableHasActiveSession =
-                tableSessionRepository.findActiveSessionByTableId(sourceSession.table.id!!) != null
-            if (!sourceTableHasActiveSession) {
-                sourceSession.table.clear()
-            }
-        }
+        tryCloseSessionIfEmpty(sourceSession)
 
-        if (targetSession.table.id != targetTable.id) {
-            val targetTableHasActiveSession =
-                tableSessionRepository.findActiveSessionByTableId(targetSession.table.id!!) != null
-            if (!targetTableHasActiveSession) {
-                targetSession.table.clear()
-            }
-        }
-
-        return TableMergeView(
-            mergedSessionId = merged.id!!,
+        return TableRejoinView(
+            targetSessionId = targetSession.id!!,
             sourceTableId = sourceSession.table.id!!,
             targetTableId = targetTable.id!!,
             targetTableStatus = targetTable.status.name,
         )
     }
 
+    fun tryCloseSessionIfEmpty(session: TableSession) {
+        if (session.status != SessionStatus.ACTIVE) return
+
+        val hasParticipants = sessionParticipantRepository.existsBySessionId(session.id!!)
+        val hasOpenOrders = orderRepository.existsOpenOrderBySessionId(session.id!!)
+
+        if (!hasParticipants && !hasOpenOrders) {
+            session.close()
+            val table = session.table
+            val stillActive = tableSessionRepository.findActiveSessionByTableId(table.id!!) != null
+            if (!stillActive) {
+                table.clear()
+            }
+        }
+    }
+
     fun clearTable(table: StoreTable): TableClearView {
         val activeSession = findActiveSessionOrNull(table.id!!)
 
         if (activeSession != null) {
+            val hasOpenOrders = orderRepository.existsOpenOrderBySessionId(activeSession.id!!)
+            if (hasOpenOrders) {
+                throw BusinessException(ErrorCode.SESSION_HAS_OPEN_ORDERS)
+            }
             activeSession.close()
         }
 
@@ -230,21 +226,14 @@ class SessionService(
         )
     }
 
-    private fun copyParticipants(source: TableSession, target: TableSession) {
-        source.participants.forEach { oldParticipant ->
-            val alreadyExists = sessionParticipantRepository.findBySessionIdAndPassId(
-                target.id!!,
-                oldParticipant.pass.id!!,
-            )
+    private fun leaveCurrentSession(pass: Pass) {
+        val sessionParticipant = sessionParticipantRepository.findByPassId(pass.id!!) ?: return
 
-            if (alreadyExists == null) {
-                sessionParticipantRepository.save(
-                    SessionParticipant(
-                        session = target,
-                        pass = oldParticipant.pass,
-                    )
-                )
-            }
-        }
+        val session = sessionParticipant.session
+
+        sessionParticipantRepository.delete(sessionParticipant)
+
+        tryCloseSessionIfEmpty(session)
     }
+
 }

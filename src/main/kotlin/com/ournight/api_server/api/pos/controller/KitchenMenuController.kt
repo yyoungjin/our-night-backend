@@ -1,6 +1,5 @@
 package com.ournight.api_server.api.pos.controller
 
-import com.ournight.api_server.api.customer.dto.StoreMenuCategoryResponse
 import com.ournight.api_server.api.pos.dto.KitchenMenuDetailResponse
 import com.ournight.api_server.api.pos.dto.KitchenMenuPageResponse
 import com.ournight.api_server.api.pos.dto.UpdateKitchenMenuRequest

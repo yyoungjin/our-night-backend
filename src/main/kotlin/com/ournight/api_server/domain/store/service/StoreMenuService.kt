@@ -1,8 +1,9 @@
 package com.ournight.api_server.domain.store.application
 
 import com.ournight.api_server.api.customer.dto.CustomerMenuResponse
-import com.ournight.api_server.api.customer.dto.StoreMenuCategoryResponse
+import com.ournight.api_server.api.customer.dto.CustomerStoreMenuCategoryResponse
 import com.ournight.api_server.api.host.dto.StoreMenuCategoryCreateRequest
+import com.ournight.api_server.api.host.dto.StoreMenuCategoryResponse
 import com.ournight.api_server.api.host.dto.StoreMenuCategoryUpdateRequest
 import com.ournight.api_server.domain.store.dao.StoreMenuRepository
 import com.ournight.api_server.domain.store.dao.StoreRepository
@@ -14,9 +15,12 @@ import com.ournight.api_server.api.pos.dto.KitchenMenuCategoryResponse
 import com.ournight.api_server.api.pos.dto.KitchenMenuDetailResponse
 import com.ournight.api_server.api.pos.dto.KitchenMenuPageResponse
 import com.ournight.api_server.api.pos.dto.KitchenMenuSummaryResponse
+import com.ournight.api_server.api.pos.dto.StoreMenuCategoryResult
+import com.ournight.api_server.api.pos.dto.StoreMenuResult
 import com.ournight.api_server.api.pos.dto.UpdateKitchenMenuRequest
 import com.ournight.api_server.api.pos.dto.toKitchenMenuDetailResponse
 import com.ournight.api_server.api.pos.dto.toKitchenMenuSummaryResponse
+import com.ournight.api_server.domain.store.domain.StoreMenuStatus
 import com.ournight.api_server.domain.store.model.StoreMenuCategory
 import com.ournight.api_server.domain.store.repository.StoreMenuCategoryRepository
 import com.ournight.api_server.domain.user.model.User
@@ -36,7 +40,7 @@ class StoreMenuService(
 	) {
 
 	@Transactional(readOnly = true)
-	fun getMenuAndCategoriesByStoreId(storeId: UUID): List<StoreMenuCategoryResponse> {
+	fun getMenuAndCategoriesByStoreId(storeId: UUID): List<CustomerStoreMenuCategoryResponse> {
 
 		validateStoreExists(storeId)
 
@@ -45,7 +49,7 @@ class StoreMenuService(
 
 		// 2. Entity -> DTO 변환
 		return categories.map { category ->
-			StoreMenuCategoryResponse(
+			CustomerStoreMenuCategoryResponse(
 				categoryId = category.id,
 				categoryName = category.name,
 				items = category.menus
@@ -192,6 +196,35 @@ class StoreMenuService(
 		return storeMenuCategoryRepository.findAllByStoreIdOrderBySequenceAsc(storeId)
 	}
 
+	fun listCategoriesForPos(storeId: UUID): List<StoreMenuCategoryResult> {
+		validateStoreExists(storeId)
+
+		return storeMenuCategoryRepository.findAllByStoreIdOrderBySequenceAsc(storeId)
+			.map {
+				StoreMenuCategoryResult(
+					id = it.id,
+					name = it.name,
+					sequence = it.sequence
+				)
+			}
+	}
+
+	fun getMenusByCategoryId(storeId: UUID, categoryId: UUID): List<StoreMenuResult> {
+		validateStoreExists(storeId)
+
+		return storeMenuRepository.findMenusByCategoryAndStore(categoryId, storeId)
+			.map { menu ->
+				StoreMenuResult(
+					id = menu.id!!,
+					categoryId = menu.category.id,
+					name = menu.name,
+					salePrice = menu.salePrice,
+					isSoldOut = menu.status == StoreMenuStatus.NOT_AVAILABLE
+				)
+			}
+	}
+
+
 	@Transactional(readOnly = true)
 	fun getKitchenMenus(storeId: UUID, user: User): KitchenMenuPageResponse {
 		validateStoreExists(storeId)
@@ -253,6 +286,9 @@ class StoreMenuService(
 			throw BusinessException(ErrorCode.STORE_NOT_FOUND)
 		}
 	}
+
+
+
 
 }
 

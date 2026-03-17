@@ -57,7 +57,7 @@ class OrderCommandService(
             PaymentVerificationNeededEvent(
                 storeId = order.store.id!!,
                 orderId = order.id!!,
-                tableNumber = order.table.tableNumber.toString(),
+                tableNumber = order.table.tableNumber,
                 totalAmount = order.totalAmount
             )
         )
@@ -75,7 +75,7 @@ class OrderCommandService(
             HallPaymentResolvedEvent(
                 storeId = order.store.id!!,
                 orderId = order.id!!,
-                tableNumber = order.table.tableNumber.toString()
+                tableNumber = order.table.tableNumber,
             )
         )
 
@@ -89,7 +89,10 @@ class OrderCommandService(
                         orderId = order.id!!,
                         orderItemId = orderItem.id!!,
                         menuName = orderItem.name,
-                        quantity = orderItem.quantity
+                        quantity = orderItem.quantity,
+                        tableNumber = order.table.tableNumber,
+                        totalPrice = order.totalAmount.toInt(),
+                        tableOrderSequence = order.sessionOrderSequence
                     )
                 )
             } else {
@@ -100,69 +103,71 @@ class OrderCommandService(
                         orderId = order.id!!,
                         orderItemId = orderItem.id!!,
                         menuName = orderItem.name,
-                        tableNumber = order.table.tableNumber.toString()
+                        tableNumber = order.table.tableNumber
                     )
                 )
             }
         }
     }
 
-    fun addOrderItem(orderId: UUID, request: OrderItemIncreaseRequest) {
-        val order = orderRepository.findByIdForUpdate(orderId)
-            ?: throw BusinessException(ErrorCode.ORDER_NOT_FOUND)
-
-        if (request.quantity <= 0) {
-            throw BusinessException(ErrorCode.INVALID_ORDER_STATUS, "추가 수량은 1 이상이어야 합니다.")
-        }
-
-        if (order.status == OrderStatus.CANCELED || order.status == OrderStatus.COMPLETED) {
-            throw BusinessException(ErrorCode.INVALID_ORDER_STATUS, "추가 주문이 불가능한 주문 상태입니다.")
-        }
-
-        val baseItem = orderItemRepository.findById(request.baseOrderItemId)
-            .orElseThrow { throw BusinessException(ErrorCode.ORDER_ITEM_NOT_FOUND) }
-
-        if (baseItem.order.id != order.id) {
-            throw BusinessException(ErrorCode.INVALID_ORDER_STATUS, "해당 주문의 item이 아닙니다.")
-        }
-
-        val menu = baseItem.menu
-
-        val newItem = orderItemRepository.save(
-            OrderItem(
-                order = order,
-                menu = menu,
-                quantity = request.quantity,
-                price = menu.salePrice,
-                name = menu.name,
-                status = OrderItemStatus.WAITING
-            )
-        )
-
-        eventPublisher.publishEvent(
-            HallOrderItemIncreasedEvent(
-                storeId = order.store.id!!,
-                orderId = order.id!!,
-                orderItemId = newItem.id!!,
-                tableNumber = order.table.tableNumber,
-                menuName = newItem.name,
-                increasedQty = newItem.quantity,
-                currentQty = newItem.quantity
-            )
-        )
-
-        eventPublisher.publishEvent(
-            KitchenOrderItemIncreasedEvent(
-                storeId = order.store.id!!,
-                orderId = order.id!!,
-                orderItemId = newItem.id!!,
-                tableNumber = order.table.tableNumber,
-                menuName = newItem.name,
-                increasedQty = newItem.quantity,
-                currentQty = newItem.quantity
-            )
-        )
-    }
+//    fun addOrderItem(orderId: UUID, request: OrderItemIncreaseRequest) {
+//        val order = orderRepository.findByIdForUpdate(orderId)
+//            ?: throw BusinessException(ErrorCode.ORDER_NOT_FOUND)
+//
+//        if (request.quantity <= 0) {
+//            throw BusinessException(ErrorCode.INVALID_ORDER_STATUS, "추가 수량은 1 이상이어야 합니다.")
+//        }
+//
+//        if (order.status == OrderStatus.CANCELED || order.status == OrderStatus.COMPLETED) {
+//            throw BusinessException(ErrorCode.INVALID_ORDER_STATUS, "추가 주문이 불가능한 주문 상태입니다.")
+//        }
+//
+//        val baseItem = orderItemRepository.findById(request.baseOrderItemId)
+//            .orElseThrow { throw BusinessException(ErrorCode.ORDER_ITEM_NOT_FOUND) }
+//
+//        if (baseItem.order.id != order.id) {
+//            throw BusinessException(ErrorCode.INVALID_ORDER_STATUS, "해당 주문의 item이 아닙니다.")
+//        }
+//
+//        val menu = baseItem.menu
+//
+//        val newItem = orderItemRepository.save(
+//            OrderItem(
+//                order = order,
+//                menu = menu,
+//                quantity = request.quantity,
+//                price = menu.salePrice,
+//                name = menu.name,
+//                status = OrderItemStatus.WAITING
+//            )
+//        )
+//
+//        eventPublisher.publishEvent(
+//            HallOrderItemIncreasedEvent(
+//                storeId = order.store.id!!,
+//                orderId = order.id!!,
+//                orderItemId = newItem.id!!,
+//                tableNumber = order.table.tableNumber,
+//                menuName = newItem.name,
+//                increasedQty = newItem.quantity,
+//                currentQty = newItem.quantity
+//            )
+//        )
+//
+//        eventPublisher.publishEvent(
+//            KitchenOrderItemIncreasedEvent(
+//                storeId = order.store.id!!,
+//                orderId = order.id!!,
+//                orderItemId = newItem.id!!,
+//                tableNumber = order.table.tableNumber,
+//                menuName = newItem.name,
+//                increasedQty = newItem.quantity,
+//                currentQty = newItem.quantity,
+//                totalPrice = order.totalAmount.toInt(),
+//                tableOrderSequence = order.sessionOrderSequence
+//            )
+//        )
+//    }
 
     fun decreaseOrderItem(orderItemId: UUID, request: OrderItemDecreaseRequest) {
         val orderId = orderItemRepository.findOrderIdByOrderItemId(orderItemId)
@@ -427,7 +432,7 @@ class OrderCommandService(
                 orderId = order.id!!,
                 orderItemId = item.id!!,
                 menuName = item.name,
-                tableNumber = order.table.tableNumber.toString()
+                tableNumber = order.table.tableNumber
             )
         )
     }
@@ -459,7 +464,7 @@ class OrderCommandService(
             HallServeResolvedEvent(
                 storeId = order.store.id!!,
                 orderItemId = item.id!!,
-                tableNumber = order.table.tableNumber.toString()
+                tableNumber = order.table.tableNumber
             )
         )
     }

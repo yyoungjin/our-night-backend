@@ -21,7 +21,7 @@ import java.util.UUID
     uniqueConstraints = [
         UniqueConstraint(
             name = "uk_session_participant_session_pass",
-            columnNames = ["session_id", "pass_id"]
+            columnNames = ["pass_id"]
         ),
     ]
 )
