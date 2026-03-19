@@ -4,6 +4,11 @@ spring:
       enabled: false
   application:
     name: api-server
+  # 파일 업로드 크기 제한 설정
+  servlet:
+    multipart:
+      max-file-size: 10MB      # 개별 파일 최대 크기
+      max-request-size: 50MB  # 전체 요청 최대 크기 (여러 파일 포함)
   # 1. 데이터베이스 설정 (PostgreSQL)
   datasource:
     url: jdbc:postgresql://localhost:5432/postgres

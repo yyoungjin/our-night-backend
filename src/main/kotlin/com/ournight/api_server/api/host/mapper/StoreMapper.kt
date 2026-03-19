@@ -20,6 +20,7 @@ object HostStoreMapper {
             description = dto.description,
             mainImageUrls = dto.mainImageUrls,
             venueId = dto.venueId,
+            timeSlots = dto.timeSlots?.map { StoreTimeSlotCommand(it.startTime, it.endTime) },
         )
 
     fun toCommand(dto: StoreOpsUpdateRequest): StoreOpsUpdateCommand =

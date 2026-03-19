@@ -78,6 +78,7 @@ data class StoreBasicUpdateRequest(
 	val description: String? = null,
 	val mainImageUrls: List<String>? = null,
 	val venueId: UUID? = null,
+	val timeSlots: List<StoreOpenSlotDto>? = null,
 )
 
 data class StoreOpsUpdateRequest(

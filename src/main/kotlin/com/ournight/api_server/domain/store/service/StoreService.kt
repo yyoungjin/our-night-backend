@@ -96,8 +96,39 @@ class StoreService(
 
 		command.name?.let { store.name = it }
 		command.description?.let { store.description = it }
-		command.mainImageUrls?.let { store.mainImageUrls = it.toMutableList() }
+		
+		// 이미지 URL 리스트 업데이트: 기존과 비교하여 제거된 것은 DB 링크만 제거 (S3 파일은 유지)
+		command.mainImageUrls?.let { newImageUrls ->
+			// 기존 이미지 URL과 새 이미지 URL 비교
+			val existingUrls = store.mainImageUrls.toSet()
+			val newUrls = newImageUrls.toSet()
+			
+			// 제거된 이미지는 DB 링크만 제거 (S3 파일은 유지)
+			// 추가된 이미지는 새로 추가 (이미 S3에 업로드된 URL을 받는 것으로 가정)
+			store.mainImageUrls = newImageUrls.toMutableList()
+		}
+		
 		command.venueId?.let { store.venue = venueService.getVenue(it) }
+
+		// 운영일시 리스트 수정 (기존 데이터 삭제 후 새로 추가)
+		command.timeSlots?.let { timeSlots ->
+			require(timeSlots.isNotEmpty()) { "timeSlots must not be empty" }
+			timeSlots.forEach { slot ->
+				require(slot.endTime.isAfter(slot.startTime)) { 
+					"endTime (${slot.endTime}) must be after startTime (${slot.startTime})" 
+				}
+			}
+
+			// orphanRemoval = true 이므로 clear() 하면 기존 row 삭제됨
+			store.timeSlots.clear()
+			timeSlots.forEach { slot ->
+				store.timeSlots += StoreTimeSlot(
+					store = store,
+					startTime = slot.startTime,
+					endTime = slot.endTime,
+				)
+			}
+		}
 
 		return store.id ?: error("store id is null")
 	}

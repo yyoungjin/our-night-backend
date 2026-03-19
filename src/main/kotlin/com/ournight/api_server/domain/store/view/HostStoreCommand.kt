@@ -23,6 +23,7 @@ data class StoreBasicUpdateCommand(
     val description: String?,
     val mainImageUrls: List<String>?,
     val venueId: UUID?,
+    val timeSlots: List<StoreTimeSlotCommand>?,
 )
 
 data class StoreOpsUpdateCommand(
