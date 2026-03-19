@@ -7,5 +7,4 @@ import java.util.UUID
 interface StoreTableZoneRepository : JpaRepository<StoreTableZone, UUID> {
     fun findByStoreIdOrderByDisplayOrderAsc(storeId: UUID): List<StoreTableZone>
     fun existsByStoreIdAndName(storeId: UUID, name: String): Boolean
-    fun existsByStoreIdAndCode(storeId: UUID, code: String): Boolean
 }

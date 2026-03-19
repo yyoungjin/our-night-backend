@@ -9,6 +9,9 @@ data class CookingRequestedEvent(
     val orderItemId: UUID,
     val menuName: String,
     val quantity: Int,
+    val tableNumber: Int,
+    val totalPrice: Int,
+    val tableOrderSequence: Int,
     override val eventStatus: String = "OPEN",
 ) : PosEvent {
     override val entityId: UUID get() = orderItemId
@@ -32,6 +35,8 @@ data class KitchenOrderItemIncreasedEvent(
     val menuName: String,
     val increasedQty: Int,
     val currentQty: Int,
+    val totalPrice: Int,
+    val tableOrderSequence: Int,
     override val eventStatus: String = "UPDATED",
 ) : PosEvent {
     override val entityId: UUID get() = orderItemId

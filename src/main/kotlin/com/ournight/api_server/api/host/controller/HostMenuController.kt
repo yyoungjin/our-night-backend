@@ -1,8 +1,8 @@
 package com.ournight.api_server.api.host.controller
 
-import com.ournight.api_server.api.customer.dto.StoreMenuCategoryResponse
+import com.ournight.api_server.api.customer.dto.CustomerStoreMenuCategoryResponse
 import com.ournight.api_server.api.host.dto.StoreMenuCategoryCreateRequest
-import com.ournight.api_server.api.host.dto.StoreMenuCategoryHostResponse
+import com.ournight.api_server.api.host.dto.StoreMenuCategoryResponse
 import com.ournight.api_server.api.host.dto.StoreMenuCategoryUpdateRequest
 import com.ournight.api_server.domain.store.application.StoreMenuService
 import com.ournight.api_server.api.host.dto.StoreMenuCreateRequest
@@ -10,7 +10,6 @@ import com.ournight.api_server.api.host.dto.StoreMenuResponse
 import com.ournight.api_server.api.host.dto.StoreMenuUpdateRequest
 import com.ournight.api_server.domain.user.model.User
 import com.ournight.api_server.global.annotation.LoginUser
-import org.springframework.http.CacheControl
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.DeleteMapping
@@ -34,10 +33,10 @@ class HostMenuController(
         @LoginUser user: User,
         @PathVariable storeId: UUID,
         @RequestBody request: StoreMenuCategoryCreateRequest
-    ): ResponseEntity<StoreMenuCategoryHostResponse> {
+    ): ResponseEntity<StoreMenuCategoryResponse> {
         val c = storeMenuService.createCategory(storeId, request)
         return ResponseEntity.status(HttpStatus.CREATED).body(
-            StoreMenuCategoryHostResponse(c.id, c.name, c.sequence)
+            StoreMenuCategoryResponse(c.id, c.name, c.sequence)
         )
     }
 
@@ -47,9 +46,9 @@ class HostMenuController(
         @PathVariable storeId: UUID,
         @PathVariable categoryId: UUID,
         @RequestBody request: StoreMenuCategoryUpdateRequest
-    ): ResponseEntity<StoreMenuCategoryHostResponse> {
+    ): ResponseEntity<StoreMenuCategoryResponse> {
         val c = storeMenuService.updateCategory(storeId, categoryId, request)
-        return ResponseEntity.ok(StoreMenuCategoryHostResponse(c.id, c.name, c.sequence))
+        return ResponseEntity.ok(StoreMenuCategoryResponse(c.id, c.name, c.sequence))
     }
 
     @DeleteMapping("/menu-categories/{categoryId}")
@@ -66,9 +65,9 @@ class HostMenuController(
     fun listCategories(
         @LoginUser user: User,
         @PathVariable storeId: UUID
-    ): ResponseEntity<List<StoreMenuCategoryHostResponse>> {
+    ): ResponseEntity<List<StoreMenuCategoryResponse>> {
         val res = storeMenuService.listCategories(storeId)
-            .map { StoreMenuCategoryHostResponse(it.id, it.name, it.sequence) }
+            .map { StoreMenuCategoryResponse(it.id, it.name, it.sequence) }
         return ResponseEntity.ok(res)
     }
 
@@ -130,7 +129,7 @@ class HostMenuController(
     fun getMenusByStoreId(
         @LoginUser user: User,
         @PathVariable storeId: UUID
-    ): ResponseEntity<List<StoreMenuCategoryResponse>> {
+    ): ResponseEntity<List<CustomerStoreMenuCategoryResponse>> {
         val res = storeMenuService.getMenuAndCategoriesByStoreId(storeId)
         return ResponseEntity.ok()
             .body(res)

@@ -4,6 +4,8 @@ import com.ournight.api_server.api.customer.dto.UserOrderItemResponse
 import com.ournight.api_server.api.customer.dto.UserOrderResponse
 import com.ournight.api_server.api.pos.dto.HallPaymentResponse
 import com.ournight.api_server.api.pos.dto.HallServingResponse
+import com.ournight.api_server.api.pos.dto.OrderItemInRoundResponse
+import com.ournight.api_server.api.pos.dto.OrderRoundResponse
 import com.ournight.api_server.domain.order.model.IssueCaseStatus
 import com.ournight.api_server.domain.order.model.OrderCursor
 import com.ournight.api_server.domain.order.model.OrderItemStatus
@@ -27,6 +29,7 @@ import com.ournight.api_server.domain.session.model.SessionStatus
 import com.ournight.api_server.domain.session.model.TableSession
 import com.ournight.api_server.domain.session.repository.SessionParticipantRepository
 import com.ournight.api_server.domain.session.repository.TableSessionRepository
+import com.ournight.api_server.domain.session.service.SessionService
 import com.ournight.api_server.domain.store.dao.StoreTableRepository
 import com.ournight.api_server.domain.store.repository.StoreTimeSlotRepository
 import com.ournight.api_server.global.error.ErrorCode
@@ -46,6 +49,7 @@ class OrderQueryService(
     private val storeTimeSlotRepository: StoreTimeSlotRepository,
     private val storeTableRepository: StoreTableRepository,
     private val issueCaseRepository: IssueCaseRepository,
+    private val sessionService: SessionService
 ) {
 
     fun listUserOrders(userId: UUID, storeId: UUID): List<UserOrderResponse> {
@@ -151,6 +155,7 @@ class OrderQueryService(
 
         return items.map { item ->
             HallServingResponse(
+                orderId = item.order.id!!,
                 orderItemId = item.id!!,
                 menuName = item.name,
                 quantity = item.quantity,
@@ -279,7 +284,7 @@ class OrderQueryService(
             storeId = storeId,
             from = slot.startTime,
             to = slot.endTime,
-            sessionStatuses = listOf(SessionStatus.CLOSED, SessionStatus.CLOSED_BY_MERGE)
+            sessionStatuses = listOf(SessionStatus.CLOSED)
         )
 
         val orderIds = orders.mapNotNull { it.id }
@@ -329,9 +334,38 @@ class OrderQueryService(
             storeId = storeId,
             timeSlotId = timeSlotId,
             tableId = tableId,
-            sessionStatuses = listOf(SessionStatus.CLOSED, SessionStatus.CLOSED_BY_MERGE)
+            sessionStatuses = listOf(SessionStatus.CLOSED)
         )
     }
+
+    // hall
+    fun findRoundsByTable(
+        storeId: UUID,
+        tableId: UUID
+    ): List<OrderRoundResponse> {
+        validateTableScope(storeId, tableId)
+
+        val currentSession = sessionService.findActiveSessionOrNull(tableId) ?: return emptyList()
+        val orders = orderRepository.findWithItemsBySessionId(currentSession.id!!)
+        return orders.map({ order ->
+            OrderRoundResponse(
+                orderId = order.id!!,
+                sequence = order.sessionOrderSequence,
+                orderedAt = order.orderedAt,
+                status = order.status,
+                items = order.orderItems.map { item ->
+                    OrderItemInRoundResponse(
+                        orderItemId = item.id!!,
+                        menuId = item.menu.id!!,
+                        name = item.name,
+                        quantity = item.quantity,
+                        price = item.price,
+                    )
+                }
+            )
+        })
+    }
+
 
     private fun buildTableDetail(
         storeId: UUID,

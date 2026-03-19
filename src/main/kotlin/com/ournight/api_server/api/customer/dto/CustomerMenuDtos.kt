@@ -22,7 +22,7 @@ data class CustomerStoreInfo(
 )
 
 // 메뉴
-data class StoreMenuCategoryResponse(
+data class CustomerStoreMenuCategoryResponse(
     val categoryId: UUID,
     val categoryName: String,
     val items: List<CustomerMenuResponse>

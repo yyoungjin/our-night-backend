@@ -5,6 +5,7 @@ import java.math.BigDecimal
 import java.time.LocalDateTime
 import java.util.UUID
 
+
 data class CustomerCallEvent(
     override val storeId: UUID,
     val requestId: UUID,
@@ -21,7 +22,7 @@ data class CustomerCallEvent(
 data class PaymentVerificationNeededEvent(
     override val storeId: UUID,
     val orderId: UUID,
-    val tableNumber: String,
+    val tableNumber: Int,
     val totalAmount: BigDecimal,
     override val eventStatus: String = "OPEN",
 ) : PosEvent {
@@ -34,7 +35,7 @@ data class ServingRequestedEvent(
     val orderId: UUID,
     val orderItemId: UUID,
     val menuName: String,
-    val tableNumber: String,
+    val tableNumber: Int,
     override val eventStatus: String = "OPEN",
 ) : PosEvent {
     override val entityId: UUID get() = orderItemId
@@ -43,7 +44,7 @@ data class ServingRequestedEvent(
 data class HallPaymentResolvedEvent(
     override val storeId: UUID,
     val orderId: UUID,
-    val tableNumber: String,
+    val tableNumber: Int,
     override val eventStatus: String = "RESOLVED",
 ) : PosEvent {
     override val entityId: UUID get() = orderId
@@ -52,7 +53,7 @@ data class HallPaymentResolvedEvent(
 data class HallServeResolvedEvent(
     override val storeId: UUID,
     val orderItemId: UUID,
-    val tableNumber: String,
+    val tableNumber: Int,
     override val eventStatus: String = "RESOLVED",
 ) : PosEvent {
     override val entityId: UUID get() = orderItemId
@@ -61,7 +62,7 @@ data class HallServeResolvedEvent(
 data class CustomerCallResolvedEvent(
     override val storeId: UUID,
     val requestId: UUID,
-    val tableNumber: String,
+    val tableNumber: Int,
     override val eventStatus: String = "RESOLVED",
 ) : PosEvent {
     override val entityId: UUID get() = requestId

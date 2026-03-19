@@ -83,11 +83,13 @@ class StoreTableZoneService(
         val store = storeRepository.findById(command.storeId)
             .orElseThrow { IllegalArgumentException("가게를 찾을 수 없습니다.") }
 
+        val exists = storeTableZoneRepository.existsByStoreIdAndName(command.storeId, command.name)
+        require(!exists) { "이미 같은 이름의 구역이 있습니다." }
+
         val zone = storeTableZoneRepository.save(
             StoreTableZone(
                 store = store,
                 name = command.name,
-                code = command.code,
                 displayOrder = command.displayOrder,
                 isActive = true,
             )
@@ -102,7 +104,6 @@ class StoreTableZoneService(
             .orElseThrow { IllegalArgumentException("테이블 구역을 찾을 수 없습니다.") }
 
         zone.name = command.name
-        zone.code = command.code
         zone.displayOrder = command.displayOrder
         zone.isActive = command.isActive
 
@@ -126,7 +127,6 @@ class StoreTableZoneService(
         StoreTableZoneView(
             id = this.id!!,
             name = this.name,
-            code = this.code,
             displayOrder = this.displayOrder,
             isActive = this.isActive,
         )

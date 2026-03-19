@@ -61,13 +61,6 @@ class TableSession(
         endedAt = LocalDateTime.now()
     }
 
-    fun closeByMerge(mergedIntoSessionId: UUID?) {
-        require(status == SessionStatus.ACTIVE) { "이미 종료된 session 입니다." }
-        status = SessionStatus.CLOSED_BY_MERGE
-        endedAt = LocalDateTime.now()
-        this.mergedIntoSessionId = mergedIntoSessionId
-    }
-
     fun moveTo(targetTable: StoreTable) {
         require(status == SessionStatus.ACTIVE) { "ACTIVE session만 이동할 수 있습니다." }
         this.table = targetTable

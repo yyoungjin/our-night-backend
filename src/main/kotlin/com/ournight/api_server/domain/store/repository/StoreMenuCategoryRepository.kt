@@ -1,6 +1,7 @@
 package com.ournight.api_server.domain.store.repository
 
 import com.ournight.api_server.domain.store.domain.Store
+import com.ournight.api_server.domain.store.domain.StoreMenu
 import com.ournight.api_server.domain.store.model.StoreMenuCategory
 import jakarta.persistence.EntityListeners
 import org.springframework.data.jpa.domain.support.AuditingEntityListener
@@ -31,4 +32,5 @@ interface StoreMenuCategoryRepository : JpaRepository<StoreMenuCategory, UUID> {
     fun findMaxUpdatedAtByStoreId(@Param("storeId") storeId: UUID): Instant?
 
     fun findAllByStoreIdOrderBySequenceAsc(storeId: UUID): List<StoreMenuCategory>
+
 }

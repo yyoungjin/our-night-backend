@@ -56,7 +56,7 @@ class Store(
 	var type: StoreType,
 
 	@OneToOne(fetch = FetchType.LAZY)
-	@JoinColumn(name = "user_id", nullable = false, columnDefinition = "UUID")
+	@JoinColumn(name = "host_user_id", nullable = false, columnDefinition = "UUID")
 	var host: User,
 
 	@ManyToOne(fetch = FetchType.LAZY, cascade = [CascadeType.MERGE])
