@@ -18,7 +18,6 @@ data class StoreTableView(
 data class StoreTableZoneView(
     val id: UUID,
     val name: String,
-    val code: String,
     val displayOrder: Int,
     val isActive: Boolean,
 )

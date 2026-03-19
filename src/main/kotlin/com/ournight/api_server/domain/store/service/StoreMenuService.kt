@@ -287,8 +287,5 @@ class StoreMenuService(
 		}
 	}
 
-
-
-
 }
 

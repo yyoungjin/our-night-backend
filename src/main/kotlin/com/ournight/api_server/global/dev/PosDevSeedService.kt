@@ -52,8 +52,8 @@ class PosDevSeedService(
         val store = createStore(host)
         val category = createMenuCategory(store)
 
-        val table1 = createTable(store, 1)
-        val table2 = createTable(store, 2)
+//        val table1 = createTable(store, 1)
+//        val table2 = createTable(store, 2)
 
         val cookingMenu1 = createMenu(
             store = store,
@@ -80,62 +80,57 @@ class PosDevSeedService(
             sequence = 3,
         )
 
-        val session1 = createSession(table1, 1)
-        val session2 = createSession(table2, 1)
+//        val session1 = createSession(table1, 1)
+//        val session2 = createSession(table2, 1)
 
-        // MAIN E2E FLOW ORDER
-        // 손님 주문 생성 직후 ~ hall payment queue 시작 상태
-        val flowOrder = createOrder(
-            session = session1,
-            status = OrderStatus.PAYMENT_REQUESTED, // 필요시 PENDING_PAYMENT로 바꿔라
-            sessionOrderSequence = 1,
-        )
-        val flowItem1 = createOrderItem(flowOrder, cookingMenu1, 1, OrderItemStatus.WAITING)
-        val flowItem2 = createOrderItem(flowOrder, cookingMenu2, 1, OrderItemStatus.WAITING)
-        val flowItem3_NoCook = createOrderItem(flowOrder, noCookingMenu, 2, OrderItemStatus.WAITING)
-
-        // OPTIONAL: hall serving panel 바로 점검용
-        val servingReadyOrder = createOrder(
-            session = session2,
-            status = OrderStatus.CONFIRMED,
-            sessionOrderSequence = 1,
-        )
-        val servingReadyItem1 = createOrderItem(servingReadyOrder, cookingMenu1, 1, OrderItemStatus.COOKED)
-        val servingReadyItem2 = createOrderItem(servingReadyOrder, noCookingMenu, 2, OrderItemStatus.SERVED)
+//        // MAIN E2E FLOW ORDER
+//        // 손님 주문 생성 직후 ~ hall payment queue 시작 상태
+//        val flowOrder = createOrder(
+//            session = session1,
+//            status = OrderStatus.PAYMENT_REQUESTED, // 필요시 PENDING_PAYMENT로 바꿔라
+//            sessionOrderSequence = 1,
+//        )
+//        val flowItem1 = createOrderItem(flowOrder, cookingMenu1, 1, OrderItemStatus.WAITING)
+//        val flowItem2 = createOrderItem(flowOrder, cookingMenu2, 1, OrderItemStatus.WAITING)
+//        val flowItem3_NoCook = createOrderItem(flowOrder, noCookingMenu, 2, OrderItemStatus.WAITING)
+//
+//        // OPTIONAL: hall serving panel 바로 점검용
+//        val servingReadyOrder = createOrder(
+//            session = session2,
+//            status = OrderStatus.CONFIRMED,
+//            sessionOrderSequence = 1,
+//        )
+//        val servingReadyItem1 = createOrderItem(servingReadyOrder, cookingMenu1, 1, OrderItemStatus.COOKED)
+//        val servingReadyItem2 = createOrderItem(servingReadyOrder, noCookingMenu, 2, OrderItemStatus.SERVED)
 
         log.info("====================================================")
         log.info("[POS DEV SEED]")
         log.info("userId={}", host.id)
         log.info("storeId={}", store.id)
-        log.info("flowOrderId={} // hall payment queue 시작 주문", flowOrder.id)
-        log.info("flowOrderItemIds=[{}, {}]", flowItem1.id, flowItem2.id)
-        log.info("servingReadyOrderId={} // hall serving panel 보조 주문", servingReadyOrder.id)
-        log.info("servingReadyItemIds=[{}, {}]", servingReadyItem1.id, servingReadyItem2.id)
-        log.info("table1Id={}, table2Id={}", table1.id, table2.id)
         log.info("====================================================")
 
-        // 1. [IN_PROGRESS 탭용] 1번 테이블: 1차 주문 (진행중)
-        val order1 = createOrder(session1, OrderStatus.CONFIRMED, 1)
-        createOrderItem(order1, noCookingMenu, 1, OrderItemStatus.SERVED)
-
-        // 2. [IN_PROGRESS 탭용] 1번 테이블: 2차 주문 (진행중) - "2차 주문" 표시 확인용
-        val order2 = createOrder(session1, OrderStatus.CONFIRMED, 2)
-        createOrderItem(order2, cookingMenu2, 1, OrderItemStatus.WAITING)
-
-        // 3. [DONE 탭용] 2번 테이블: 완료된 주문
-        val completedOrder = createOrder(session2, OrderStatus.COMPLETED, 1)
-        createOrderItem(completedOrder, cookingMenu1, 1, OrderItemStatus.SERVED)
-
-        // 4. [페이징 테스트용] 대량의 완료된 주문 생성 (15개)
-        // 순차적으로 생성하여 스크롤 흐름 확인
-        (3..17).forEach { i ->
-            val dummyTable = createTable(store, i + 10) // 테이블 번호 겹치지 않게
-            val dummySession = createSession(dummyTable, 1)
-            val dummyOrder = createOrder(dummySession, OrderStatus.COMPLETED, 1)
-            createOrderItem(dummyOrder, noCookingMenu, 1, OrderItemStatus.SERVED)
-        }
-
-        log.info("Hall Order UI Test Data Seeded!")
+//        // 1. [IN_PROGRESS 탭용] 1번 테이블: 1차 주문 (진행중)
+//        val order1 = createOrder(session1, OrderStatus.CONFIRMED, 1)
+//        createOrderItem(order1, noCookingMenu, 1, OrderItemStatus.SERVED)
+//
+//        // 2. [IN_PROGRESS 탭용] 1번 테이블: 2차 주문 (진행중) - "2차 주문" 표시 확인용
+//        val order2 = createOrder(session1, OrderStatus.CONFIRMED, 2)
+//        createOrderItem(order2, cookingMenu2, 1, OrderItemStatus.WAITING)
+//
+//        // 3. [DONE 탭용] 2번 테이블: 완료된 주문
+//        val completedOrder = createOrder(session2, OrderStatus.COMPLETED, 1)
+//        createOrderItem(completedOrder, cookingMenu1, 1, OrderItemStatus.SERVED)
+//
+//        // 4. [페이징 테스트용] 대량의 완료된 주문 생성 (15개)
+//        // 순차적으로 생성하여 스크롤 흐름 확인
+//        (3..17).forEach { i ->
+//            val dummyTable = createTable(store, i + 10) // 테이블 번호 겹치지 않게
+//            val dummySession = createSession(dummyTable, 1)
+//            val dummyOrder = createOrder(dummySession, OrderStatus.COMPLETED, 1)
+//            createOrderItem(dummyOrder, noCookingMenu, 1, OrderItemStatus.SERVED)
+//        }
+//
+//        log.info("Hall Order UI Test Data Seeded!")
     }
 
     private fun getSeedHost(): User {
