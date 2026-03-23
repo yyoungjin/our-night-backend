@@ -45,6 +45,7 @@ data class OrderItemCancelRequest(
 )
 
 data class HallServingResponse(
+    val orderId: UUID,
     val orderItemId: UUID,
     val menuName: String,
     val quantity: Int,
@@ -83,7 +84,6 @@ data class HallOrderItemDto(
     val qty: Int,
     val status: OrderItemStatus
 )
-
 
 
 

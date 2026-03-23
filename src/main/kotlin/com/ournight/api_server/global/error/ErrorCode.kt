@@ -9,6 +9,9 @@ enum class ErrorCode(
 ) {
 	// 공통
 	INTERNAL_SERVER_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "COMMON_001", "서버 내부 오류가 발생했습니다."),
+	BAD_REQUEST(HttpStatus.BAD_REQUEST, "COMMON_002", ""),
+	UNAUTHORIZED(HttpStatus.UNAUTHORIZED, "COMMON_003", ""),
+
 
 	// 무결성
 	DATA_INTEGRITY_VIOLATION(HttpStatus.CONFLICT, "DB_001", "데이터 무결성 위반"),
@@ -41,8 +44,8 @@ enum class ErrorCode(
 	TABLE_NOT_VACANT(HttpStatus.CONFLICT, "SESSION_002", "대상 테이블이 비어 있지 않습니다."),
 	TABLE_STORE_MISMATCH(HttpStatus.BAD_REQUEST, "SESSION_003", "해당 스토어의 테이블이 아닙니다."),
 	FORBIDDEN_USER_IN_SESSION(HttpStatus.FORBIDDEN, "SESSION_004", "해당 유저는 세션 참가자가 아닙니다."),
-
-
+	SESSION_HAS_OPEN_ORDERS(HttpStatus.UNAUTHORIZED, "SESSION_005", "현재 세션에 완료(completed or canceled)되지 못한 주문이 있어."),
+	PASS_ALREADY_JOINED_OTHER_SESSION(HttpStatus.UNAUTHORIZED, "SESSION_006", "한 사용자는 여러 세션에 참가할 수 없습니다."),
 
 	// 메뉴
 	CATEGORY_NOT_FOUND(HttpStatus.NOT_FOUND, "MENU_001", "존재하지 않는 카테고리입니다."),

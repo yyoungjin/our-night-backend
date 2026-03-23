@@ -63,11 +63,10 @@ data class StoreMenuCategoryUpdateRequest(
 	val sequence: Int
 )
 
-data class StoreMenuCategoryHostResponse(
+data class StoreMenuCategoryResponse(
 	val id: UUID,
 	val name: String,
 	val sequence: Int
 )
-
 
 

@@ -41,5 +41,19 @@ interface StoreMenuRepository : JpaRepository<StoreMenu, UUID> {
 		  and sm.id in :menuIds
 	""")
 	fun findAllByStoreIdAndIds(storeId: UUID, menuIds: List<UUID>): List<StoreMenu>
+
+
+	@Query("""
+        SELECT m
+        FROM StoreMenu m
+        JOIN FETCH m.category c
+        WHERE m.store.id = :storeId
+          AND c.id = :categoryId
+        ORDER BY m.sequence ASC
+    """)
+	fun findMenusByCategoryAndStore(
+		@Param("categoryId") categoryId: UUID,
+		@Param("storeId") storeId: UUID,
+	): List<StoreMenu>
 }
 

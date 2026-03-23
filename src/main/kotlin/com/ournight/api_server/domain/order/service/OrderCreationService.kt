@@ -103,7 +103,7 @@ class OrderCreationService(
             PaymentVerificationNeededEvent(
                 storeId = savedOrder.store.id!!,
                 orderId = savedOrder.id!!,
-                tableNumber = savedOrder.session.table.tableNumber.toString(),
+                tableNumber = savedOrder.session.table.tableNumber,
                 totalAmount = savedOrder.totalAmount
             )
         )

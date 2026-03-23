@@ -2,6 +2,8 @@ package com.ournight.api_server.domain.store.repository
 
 import com.ournight.api_server.domain.store.model.StoreTimeSlot
 import org.springframework.data.jpa.repository.JpaRepository
+import org.springframework.data.jpa.repository.Query
+import org.springframework.data.repository.query.Param
 import java.time.LocalDateTime
 import java.util.UUID
 
@@ -13,4 +15,17 @@ interface StoreTimeSlotRepository : JpaRepository<StoreTimeSlot, UUID> {
     ): List<StoreTimeSlot>
 
     fun findByIdAndStore_Id(slotId: UUID, storeId: UUID): StoreTimeSlot?
+
+    @Query(
+        """
+        select s 
+        from StoreTimeSlot s
+        where s.store.id = :storeId
+        and :now between s.startTime and s.endTime
+        """
+    )
+    fun findCurrentSlot(
+        @Param("storeId") storeId: UUID,
+        @Param("now") now: LocalDateTime
+    ): StoreTimeSlot?
 }

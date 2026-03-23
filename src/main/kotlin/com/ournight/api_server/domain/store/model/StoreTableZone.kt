@@ -20,10 +20,6 @@ import java.util.UUID
         UniqueConstraint(
             name = "uk_store_zone_name",
             columnNames = ["store_id", "name"]
-        ),
-        UniqueConstraint(
-            name = "uk_store_zone_code",
-            columnNames = ["store_id", "code"]
         )
     ]
 )
@@ -40,9 +36,6 @@ class StoreTableZone(
 
     @Column(nullable = false, length = 100)
     var name: String,
-
-    @Column(nullable = false, length = 50)
-    var code: String,
 
     @Column(name = "display_order", nullable = false)
     var displayOrder: Int = 0,

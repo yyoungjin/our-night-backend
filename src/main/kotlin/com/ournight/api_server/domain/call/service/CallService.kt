@@ -93,7 +93,7 @@ class CallService(
             CustomerCallResolvedEvent(
                 storeId = request.table.store.id!!,
                 requestId = request.id!!,
-                tableNumber = request.table.tableNumber.toString()
+                tableNumber = request.table.tableNumber
             )
         )
     }

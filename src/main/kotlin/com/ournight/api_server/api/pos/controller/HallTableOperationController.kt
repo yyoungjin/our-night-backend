@@ -68,8 +68,9 @@ class HallTableOperationController(
         return hallTableOperationMapper.toMoveResponse(view)
     }
 
-    @PostMapping("/merge")
-    fun mergeTables(
+    // [notice] UI는 '합석'이나 실질 로직은 target 세션으로 사용자를 옮기는 것
+    @PostMapping("/rejoin")
+    fun rejoinTables(
         @PathVariable storeId: UUID,
         @RequestBody request: TableMergeRequest,
     ): TableMergeResponse {
@@ -82,11 +83,9 @@ class HallTableOperationController(
         storeTableService.validateTableBelongsToStore(targetTable, storeId)
 
         val sourceSession = sessionService.findActiveSession(request.sourceTableId)
-        val targetSession = sessionService.findActiveSession(request.targetTableId)
 
-        val view = sessionService.mergeSessions(
+        val view = sessionService.rejoinParticipants(
             sourceSession = sourceSession,
-            targetSession = targetSession,
             targetTable = targetTable,
         )
 

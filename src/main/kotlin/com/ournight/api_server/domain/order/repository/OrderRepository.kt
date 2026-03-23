@@ -102,6 +102,17 @@ interface OrderRepository : JpaRepository<Order, UUID>, OrderRepositoryCustom {
         @Param("userId") userId: UUID,
         @Param("storeId") storeId: UUID
     ): List<Order>
+
+    @Query("""
+        select distinct o
+        from Order o
+        left join fetch o.orderItems oi
+        where o.session.id = :sessionId
+        order by o.sessionOrderSequence desc 
+    """)
+    fun findWithItemsBySessionId(sessionId: UUID): List<Order>
+
+    fun existsOpenOrderBySessionId(sessionId: UUID): Boolean
 }
 
 interface OrderRepositoryCustom {

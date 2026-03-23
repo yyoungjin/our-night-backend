@@ -33,6 +33,8 @@ object HostStoreTableMapper {
             qrLink = view.qrLink,
             zoneId = view.zoneId,
             zoneName = view.zoneName,
+            xPosition = view.xPosition,
+            yPosition = view.yPosition,
         )
 
     fun toDetailResponse(view: StoreTableView): HostStoreTableDetailResponse =
@@ -52,14 +54,12 @@ object HostStoreTableMapper {
         CreateStoreTableZoneCommand(
             storeId = request.storeId,
             name = request.name,
-            code = request.code,
             displayOrder = request.displayOrder,
         )
 
     fun toZoneUpdateCommand(request: StoreTableZoneUpdateRequest): UpdateStoreTableZoneCommand =
         UpdateStoreTableZoneCommand(
             name = request.name,
-            code = request.code,
             displayOrder = request.displayOrder,
             isActive = request.isActive,
         )
@@ -68,7 +68,6 @@ object HostStoreTableMapper {
         HostStoreTableZoneResponse(
             id = view.id,
             name = view.name,
-            code = view.code,
             displayOrder = view.displayOrder,
             isActive = view.isActive,
         )

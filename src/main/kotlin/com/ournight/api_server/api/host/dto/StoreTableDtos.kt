@@ -1,5 +1,6 @@
 package com.ournight.api_server.api.host.dto
 
+import com.fasterxml.jackson.annotation.JsonProperty
 import java.util.UUID
 
 data class SaveStoreTableLayoutRequest(
@@ -23,12 +24,20 @@ data class HostStoreTableResponse(
 	val qrLink: String?,
 	val zoneId: UUID?,
 	val zoneName: String?,
+	@get:JsonProperty("xPosition")
+	val xPosition: Double,
+	@get:JsonProperty("yPosition")
+	val yPosition: Double
 )
+
+
 
 data class HostStoreTableDetailResponse(
 	val id: UUID,
 	val tableNumber: Int,
+	@get:JsonProperty("xPosition")
 	val xPosition: Double,
+	@get:JsonProperty("yPosition")
 	val yPosition: Double,
 	val capacity: Int,
 	val qrLink: String?,
@@ -40,13 +49,11 @@ data class HostStoreTableDetailResponse(
 data class StoreTableZoneCreateRequest(
 	val storeId: UUID,
 	val name: String,
-	val code: String,
 	val displayOrder: Int = 0,
 )
 
 data class StoreTableZoneUpdateRequest(
 	val name: String,
-	val code: String,
 	val displayOrder: Int,
 	val isActive: Boolean,
 )
@@ -54,7 +61,6 @@ data class StoreTableZoneUpdateRequest(
 data class HostStoreTableZoneResponse(
 	val id: UUID,
 	val name: String,
-	val code: String,
 	val displayOrder: Int,
 	val isActive: Boolean,
 )

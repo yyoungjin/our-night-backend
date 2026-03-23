@@ -4,7 +4,7 @@ import com.ournight.api_server.api.pos.dto.TableClearResponse
 import com.ournight.api_server.api.pos.dto.TableMergeResponse
 import com.ournight.api_server.api.pos.dto.TableMoveResponse
 import com.ournight.api_server.domain.session.view.TableClearView
-import com.ournight.api_server.domain.session.view.TableMergeView
+import com.ournight.api_server.domain.session.view.TableRejoinView
 import com.ournight.api_server.domain.session.view.TableMoveView
 import org.springframework.stereotype.Component
 
@@ -28,9 +28,9 @@ class HallTableOperationMapper {
             toTableStatus = view.toTableStatus,
         )
 
-    fun toMergeResponse(view: TableMergeView): TableMergeResponse =
+    fun toMergeResponse(view: TableRejoinView): TableMergeResponse =
         TableMergeResponse(
-            mergedSessionId = view.mergedSessionId,
+            mergedSessionId = view.targetSessionId,
             sourceTableId = view.sourceTableId,
             targetTableId = view.targetTableId,
             targetTableStatus = view.targetTableStatus,

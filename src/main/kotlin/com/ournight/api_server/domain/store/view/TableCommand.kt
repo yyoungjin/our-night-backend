@@ -5,13 +5,11 @@ import java.util.UUID
 data class CreateStoreTableZoneCommand(
     val storeId: UUID,
     val name: String,
-    val code: String,
     val displayOrder: Int = 0,
 )
 
 data class UpdateStoreTableZoneCommand(
     val name: String,
-    val code: String,
     val displayOrder: Int,
     val isActive: Boolean,
 )

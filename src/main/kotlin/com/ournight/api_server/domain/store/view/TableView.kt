@@ -12,12 +12,12 @@ data class StoreTableView(
     val qrLink: String?,
     val zoneId: UUID?,
     val zoneName: String?,
+
 )
 
 data class StoreTableZoneView(
     val id: UUID,
     val name: String,
-    val code: String,
     val displayOrder: Int,
     val isActive: Boolean,
 )

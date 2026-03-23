@@ -1,12 +1,8 @@
 package com.ournight.api_server.api.customer.controller
 
-import com.ournight.api_server.api.customer.dto.CustomerStoreDetailResponse
-import com.ournight.api_server.api.customer.dto.CustomerStoreSummaryResponse
-import com.ournight.api_server.api.customer.dto.StoreMenuCategoryResponse
+import com.ournight.api_server.api.customer.dto.CustomerStoreMenuCategoryResponse
 import com.ournight.api_server.domain.store.application.StoreMenuService
 import com.ournight.api_server.domain.store.application.StoreService
-import com.ournight.api_server.domain.user.model.User
-import com.ournight.api_server.global.annotation.LoginUser
 import org.springframework.http.CacheControl
 import java.nio.charset.StandardCharsets
 import java.security.MessageDigest
@@ -73,7 +69,7 @@ class CustomerStoreController(
     fun getStoreMenus(
         @PathVariable storeId: UUID,
         @RequestHeader(HttpHeaders.IF_NONE_MATCH, required = false) ifNoneMatch: String?
-    ): ResponseEntity<List<StoreMenuCategoryResponse>> {
+    ): ResponseEntity<List<CustomerStoreMenuCategoryResponse>> {
         val latest = storeMenuService.getLastUpdatedAtForStoreMenus(storeId)
         val etag = buildEtag(storeId, latest)
 
