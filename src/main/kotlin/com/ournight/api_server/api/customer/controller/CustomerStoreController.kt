@@ -1,6 +1,8 @@
 package com.ournight.api_server.api.customer.controller
 
+import com.ournight.api_server.api.customer.dto.CustomerStoreDetailResponse
 import com.ournight.api_server.api.customer.dto.CustomerStoreMenuCategoryResponse
+import com.ournight.api_server.api.customer.dto.CustomerStoreSummaryResponse
 import com.ournight.api_server.domain.store.application.StoreMenuService
 import com.ournight.api_server.domain.store.application.StoreService
 import org.springframework.http.CacheControl
