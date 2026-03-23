@@ -98,5 +98,25 @@ data class VenueCreateRequest(
 	val address: String,
 	val latitude: Double,
 	val longitude: Double,
-	val detailLocation: String? = null
+	val detailLocation: String? = null,
+	val isPartner: Boolean = false
+)
+
+data class VenueUpdateRequest(
+	val name: String? = null,
+	val address: String? = null,
+	val latitude: Double? = null,
+	val longitude: Double? = null,
+	val detailLocation: String? = null,
+	val isPartner: Boolean? = null
+)
+
+data class VenueResponse(
+	val id: UUID,
+	val name: String,
+	val address: String,
+	val latitude: Double,
+	val longitude: Double,
+	val detailLocation: String?,
+	val isPartner: Boolean
 )
