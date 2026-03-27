@@ -15,12 +15,9 @@ enum class StoreMenuStatus {
 }
 
 enum class MenuBadge {
-	BEST_SELLER,  // 베스트셀러
-	NEW,          // 신메뉴
-	SPICY,        // 매운맛
-	VEGETARIAN,   // 채식
+	BEST,  // 대표
+	NEW,          // 신규
 	POPULAR,      // 인기
-	SEASONAL      // 시즌한정
 }
 
 @Entity

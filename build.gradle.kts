@@ -55,6 +55,10 @@ dependencies {
 	implementation("software.amazon.awssdk:s3:2.20.0")
 	implementation("software.amazon.awssdk:auth:2.20.0")
 
+	// QR Code Generation (ZXing)
+	implementation("com.google.zxing:core:3.5.3")
+	implementation("com.google.zxing:javase:3.5.3")
+
 	// QueryDSL
 	implementation("com.querydsl:querydsl-jpa:5.1.0:jakarta")
 	kapt("com.querydsl:querydsl-apt:5.1.0:jakarta")

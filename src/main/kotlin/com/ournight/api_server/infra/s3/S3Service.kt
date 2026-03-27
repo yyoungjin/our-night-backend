@@ -47,6 +47,25 @@ class S3Service(
         return "https://$domain/$key"
     }
 
+    fun uploadBytes(
+        bytes: ByteArray,
+        contentType: String,
+        folder: String,
+        fileExtension: String = "png"
+    ): String {
+        val key = "$folder/${UUID.randomUUID()}.${fileExtension}"
+
+        val putObjectRequest = PutObjectRequest.builder()
+            .bucket(bucketName)
+            .key(key)
+            .contentType(contentType)
+            .build()
+
+        s3Client.putObject(putObjectRequest, RequestBody.fromBytes(bytes))
+
+        return "https://$domain/$key"
+    }
+
     /**
      * 파일 확장자에 따른 Content-Type 반환
      */

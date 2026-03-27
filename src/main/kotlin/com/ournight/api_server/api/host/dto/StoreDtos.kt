@@ -70,6 +70,7 @@ data class StoreDetailResponse(
 	val bankName: String,
 	val accountNumber: String,
 	val timeLimit: Int,
+	val notices: List<String>,
 )
 
 // ---------- update ----------
@@ -86,6 +87,14 @@ data class StoreOpsUpdateRequest(
 	val accountNumber: String? = null,
 	val timeLimit: Int? = null,
 	val notice: List<String>? = null,
+)
+
+data class StoreOperatingUpdateRequest(
+	val venueId: UUID? = null,
+	val notice: List<String>? = null,
+	val bankName: String? = null,
+	val accountNumber: String? = null,
+	val timeLimit: Int? = null,
 )
 
 data class StoreTimeSlotsReplaceRequest(

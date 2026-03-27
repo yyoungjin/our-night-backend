@@ -14,6 +14,7 @@ data class StoreTableLayoutItemRequest(
 	val xPosition: Double,
 	val yPosition: Double,
 	val capacity: Int,
+	val qrImageUrl: String? = null,
 )
 
 data class HostStoreTableResponse(
@@ -22,6 +23,7 @@ data class HostStoreTableResponse(
 	val capacity: Int,
 	val status: String,
 	val qrLink: String?,
+	val qrImageUrl: String?,
 	val zoneId: UUID?,
 	val zoneName: String?,
 	@get:JsonProperty("xPosition")
@@ -41,6 +43,7 @@ data class HostStoreTableDetailResponse(
 	val yPosition: Double,
 	val capacity: Int,
 	val qrLink: String?,
+	val qrImageUrl: String?,
 	val status: String,
 	val zoneId: UUID?,
 	val zoneName: String?,

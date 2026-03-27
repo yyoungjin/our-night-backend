@@ -32,3 +32,11 @@ data class StoreOpsUpdateCommand(
     val timeLimit: Int?,
     val notice: List<String>?,
 )
+
+data class StoreOperatingUpdateCommand(
+    val venueId: UUID?,
+    val notice: List<String>?,
+    val bankName: String?,
+    val accountNumber: String?,
+    val timeLimit: Int?,
+)

@@ -3,10 +3,13 @@ package com.ournight.api_server.domain.store.application
 import com.ournight.api_server.domain.store.dao.StoreRepository
 import com.ournight.api_server.domain.store.domain.Store
 import com.ournight.api_server.domain.store.model.StoreTimeSlot
+import com.ournight.api_server.domain.store.model.StoreMenuCategory
+import com.ournight.api_server.domain.store.repository.StoreMenuCategoryRepository
 import com.ournight.api_server.domain.store.view.StoreBasicUpdateCommand
 import com.ournight.api_server.domain.store.view.StoreDetailResult
 import com.ournight.api_server.domain.store.view.StoreOnboardingCreateCommand
 import com.ournight.api_server.domain.store.view.StoreOnboardingCreateResult
+import com.ournight.api_server.domain.store.view.StoreOperatingUpdateCommand
 import com.ournight.api_server.domain.store.view.StoreOpsUpdateCommand
 import com.ournight.api_server.domain.store.view.StoreTimeSlotCommand
 import com.ournight.api_server.domain.store.view.StoreTimeSlotResult
@@ -24,6 +27,7 @@ import kotlin.collections.isNotEmpty
 @Transactional(readOnly = true)
 class StoreService(
 	private val storeRepository: StoreRepository,
+	private val storeMenuCategoryRepository: StoreMenuCategoryRepository,
 	private val venueService: VenueService,
 ) {
 
@@ -58,6 +62,13 @@ class StoreService(
 		}
 
 		val saved = storeRepository.save(store)
+		storeMenuCategoryRepository.saveAll(
+			listOf(
+				StoreMenuCategory(name = "메인메뉴", sequence = 1, store = saved),
+				StoreMenuCategory(name = "사이드메뉴", sequence = 2, store = saved),
+				StoreMenuCategory(name = "음료/주류", sequence = 3, store = saved),
+			)
+		)
 		return StoreOnboardingCreateResult(storeId = saved.id ?: error("saved store id is null"))
 	}
 
@@ -85,6 +96,7 @@ class StoreService(
 			bankName = store.bankName,
 			accountNumber = store.accountNumber,
 			timeLimit = store.timeLimit,
+			notices = store.notices.toList(),
 		)
 	}
 
@@ -143,6 +155,21 @@ class StoreService(
 		command.accountNumber?.let { store.accountNumber = it }
 		command.timeLimit?.let { store.timeLimit = it }
 		command.notice?.let { store.notices = it.toMutableList() }
+
+		return store.id ?: error("store id is null")
+	}
+
+	@Transactional
+	fun updateOperating(user: User, storeId: UUID, command: StoreOperatingUpdateCommand): UUID {
+		val store = storeRepository.findById(storeId).orElseThrow {
+			BusinessException(ErrorCode.STORE_NOT_FOUND)
+		}
+
+		command.venueId?.let { store.venue = venueService.getVenue(it) }
+		command.notice?.let { store.notices = it.toMutableList() }
+		command.bankName?.let { store.bankName = it }
+		command.accountNumber?.let { store.accountNumber = it }
+		command.timeLimit?.let { store.timeLimit = it }
 
 		return store.id ?: error("store id is null")
 	}

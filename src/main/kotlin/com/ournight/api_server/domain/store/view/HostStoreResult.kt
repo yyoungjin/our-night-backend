@@ -22,6 +22,7 @@ data class StoreDetailResult(
     val bankName: String,
     val accountNumber: String,
     val timeLimit: Int,
+    val notices: List<String>,
 )
 
 data class StoreTimeSlotResult(

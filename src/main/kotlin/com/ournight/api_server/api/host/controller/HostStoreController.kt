@@ -7,6 +7,7 @@ import com.ournight.api_server.api.host.dto.StoreBasicUpdateRequest
 import com.ournight.api_server.api.host.dto.StoreDetailResponse
 import com.ournight.api_server.api.host.dto.StoreOnboardingCreateRequest
 import com.ournight.api_server.api.host.dto.StoreOnboardingCreateResponse
+import com.ournight.api_server.api.host.dto.StoreOperatingUpdateRequest
 import com.ournight.api_server.api.host.dto.StoreOpsUpdateRequest
 import com.ournight.api_server.api.host.dto.StoreTimeSlotsReplaceRequest
 import com.ournight.api_server.domain.store.application.StoreService
@@ -109,6 +110,20 @@ class HostStoreController(
         @RequestBody request: StoreOpsUpdateRequest
     ): ResponseEntity<StoreOnboardingCreateResponse> {
         val updatedId = storeService.updateOps(
+            user = user,
+            storeId = storeId,
+            command = HostStoreMapper.toCommand(request)
+        )
+        return ResponseEntity.ok(StoreOnboardingCreateResponse(storeId = updatedId))
+    }
+
+    @PutMapping("/{storeId}/operating")
+    fun updateOperating(
+        @LoginUser user: User,
+        @PathVariable storeId: UUID,
+        @RequestBody request: StoreOperatingUpdateRequest
+    ): ResponseEntity<StoreOnboardingCreateResponse> {
+        val updatedId = storeService.updateOperating(
             user = user,
             storeId = storeId,
             command = HostStoreMapper.toCommand(request)

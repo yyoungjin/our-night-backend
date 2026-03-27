@@ -31,6 +31,15 @@ object HostStoreMapper {
             notice = dto.notice,
         )
 
+    fun toCommand(dto: StoreOperatingUpdateRequest): StoreOperatingUpdateCommand =
+        StoreOperatingUpdateCommand(
+            venueId = dto.venueId,
+            notice = dto.notice,
+            bankName = dto.bankName,
+            accountNumber = dto.accountNumber,
+            timeLimit = dto.timeLimit,
+        )
+
     fun toResponse(result: StoreOnboardingCreateResult): StoreOnboardingCreateResponse =
         StoreOnboardingCreateResponse(storeId = result.storeId)
 
@@ -52,5 +61,6 @@ object HostStoreMapper {
             bankName = result.bankName,
             accountNumber = result.accountNumber,
             timeLimit = result.timeLimit,
+            notices = result.notices,
         )
 }

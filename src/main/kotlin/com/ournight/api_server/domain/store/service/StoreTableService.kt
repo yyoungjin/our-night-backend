@@ -78,6 +78,12 @@ class StoreTableService(
 
 	// =----------------------------- host table 정의 ------------------------------
 
+	fun getStoreTables(storeId: UUID): List<StoreTableView> {
+		return storeTableRepository
+			.findByStoreIdOrderByTableNumberAsc(storeId)
+			.map { it.toView() }
+	}
+
 	fun getStoreTablesByZone(storeId: UUID, zoneId: UUID): List<StoreTableView> {
 		val zone = storeTableZoneRepository.findById(zoneId)
 			.orElseThrow { BusinessException(ErrorCode.TABLE_ZONE_NOT_FOUND) }
@@ -154,6 +160,7 @@ class StoreTableService(
 					yPosition = item.yPosition,
 					capacity = item.capacity,
 					qrLink = null,
+					qrImageUrl = item.qrImageUrl,
 					zone = zone,
 				).also { newTable ->
 					storeTableRepository.save(newTable)
@@ -167,6 +174,7 @@ class StoreTableService(
 				existing.xPosition = item.xPosition
 				existing.yPosition = item.yPosition
 				existing.capacity = item.capacity
+				existing.qrImageUrl = item.qrImageUrl
 				existing.zone = zone
 				existing
 			}
@@ -194,6 +202,7 @@ class StoreTableService(
 			capacity = this.capacity,
 			status = this.status.name,
 			qrLink = this.qrLink,
+			qrImageUrl = this.qrImageUrl,
 			zoneId = this.zone?.id,
 			zoneName = this.zone?.name,
 		)
