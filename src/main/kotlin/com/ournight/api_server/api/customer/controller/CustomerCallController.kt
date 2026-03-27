@@ -21,23 +21,23 @@ import java.util.UUID
 class CustomerCallController(
     private val callService: CallService
 ) {
-    // 1. 고객이 선택할 수 있는 호출 옵션 목록 조회
-    @GetMapping("/options")
-    fun getAvailableOptions(
-        @LoginUser user: User,
-        @RequestParam storeId: UUID
-    ): ResponseEntity<List<CustomerCallOptionResponse>> {
-        val options = callService.getAvailableOptions(storeId)
-        return ResponseEntity.ok(options)
-    }
-
-    // 2. 고객이 특정 옵션으로 호출 수행
-    @PostMapping
-    fun makeCall(
-        @LoginUser user: User,
-        @RequestBody request: CustomerCallCreateRequest
-    ): ResponseEntity<Unit> {
-        callService.makeCall(request)
-        return ResponseEntity.status(HttpStatus.CREATED).build()
-    }
+//    // 1. 고객이 선택할 수 있는 호출 옵션 목록 조회
+//    @GetMapping("/options")
+//    fun getAvailableOptions(
+//        @LoginUser user: User,
+//        @RequestParam storeId: UUID
+//    ): ResponseEntity<List<CustomerCallOptionResponse>> {
+//        val options = callService.getAvailableOptions(storeId)
+//        return ResponseEntity.ok(options)
+//    }
+//
+//    // 2. 고객이 특정 옵션으로 호출 수행
+//    @PostMapping
+//    fun makeCall(
+//        @LoginUser user: User,
+//        @RequestBody request: CustomerCallCreateRequest
+//    ): ResponseEntity<Unit> {
+//        callService.makeCall(request)
+//        return ResponseEntity.status(HttpStatus.CREATED).build()
+//    }
 }

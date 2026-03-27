@@ -5,6 +5,7 @@ import com.ournight.api_server.domain.order.model.IssueCaseStatus
 import com.ournight.api_server.domain.order.model.OrderItemStatus
 import com.ournight.api_server.domain.order.model.OrderStatus
 import com.ournight.api_server.domain.store.model.StoreTableStatus
+import java.math.BigDecimal
 import java.time.LocalDateTime
 import java.util.UUID
 
@@ -95,4 +96,16 @@ data class PosSessionTimeView(
     val remainingMinutes: Long?,
     val timeOver: Boolean,
     val basis: PosTimeBasisView
+)
+
+
+data class ActiveTableOrderRow(
+    val tableId: UUID,
+    val tableNumber: Int,
+    val sessionId: UUID,
+    val orderId: UUID,
+    val orderStatus: OrderStatus,
+    val totalAmount: BigDecimal,
+    val orderedAt: LocalDateTime,
+    val sessionOrderSequence: Int
 )

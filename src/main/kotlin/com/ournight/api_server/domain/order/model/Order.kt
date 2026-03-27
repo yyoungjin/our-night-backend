@@ -32,7 +32,7 @@ class Order(
 
 	@ManyToOne(fetch = FetchType.LAZY)
 	@JoinColumn(name = "session_id", nullable = false, columnDefinition = "UUID")
-	val session: TableSession,
+    var session: TableSession,
 
 	@Column(name = "ordered_at", nullable = false)
 	@CreationTimestamp
@@ -121,6 +121,13 @@ class Order(
 			.fold(BigDecimal.ZERO) { acc, it ->
 				acc.add(it.price.multiply(BigDecimal(it.quantity)))
 			}
+	}
+
+	fun reassignTo(targetSession: TableSession) {
+		require(this.status == OrderStatus.CONFIRMED) {
+			"완료되지 않은 주문만 다른 session으로 이동할 수 있습니다."
+		}
+		this.session = targetSession
 	}
 
 }

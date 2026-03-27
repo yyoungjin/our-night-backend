@@ -1,7 +1,10 @@
 package com.ournight.api_server.domain.order.service
 
 import com.ournight.api_server.api.pos.dto.CreateHallOrderRequest
+import com.ournight.api_server.domain.notification.event.CookingRequestedEvent
 import com.ournight.api_server.domain.notification.event.PaymentVerificationNeededEvent
+import com.ournight.api_server.domain.notification.event.ServingRequestedEvent
+import com.ournight.api_server.domain.notification.service.TableSummaryEventFactory
 import com.ournight.api_server.domain.order.domain.Order
 import com.ournight.api_server.domain.order.domain.OrderItem
 import com.ournight.api_server.domain.order.model.CartItem
@@ -36,6 +39,7 @@ class OrderCreationService(
     private val passRepository: PassRepository,
     private val sessionParticipantRepository: SessionParticipantRepository,
     private val eventPublisher: ApplicationEventPublisher,
+    private val tableSummaryEventFactory: TableSummaryEventFactory
 ) {
 
     fun createOrderFromCart(
@@ -103,8 +107,12 @@ class OrderCreationService(
             PaymentVerificationNeededEvent(
                 storeId = savedOrder.store.id!!,
                 orderId = savedOrder.id!!,
+                sessionId = savedOrder.session.id!!,
+                tableId = savedOrder.session.table.id,
                 tableNumber = savedOrder.session.table.tableNumber,
-                totalAmount = savedOrder.totalAmount
+                tableOrderSequence = savedOrder.sessionOrderSequence,
+                totalAmount = savedOrder.totalAmount,
+                currentOrderStatus = savedOrder.status.name,
             )
         )
 
@@ -151,10 +159,15 @@ class OrderCreationService(
             sessionOrderSequence = nextSeq
         )
 
-
         request.items.forEach { reqItem ->
             val menu = menuMap[reqItem.menuId]
                 ?: throw BusinessException(ErrorCode.INVALID_ORDER_ITEM)
+
+            val initialStatus = if (menu.requiresCooking) {
+                OrderItemStatus.COOKING
+            } else {
+                OrderItemStatus.READY
+            }
 
             val orderItem = OrderItem(
                 order = order,
@@ -162,13 +175,64 @@ class OrderCreationService(
                 quantity = reqItem.quantity,
                 price = menu.salePrice,
                 name = menu.name,
-                status = OrderItemStatus.WAITING
+                status = initialStatus
             )
             order.addOrderItem(orderItem)
         }
 
         val savedOrder = orderRepository.save(order)
 
+        savedOrder.orderItems
+            .filter { it.status != OrderItemStatus.CANCELED }
+            .forEach { orderItem ->
+                if (orderItem.menu.requiresCooking) {
+                    eventPublisher.publishEvent(
+                        CookingRequestedEvent(
+                            storeId = savedOrder.store.id!!,
+                            orderId = savedOrder.id!!,
+                            orderItemId = orderItem.id!!,
+                            sessionId = savedOrder.session.id!!,
+                            tableId = savedOrder.table.id,
+                            tableNumber = savedOrder.table.tableNumber,
+                            menuId = orderItem.menu.id!!,
+                            menuName = orderItem.name,
+                            currentQty = orderItem.quantity,
+                            requiresCooking = orderItem.menu.requiresCooking,
+                            currentItemStatus = orderItem.status.name,
+                            currentOrderStatus = savedOrder.status.name,
+                            totalAmount = savedOrder.totalAmount,
+                            tableOrderSequence = order.sessionOrderSequence,
+                            orderedAt = order.orderedAt
+                        )
+                    )
+                } else {
+                    eventPublisher.publishEvent(
+                        ServingRequestedEvent(
+                            storeId = savedOrder.store.id!!,
+                            orderId = savedOrder.id!!,
+                            orderItemId = orderItem.id!!,
+                            sessionId = savedOrder.session.id!!,
+                            tableId = savedOrder.table.id,
+                            tableNumber = savedOrder.table.tableNumber,
+                            menuId = orderItem.menu.id!!,
+                            menuName = orderItem.name,
+                            currentQty = orderItem.quantity,
+                            requiresCooking = orderItem.menu.requiresCooking,
+                            currentItemStatus = orderItem.status.name,
+                            totalAmount = savedOrder.totalAmount,
+                            tableOrderSequence = savedOrder.sessionOrderSequence,
+                            orderedAt = order.orderedAt
+                        )
+                    )
+                }
+            }
+
+        publishTableSummary(order.table.id!!)
+
         return savedOrder.id!!
+    }
+
+    private fun publishTableSummary(tableId: UUID) {
+        eventPublisher.publishEvent(tableSummaryEventFactory.create(tableId))
     }
 }

@@ -30,7 +30,6 @@ object HostStoreTableMapper {
             tableNumber = view.tableNumber,
             capacity = view.capacity,
             status = view.status,
-            qrLink = view.qrLink,
             zoneId = view.zoneId,
             zoneName = view.zoneName,
             xPosition = view.xPosition,

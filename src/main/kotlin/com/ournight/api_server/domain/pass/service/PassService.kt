@@ -1,10 +1,12 @@
 package com.ournight.api_server.domain.pass.service
 
+import com.ournight.api_server.domain.pass.model.Pass
 import com.ournight.api_server.domain.pass.model.PassStatus
 import com.ournight.api_server.domain.pass.repository.PassKeyRepository
 import com.ournight.api_server.domain.pass.repository.PassRepository
 import com.ournight.api_server.domain.pass.view.PassView
 import com.ournight.api_server.domain.store.repository.StoreTimeSlotRepository
+import com.ournight.api_server.domain.user.repository.UserRepository
 import com.ournight.api_server.global.error.ErrorCode
 import com.ournight.api_server.global.error.exception.BusinessException
 import org.springframework.stereotype.Service
@@ -17,32 +19,58 @@ import java.util.UUID
 class PassService(
     private val slotRepository: StoreTimeSlotRepository,
     private val passRepository: PassRepository,
-    private val passKeyRepository: PassKeyRepository
+    private val passKeyRepository: PassKeyRepository,
+    private val userRepository: UserRepository,
 ) {
 
-    fun activatePass(userId: UUID, slotId: UUID, inputCode: String): PassView {
-        // 1. 해당 슬롯의 PassKey 검증
+    fun issueAndActivatePass(userId: UUID, slotId: UUID, inputCode: String): PassView {
+        val slot = slotRepository.findById(slotId)
+            .orElseThrow { BusinessException(ErrorCode.TIMESLOT_INVALID, "timeSlot not found") }
+
         val passKey = passKeyRepository.findBySlotId(slotId)
             ?: throw IllegalArgumentException("해당 타임슬롯에 설정된 입장 코드가 없음")
 
-        // 2. PIN 번호 일치 여부 확인 (QR 확장성 부분)
         if (passKey.value != inputCode) {
             throw IllegalArgumentException("입장 코드가 일치하지 않음")
         }
 
-        // 3. 유저의 Pass 조회
-        val pass = passRepository.findByUserIdAndTimeSlotId(userId, slotId)
-            ?: throw IllegalArgumentException("해당 유저의 유효한 패스를 찾을 수 없음")
+        val user = userRepository.findById(userId)
+            .orElseThrow { BusinessException(ErrorCode.USER_NOT_FOUND, "user not found") }
 
-        // 4. 이미 활성화 되었거나 만료되었는지 검증
-        if (pass.status != PassStatus.INACTIVE) {
-            throw IllegalStateException("현재 활성화할 수 없는 상태의 패스임 (상태: ${pass.status})")
+        val existingPass = passRepository.findByUserIdAndTimeSlotId(userId, slotId)
+
+        val pass = when {
+            existingPass == null -> {
+                val newPass = Pass(
+                    user = user,
+                    timeSlot = slot,
+                    status = PassStatus.INACTIVE,
+                )
+                passRepository.save(newPass)
+            }
+
+            existingPass.status == PassStatus.INACTIVE -> {
+                existingPass
+            }
+
+            existingPass.status == PassStatus.ACTIVATED -> {
+                return PassView(
+                    id = existingPass.id!!,
+                    status = existingPass.status.name,
+                    activatedAt = existingPass.activatedAt,
+                    expiredAt = existingPass.expiresAt
+                )
+            }
+
+            existingPass.status == PassStatus.EXPIRED -> {
+                throw BusinessException(ErrorCode.PASS_NOT_ORDERABLE, "pass is expired")
+            }
+
+            else -> {
+                throw BusinessException(ErrorCode.PASS_NOT_ORDERABLE, "pass error")
+            }
         }
 
-        val slot = slotRepository.findById(slotId)
-            .orElseThrow { BusinessException(ErrorCode.TIMESLOT_INVALID, "timeSlot not found") }
-
-        // 5. 패스 활성화
         pass.activate(timeLimitMinutes = slot.store.timeLimit.toLong())
 
         return PassView(

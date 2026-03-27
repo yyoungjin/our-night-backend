@@ -28,11 +28,6 @@ data class OrderCancelRequest(
     val clientRequestId: UUID
 )
 
-data class OrderItemIncreaseRequest(
-    val quantity: Int,
-    val baseOrderItemId: UUID,
-)
-
 data class OrderItemDecreaseRequest(
     val quantity: Int,
     val reason: String? = null,
@@ -47,18 +42,22 @@ data class OrderItemCancelRequest(
 data class HallServingResponse(
     val orderId: UUID,
     val orderItemId: UUID,
+    val tableId: UUID,
+    val menuId: UUID,
     val menuName: String,
     val quantity: Int,
     val tableNumber: Int,
     val status: String,
     val requiresCooking: Boolean,
+    val price: Int,
 )
 
 data class HallPaymentResponse(
     val orderId: UUID,
+    val tableId: UUID,
     val tableNumber: Int,
     val totalAmount: BigDecimal,
-    val status: String // PENDING_PAYMENT
+    val status: String
 )
 
 data class HallOrderListResponse(
@@ -69,7 +68,8 @@ data class HallOrderListResponse(
 
 data class HallOrderCardDto(
     val orderId: UUID,
-    val tableNo: Int,
+    val tableId: UUID,
+    val tableNumber: Int,
     val tableOrderSequence: Int,
     val status: OrderStatus,
     val totalPrice: Int,
@@ -80,9 +80,10 @@ data class HallOrderCardDto(
 
 data class HallOrderItemDto(
     val orderItemId: UUID,
+    val menuId: UUID,
     val menuName: String,
     val qty: Int,
-    val status: OrderItemStatus
+    val status: OrderItemStatus,
 )
 
 

@@ -29,7 +29,7 @@ data class HostCallOptionUpsertRequest(
 // 홀에 들어온 호출 요청 응답 (Host 화면용)
 data class HallCallRequestResponse(
     val id: UUID,
-    val tableNumber: Int, // 테이블 번호 (StoreTable에 있다고 가정)
+    val tableId: UUID,
     val optionName: String,
     val status: CallStatus,
     val createdAt: LocalDateTime

@@ -66,6 +66,61 @@ object PosOrderViewAssembler {
         )
     }
 
+    fun summaryListFromRows(
+        storeId: UUID,
+        timeSlotId: UUID,
+        mode: PosOrderViewModeView,
+        tables: List<StoreTable>,
+        orderRows: List<ActiveTableOrderRow>,
+        resolvedIssuesByOrderId: Map<UUID, List<IssueCase>>,
+        timeByTableId: Map<UUID, PosSessionTimeView>,
+    ): PosTableOrderSummaryListView {
+
+        val rowsByTableId = orderRows.groupBy { it.tableId }
+
+        val tableViews = tables.map { t ->
+            val tableRows = rowsByTableId[t.id!!].orEmpty()
+            val time = timeByTableId[t.id!!]
+
+            val lastEventAt = tableRows
+                .map { it.orderedAt }
+                .maxOrNull() ?: LocalDateTime.MIN
+
+            val orderAmount = tableRows.sumOf { it.totalAmount.toLongSafe() }
+
+            val refundAmount = tableRows
+                .flatMap { row -> resolvedIssuesByOrderId[row.orderId].orEmpty() }
+                .sumAmount()
+
+            val paidAmount = (orderAmount - refundAmount).coerceAtLeast(0L)
+
+            val itemCount = tableRows.size
+            val preview = buildPreviewFromRows(tableRows)
+
+            PosTableOrderSummaryView(
+                tableId = t.id!!,
+                tableNumber = t.tableNumber,
+                tableStatus = t.status,
+                lastEventAt = lastEventAt,
+                paidAmount = paidAmount,
+                itemCount = itemCount,
+                itemPreview = preview,
+                enteredAt = time?.enteredAt,
+                expiresAt = time?.expiresAt,
+                remainingMinutes = time?.remainingMinutes,
+                timeOver = time?.timeOver ?: false,
+                timeBasis = time?.basis
+            )
+        }.sortedByDescending { it.lastEventAt }
+
+        return PosTableOrderSummaryListView(
+            storeId = storeId,
+            timeSlotId = timeSlotId,
+            mode = mode,
+            tables = tableViews
+        )
+    }
+
     fun detail(
         storeId: UUID,
         timeSlotId: UUID,
@@ -175,9 +230,21 @@ object PosOrderViewAssembler {
         return count to preview
     }
 
+    private fun buildPreviewFromRows(rows: List<ActiveTableOrderRow>): String {
+        if (rows.isEmpty()) return ""
+
+        val firstSeq = rows.minByOrNull { it.sessionOrderSequence }?.sessionOrderSequence
+        val lastSeq = rows.maxByOrNull { it.sessionOrderSequence }?.sessionOrderSequence
+
+        return when {
+            firstSeq == null || lastSeq == null -> ""
+            firstSeq == lastSeq -> "order $firstSeq"
+            else -> "order $firstSeq-$lastSeq"
+        }
+    }
+
     private fun List<IssueCase>.sumAmount(): Long =
         this.fold(0L) { acc, ic -> acc + ic.amount.toLongSafe() }
 
     private fun BigDecimal.toLongSafe(): Long = this.toLong()
-
 }

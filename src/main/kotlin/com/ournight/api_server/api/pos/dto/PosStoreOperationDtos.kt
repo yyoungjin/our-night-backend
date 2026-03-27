@@ -6,12 +6,6 @@ import java.math.BigDecimal
 import java.time.LocalDateTime
 import java.util.UUID
 
-data class StoreMenuCategoryResult(
-    val id: UUID,
-    val name: String,
-    val sequence: Int,
-)
-
 data class StoreMenuResult(
     val id: UUID,
     val categoryId: UUID,
@@ -34,6 +28,13 @@ data class OrderItemInRoundResponse(
     val name: String,
     val price: BigDecimal,
     val quantity: Int,
+    val status: OrderItemStatus,
 )
 
+data class StoreMenuCategoryWithMenusResult(
+    val id: UUID,
+    val name: String,
+    val sequence: Int,
+    val menus: List<StoreMenuResult>,
+)
 

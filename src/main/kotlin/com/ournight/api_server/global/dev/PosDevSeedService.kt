@@ -17,7 +17,9 @@ import com.ournight.api_server.domain.store.domain.StoreMenu
 import com.ournight.api_server.domain.store.domain.StoreTable
 import com.ournight.api_server.domain.store.domain.StoreType
 import com.ournight.api_server.domain.store.model.StoreMenuCategory
+import com.ournight.api_server.domain.store.model.StoreTimeSlot
 import com.ournight.api_server.domain.store.repository.StoreMenuCategoryRepository
+import com.ournight.api_server.domain.store.repository.StoreTimeSlotRepository
 import com.ournight.api_server.domain.user.model.User
 import com.ournight.api_server.domain.user.model.UserRole
 import com.ournight.api_server.domain.user.repository.UserRepository
@@ -25,6 +27,7 @@ import jakarta.transaction.Transactional
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
 import java.math.BigDecimal
+import java.time.LocalDateTime
 import java.util.UUID
 
 @Service
@@ -37,6 +40,7 @@ class PosDevSeedService(
     private val orderItemRepository: OrderItemRepository,
     private val userRepository: UserRepository,
     private val storeMenuCategoryRepository: StoreMenuCategoryRepository,
+    private val storeTimeSlotRepository: StoreTimeSlotRepository,
 ) {
 
     private val log = LoggerFactory.getLogger(PosDevSeedService::class.java)
@@ -50,6 +54,7 @@ class PosDevSeedService(
 
         val host = getSeedHost()
         val store = createStore(host)
+        val slot = createTimeSlot(store)
         val category = createMenuCategory(store)
 
 //        val table1 = createTable(store, 1)
@@ -252,5 +257,18 @@ class PosDevSeedService(
         orderRepository.save(order)
 
         return orderItem
+    }
+
+    private fun createTimeSlot(store: Store): StoreTimeSlot {
+        val now = LocalDateTime.now()
+
+        val slot = StoreTimeSlot(
+            store = store,
+            startTime = now.minusHours(1),
+            endTime = now.plusHours(5),
+            hasWaiting = false,
+        )
+
+        return storeTimeSlotRepository.save(slot)
     }
 }

@@ -3,7 +3,7 @@ package com.ournight.api_server.api.pos.controller
 import com.ournight.api_server.api.host.dto.StoreMenuCategoryResponse
 import com.ournight.api_server.api.host.dto.StoreMenuResponse
 import com.ournight.api_server.api.pos.dto.OrderRoundResponse
-import com.ournight.api_server.api.pos.dto.StoreMenuCategoryResult
+import com.ournight.api_server.api.pos.dto.StoreMenuCategoryWithMenusResult
 import com.ournight.api_server.api.pos.dto.StoreMenuResult
 import com.ournight.api_server.domain.order.service.OrderService
 import com.ournight.api_server.domain.store.application.StoreMenuService
@@ -21,21 +21,11 @@ class HallStoreOperationController(
     private val orderService: OrderService,
 ) {
 
-    @GetMapping("/categories")
-    fun listCategories(
+    @GetMapping("/categories-with-menus")
+    fun getCategoriesWithMenus(
         @PathVariable storeId: UUID
-    ): ResponseEntity<List<StoreMenuCategoryResult>> {
-        return ResponseEntity.ok(storeMenuService.listCategoriesForPos(storeId))
-    }
-
-    @GetMapping("/categories/{categoryId}/menus")
-    fun getMenusByCategory(
-        @PathVariable storeId: UUID,
-        @PathVariable categoryId: UUID
-    ): ResponseEntity<List<StoreMenuResult>> {
-        return ResponseEntity.ok(
-            storeMenuService.getMenusByCategoryId(storeId, categoryId)
-        )
+    ): ResponseEntity<List<StoreMenuCategoryWithMenusResult>> {
+        return ResponseEntity.ok(storeMenuService.getCategoriesWithMenusForPos(storeId))
     }
 
     // 참고: 현재 세션의 주문만 표시

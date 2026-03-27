@@ -35,111 +35,114 @@ class CallService(
 ) {
 
     // --- Host 전용 로직 ---
-    @Transactional
-    fun createCallOption(storeId: UUID, request: HostCallOptionUpsertRequest) {
-        val store = storeRepository.findByIdOrNull(storeId)
-            ?: throw BusinessException(ErrorCode.STORE_NOT_FOUND)
+//    @Transactional
+//    fun createCallOption(storeId: UUID, request: HostCallOptionUpsertRequest) {
+//        val store = storeRepository.findByIdOrNull(storeId)
+//            ?: throw BusinessException(ErrorCode.STORE_NOT_FOUND)
+//
+//        val option = CallOption(
+//            store = store,
+//            name = request.name,
+//            isActive = request.isActive
+//        )
+//        callOptionRepository.save(option)
+//    }
+//
+//    fun getActiveCallRequests(storeId: UUID): List<HallCallRequestResponse> {
+//        // 완료되지 않은(PENDING, IN_PROGRESS) 호출만 조회
+//        return callRequestRepository.findAllByStoreIdAndStatusNot(storeId, CallStatus.COMPLETED)
+//            .map { it.toHallResponse() }
+//    }
 
-        val option = CallOption(
-            store = store,
-            name = request.name,
-            isActive = request.isActive
-        )
-        callOptionRepository.save(option)
-    }
+//    @Transactional
+//    fun updateCallOption(storeId: UUID, optionId: UUID, request: HostCallOptionUpsertRequest) {
+//        val option = callOptionRepository.findByIdOrNull(optionId)
+//            ?: throw BusinessException(ErrorCode.CALL_OPTION_NOT_FOUND)
+//
+//        if (option.store.id != storeId) {
+//            throw BusinessException(ErrorCode.UNAUTHORIZED_STORE)
+//        }
+//
+//        option.update(request.name, request.isActive)
+//    }
 
-    fun getActiveCallRequests(storeId: UUID): List<HallCallRequestResponse> {
-        // 완료되지 않은(PENDING, IN_PROGRESS) 호출만 조회
-        return callRequestRepository.findAllByStoreIdAndStatusNot(storeId, CallStatus.COMPLETED)
-            .map { it.toHallResponse() }
-    }
-
-    @Transactional
-    fun updateCallOption(storeId: UUID, optionId: UUID, request: HostCallOptionUpsertRequest) {
-        val option = callOptionRepository.findByIdOrNull(optionId)
-            ?: throw BusinessException(ErrorCode.CALL_OPTION_NOT_FOUND)
-
-        if (option.store.id != storeId) {
-            throw BusinessException(ErrorCode.UNAUTHORIZED_STORE)
-        }
-
-        option.update(request.name, request.isActive)
-    }
-
-    @Transactional
-    fun deleteCallOption(storeId: UUID, optionId: UUID) {
-        val option = callOptionRepository.findByIdOrNull(optionId)
-            ?: throw BusinessException(ErrorCode.CALL_OPTION_NOT_FOUND)
-
-        if (option.store.id != storeId) {
-            throw BusinessException(ErrorCode.UNAUTHORIZED_STORE)
-        }
-
-        callOptionRepository.delete(option)
-    }
+//    @Transactional
+//    fun deleteCallOption(storeId: UUID, optionId: UUID) {
+//        val option = callOptionRepository.findByIdOrNull(optionId)
+//            ?: throw BusinessException(ErrorCode.CALL_OPTION_NOT_FOUND)
+//
+//        if (option.store.id != storeId) {
+//            throw BusinessException(ErrorCode.UNAUTHORIZED_STORE)
+//        }
+//
+//        callOptionRepository.delete(option)
+//    }
 
 
     // ---- POS 전용 로직 -----
-    @Transactional
-    fun completeCall(requestId: UUID) {
-        val request = callRequestRepository.findByIdOrNull(requestId)
-            ?: throw BusinessException(ErrorCode.CALL_REQUEST_NOT_FOUND)
-
-        if (request.status == CallStatus.COMPLETED) return
-
-        request.complete()
-
-        eventPublisher.publishEvent(
-            CustomerCallResolvedEvent(
-                storeId = request.table.store.id!!,
-                requestId = request.id!!,
-                tableNumber = request.table.tableNumber
-            )
-        )
-    }
+//    @Transactional
+//    fun completeCall(storeId: UUID, requestId: UUID) {
+//        val request = callRequestRepository.findByIdOrNull(requestId)
+//            ?: throw BusinessException(ErrorCode.CALL_REQUEST_NOT_FOUND)
+//        val store = storeRepository.findByIdOrNull(storeId)
+//            ?: throw BusinessException(ErrorCode.STORE_NOT_FOUND)
+//
+//        if (request.status == CallStatus.COMPLETED) return
+//
+//        request.complete()
+//
+//
+//        eventPublisher.publishEvent(
+//            CustomerCallResolvedEvent(
+//                requestId = requestId,
+//                storeId = store.id!!,
+//                sessionId = request.table
+//            )
+//        )
+//    }
 
     // --- Customer 전용 로직 ---
 
-    fun getAvailableOptions(storeId: UUID): List<CustomerCallOptionResponse> {
-        return callOptionRepository.findAllByStoreIdAndIsActiveTrue(storeId)
-            .map { CustomerCallOptionResponse(it.id!!, it.name) }
-    }
+//    fun getAvailableOptions(storeId: UUID): List<CustomerCallOptionResponse> {
+//        return callOptionRepository.findAllByStoreIdAndIsActiveTrue(storeId)
+//            .map { CustomerCallOptionResponse(it.id!!, it.name) }
+//    }
 
-    @Transactional
-    fun makeCall(request: CustomerCallCreateRequest) {
-        val table = storeTableRepository.findByIdOrNull(request.tableId)
-            ?: throw BusinessException(ErrorCode.TABLE_NOT_FOUND)
+//    @Transactional
+//    fun makeCall(request: CustomerCallCreateRequest) {
+//        val table = storeTableRepository.findByIdOrNull(request.tableId)
+//            ?: throw BusinessException(ErrorCode.TABLE_NOT_FOUND)
+//
+//        val option = callOptionRepository.findByIdOrNull(request.optionId)
+//            ?: throw BusinessException(ErrorCode.CALL_OPTION_NOT_FOUND)
+//
+//        val callRequest = CallRequest(
+//            table = table,
+//            callOption = option,
+//            status = CallStatus.PENDING,
+//        )
+//        val savedRequest = callRequestRepository.save(callRequest)
+//
+//        eventPublisher.publishEvent(
+//            CustomerCallEvent(
+//                storeId = table.store.id!!,
+//                tableId = table.id!!,
+//                requestId = savedRequest.id!!,
+//                tableNumber = table.tableNumber,
+//                optionName = option.name,
+//                callStatus = savedRequest.status,
+//                createdAt = savedRequest.createdAt
+//            )
+//        )
+//    }
 
-        val option = callOptionRepository.findByIdOrNull(request.optionId)
-            ?: throw BusinessException(ErrorCode.CALL_OPTION_NOT_FOUND)
-
-        val callRequest = CallRequest(
-            table = table,
-            callOption = option,
-            status = CallStatus.PENDING,
-        )
-        val savedRequest = callRequestRepository.save(callRequest)
-
-        eventPublisher.publishEvent(
-            CustomerCallEvent(
-                storeId = table.store.id!!,
-                requestId = savedRequest.id!!,
-                tableNumber = table.tableNumber,
-                optionName = option.name,
-                callStatus = savedRequest.status,
-                createdAt = savedRequest.createdAt
-                // status = "OPEN"은 default 사용
-            )
-        )
-    }
-
-    private fun CallRequest.toHallResponse() = HallCallRequestResponse(
-        id = this.id!!,
-        tableNumber = this.table.tableNumber,
-        optionName = this.callOption.name,
-        status = this.status,
-        createdAt = this.createdAt
-    )
+//    private fun CallRequest.toHallResponse() = HallCallRequestResponse(
+//        id = this.id!!,
+//        tableNumber = this.table.tableNumber,
+//        optionName = this.callOption.name,
+//        status = this.status,
+//        createdAt = this.createdAt
+//    )
 
 
 }

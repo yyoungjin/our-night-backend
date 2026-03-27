@@ -18,23 +18,24 @@ class HallCallController(
     val callService: CallService
 ) {
 
-    // 직원이 호출 완료 처리
-    @PatchMapping("/{callRequestId}/complete")
-    fun completeCall(
-        @PathVariable callRequestId: UUID
-    ): ResponseEntity<Unit> {
-        callService.completeCall(callRequestId)
-        return ResponseEntity.noContent().build()
-    }
-
-    // ---- 운영시 ----
-    // 현재 들어와 있는 모든 호출 목록 조회
-    @GetMapping("/pending-calls")
-    fun getActiveCallRequests(
-        @PathVariable storeId: UUID
-    ): ResponseEntity<List<HallCallRequestResponse>> {
-        val result = callService.getActiveCallRequests(storeId)
-        return ResponseEntity.ok(result)
-    }
+//    // 직원이 호출 완료 처리
+//    @PatchMapping("/{callRequestId}/complete")
+//    fun completeCall(
+//        @PathVariable("storeId") storeId: UUID,
+//        @PathVariable callRequestId: UUID
+//    ): ResponseEntity<Unit> {
+//        callService.completeCall(storeId, callRequestId)
+//        return ResponseEntity.noContent().build()
+//    }
+//
+//    // ---- 운영시 ----
+//    // 현재 들어와 있는 모든 호출 목록 조회
+//    @GetMapping("/pending-calls")
+//    fun getActiveCallRequests(
+//        @PathVariable storeId: UUID
+//    ): ResponseEntity<List<HallCallRequestResponse>> {
+//        val result = callService.getActiveCallRequests(storeId)
+//        return ResponseEntity.ok(result)
+//    }
 
 }

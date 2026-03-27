@@ -10,7 +10,6 @@ import java.time.LocalDateTime
 import java.util.UUID
 
 enum class OrderItemChangeType {
-	INCREASED,   // 추가 주문
 	DECREASED,   // 일부 감소
 	CANCELED     // 전량 취소
 }

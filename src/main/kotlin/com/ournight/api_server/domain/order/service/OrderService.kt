@@ -7,7 +7,6 @@ import com.ournight.api_server.api.pos.dto.HallServingResponse
 import com.ournight.api_server.api.pos.dto.OrderCancelRequest
 import com.ournight.api_server.api.pos.dto.OrderItemCancelRequest
 import com.ournight.api_server.api.pos.dto.OrderItemDecreaseRequest
-import com.ournight.api_server.api.pos.dto.OrderItemIncreaseRequest
 import com.ournight.api_server.api.pos.dto.OrderRoundResponse
 import com.ournight.api_server.domain.order.model.CartItem
 import com.ournight.api_server.domain.order.model.OrderCursor
@@ -57,7 +56,7 @@ class OrderService(
 
     // command
     fun notifyPaymentComplete(orderId: UUID, userId: UUID) =
-        command.notifyPaymentComplete(orderId, userId)
+        command.notifyPaymentComplete(orderId)
 
     fun confirmOrder(orderId: UUID) =
         command.confirmOrder(orderId)
@@ -67,9 +66,6 @@ class OrderService(
 
     fun completeServingItem(orderItemId: UUID) =
         command.completeServingItem(orderItemId)
-
-//    fun addOrderItem(orderId: UUID, request: OrderItemIncreaseRequest) =
-//        command.addOrderItem(orderId, request)
 
     fun decreaseOrderItem(orderItemId: UUID, request: OrderItemDecreaseRequest) =
         command.decreaseOrderItem(orderItemId, request)

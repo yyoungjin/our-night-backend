@@ -6,6 +6,7 @@ import com.ournight.api_server.domain.order.domain.QOrder.order
 import com.ournight.api_server.domain.order.domain.QOrderItem.orderItem
 import com.ournight.api_server.domain.order.model.OrderCursor
 import com.ournight.api_server.domain.order.model.OrderStatus
+import com.ournight.api_server.domain.order.view.ActiveTableOrderRow
 import com.ournight.api_server.domain.session.model.QTableSession.tableSession
 import com.ournight.api_server.domain.session.model.SessionStatus
 import com.ournight.api_server.domain.store.domain.QStoreMenu.storeMenu
@@ -107,12 +108,81 @@ interface OrderRepository : JpaRepository<Order, UUID>, OrderRepositoryCustom {
         select distinct o
         from Order o
         left join fetch o.orderItems oi
+        left join fetch oi.menu m
         where o.session.id = :sessionId
         order by o.sessionOrderSequence desc 
     """)
     fun findWithItemsBySessionId(sessionId: UUID): List<Order>
 
     fun existsOpenOrderBySessionId(sessionId: UUID): Boolean
+
+    @Query("""
+        select o
+        from Order o
+        join fetch o.session s
+        where s.id in :sessionIds
+    """)
+    fun findBySessionIds(@Param("sessionIds") sessionIds: List<UUID>): List<Order>
+
+
+    @Query("""
+        select new com.ournight.api_server.domain.order.view.ActiveTableOrderRow(
+            t.id,
+            t.tableNumber,
+            s.id,
+            o.id,
+            o.status,
+            o.totalAmount,
+            o.orderedAt,
+            o.sessionOrderSequence
+        )
+        from Order o
+        join o.session s
+        join s.table t
+        where t.store.id = :storeId
+          and s.status in :sessionStatuses
+          and o.orderedAt >= :from
+          and o.orderedAt < :to
+        order by t.tableNumber asc, o.orderedAt asc, o.id asc
+    """)
+    fun findActiveTableOrderRows(
+        @Param("storeId") storeId: UUID,
+        @Param("from") from: LocalDateTime,
+        @Param("to") to: LocalDateTime,
+        @Param("sessionStatuses") sessionStatuses: List<SessionStatus>
+    ): List<ActiveTableOrderRow>
+
+
+    @Query("""
+        select case when count(o) > 0 then true else false end
+        from Order o
+        where o.session.id = :sessionId
+          and o.status = com.ournight.api_server.domain.order.model.OrderStatus.CONFIRMED
+    """)
+    fun existsConfirmedOrderBySessionId(@Param("sessionId") sessionId: UUID): Boolean
+
+
+    @Query("""
+        select o
+        from Order o
+        where o.session.id = :sessionId
+          and o.status in :statuses
+    """)
+    fun findBySessionIdAndStatuses(
+        sessionId: UUID,
+        statuses: Collection<OrderStatus>
+    ): List<Order>
+
+    @Query("""
+        select count(o) > 0
+        from Order o
+        where o.session.id = :sessionId
+          and o.status in :statuses
+    """)
+    fun existsBySessionIdAndStatuses(
+        sessionId: UUID,
+        statuses: Collection<OrderStatus>
+    ): Boolean
 }
 
 interface OrderRepositoryCustom {
@@ -132,6 +202,7 @@ interface OrderRepositoryCustom {
         cursor: OrderCursor?,
         limitPlusOne: Int
     ): List<Order>
+
 }
 
 @Repository

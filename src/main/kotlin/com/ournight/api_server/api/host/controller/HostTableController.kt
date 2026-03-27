@@ -37,7 +37,7 @@ class HostTableController(
 
     @GetMapping("/table-zones")
     @CheckStoreOwner
-    fun getZones(
+    fun getStoreTableZones(
         @LoginUser user: User,
         @PathVariable storeId: UUID
     ): ResponseEntity<List<HostStoreTableZoneResponse>> {
@@ -46,14 +46,13 @@ class HostTableController(
         return ResponseEntity.ok(response)
     }
 
-    @GetMapping("/table-zones/with-tables")
+    @GetMapping("/table-zones-with-tables")
     @CheckStoreOwner
-    fun getZonesWithTables(
+    fun getStoreTableZonesWithTables(
         @LoginUser user: User,
         @PathVariable storeId: UUID
     ): ResponseEntity<List<HostStoreTableZoneWithTablesResponse>> {
-        val response = storeTableZoneService.getZonesWithTables(storeId)
-            .map(HostStoreTableMapper::toZoneWithTablesResponse)
+        val response = storeTableService.getStoreTableZonesWithTables(storeId)
         return ResponseEntity.ok(response)
     }
 
@@ -65,10 +64,10 @@ class HostTableController(
         @PathVariable zoneId: UUID
     ): ResponseEntity<List<HostStoreTableResponse>> {
         val response = storeTableService.getStoreTablesByZone(storeId, zoneId)
-            .map(HostStoreTableMapper::toResponse)
-
         return ResponseEntity.ok(response)
     }
+
+
 
     @PutMapping("/table-zones/{zoneId}")
     @CheckStoreOwner

@@ -29,7 +29,7 @@ class CustomerPassController(
         @PathVariable slotId: UUID,
         @RequestBody @Valid request: ActivatePassRequest
     ): CustomerPassResponse {
-        val passView = passService.activatePass(
+        val passView = passService.issueAndActivatePass(
             userId = user.id!!,
             slotId = slotId,
             inputCode = request.code

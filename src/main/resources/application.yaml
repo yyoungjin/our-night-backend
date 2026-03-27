@@ -12,6 +12,7 @@ spring:
     driver-class-name: org.postgresql.Driver
   # 2. JPA (ORM) 설정
   jpa:
+    open-in-view: false # 필수! 없으면 SSE 연결시 connectionpool고갈됨
     hibernate:
       ddl-auto: create-drop
     properties:

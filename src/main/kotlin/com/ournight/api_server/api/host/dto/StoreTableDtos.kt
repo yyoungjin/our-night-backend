@@ -1,6 +1,7 @@
 package com.ournight.api_server.api.host.dto
 
 import com.fasterxml.jackson.annotation.JsonProperty
+import java.math.BigDecimal
 import java.util.UUID
 
 data class SaveStoreTableLayoutRequest(
@@ -21,15 +22,22 @@ data class HostStoreTableResponse(
 	val tableNumber: Int,
 	val capacity: Int,
 	val status: String,
-	val qrLink: String?,
 	val zoneId: UUID?,
 	val zoneName: String?,
 	@get:JsonProperty("xPosition")
 	val xPosition: Double,
 	@get:JsonProperty("yPosition")
-	val yPosition: Double
+	val yPosition: Double,
+	val activeSession: HostActiveTableSessionSummaryResponse? = null,
 )
 
+data class HostActiveTableSessionSummaryResponse(
+	val sessionId: UUID,
+	val servedOrderCount: Int,
+	val confirmedOrderCount: Int,
+	val remainingMinutes: Long?,
+	val totalAmount: BigDecimal
+)
 
 
 data class HostStoreTableDetailResponse(

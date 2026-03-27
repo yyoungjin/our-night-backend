@@ -26,57 +26,6 @@ class StoreTableZoneService(
             .map { it.toView() }
     }
 
-    fun getZonesWithTables(storeId: UUID): List<StoreTableZoneWithTablesView> {
-        val zones = storeTableZoneRepository.findByStoreIdOrderByDisplayOrderAsc(storeId)
-        val tables = storeTableRepository.findByStoreIdOrderByTableNumberAsc(storeId)
-
-        val grouped = tables.groupBy { it.zone?.id }
-
-        val zoneViews = zones.map { zone ->
-            StoreTableZoneWithTablesView(
-                zoneId = zone.id,
-                zoneName = zone.name,
-                displayOrder = zone.displayOrder,
-                tables = grouped[zone.id].orEmpty().map {
-                    StoreTableView(
-                        id = it.id!!,
-                        tableNumber = it.tableNumber,
-                        xPosition = it.xPosition,
-                        yPosition = it.yPosition,
-                        capacity = it.capacity,
-                        status = it.status.name,
-                        qrLink = it.qrLink,
-                        zoneId = it.zone?.id,
-                        zoneName = it.zone?.name,
-                    )
-                }
-            )
-        }
-
-        val unassignedTables = grouped[null].orEmpty()
-        return if (unassignedTables.isEmpty()) {
-            zoneViews
-        } else {
-            zoneViews + StoreTableZoneWithTablesView(
-                zoneId = null,
-                zoneName = "미배정",
-                displayOrder = Int.MAX_VALUE,
-                tables = unassignedTables.map {
-                    StoreTableView(
-                        id = it.id!!,
-                        tableNumber = it.tableNumber,
-                        xPosition = it.xPosition,
-                        yPosition = it.yPosition,
-                        capacity = it.capacity,
-                        status = it.status.name,
-                        qrLink = it.qrLink,
-                        zoneId = null,
-                        zoneName = null,
-                    )
-                }
-            )
-        }
-    }
 
     @Transactional
     fun createZone(command: CreateStoreTableZoneCommand): StoreTableZoneView {

@@ -98,25 +98,32 @@ class OrderQueryService(
         val pageOrders = if (hasNext) fetched.take(limit) else fetched
 
         val orderIds = pageOrders.mapNotNull { it.id }
-        val orderItems = orderRepository.findItemsByOrderIds(orderIds)
+        val orderItems = orderItemRepository.findKitchenItemsByOrderIds(orderIds)
         val itemsByOrderId = orderItems.groupBy { it.order.id!! }
 
-        val cards = pageOrders.map { o ->
+        val cards = pageOrders.mapNotNull { o ->
             val oid = o.id!!
+            val kitchenItems = itemsByOrderId[oid].orEmpty().map { oi ->
+                KitchenOrderItem(
+                    orderItemId = oi.id!!,
+                    menuId = oi.menu.id!!,
+                    menuName = oi.menu.name,
+                    quantity = oi.quantity,
+                    status = oi.status,
+                    requiresCooking = oi.menu.requiresCooking
+                )
+            }
+
+            if (kitchenItems.isEmpty()) return@mapNotNull null
+
             KitchenOrderCard(
                 orderId = oid,
-                tableNo = o.table.tableNumber,
+                tableId = o.table.id!!,
+                tableNumber = o.table.tableNumber,
                 status = o.status,
                 totalAmount = o.totalAmount,
                 orderedAt = o.orderedAt,
-                items = itemsByOrderId[oid].orEmpty().map { oi ->
-                    KitchenOrderItem(
-                        orderItemId = oi.id!!,
-                        name = oi.name,
-                        quantity = oi.quantity,
-                        status = oi.status
-                    )
-                },
+                items = kitchenItems,
                 tableOrderSequence = o.sessionOrderSequence
             )
         }
@@ -142,6 +149,7 @@ class OrderQueryService(
         return orders.map { order ->
             HallPaymentResponse(
                 orderId = order.id!!,
+                tableId = order.session.table.id!!,
                 tableNumber = order.session.table.tableNumber,
                 totalAmount = order.totalAmount,
                 status = order.status.name
@@ -150,18 +158,22 @@ class OrderQueryService(
     }
 
     fun getServingPendingItems(storeId: UUID): List<HallServingResponse> {
-        val statuses = listOf(OrderItemStatus.READY, OrderItemStatus.COOKED)
-        val items = orderItemRepository.findAllByStoreIdAndStatusIn(storeId, statuses)
-
+        val items = orderItemRepository.findAllServingPending(
+            storeId = storeId,
+            status = OrderItemStatus.COOKED
+        )
         return items.map { item ->
             HallServingResponse(
                 orderId = item.order.id!!,
                 orderItemId = item.id!!,
+                tableId = item.order.session.table.id!!,
+                menuId = item.menu.id!!,
                 menuName = item.name,
                 quantity = item.quantity,
                 tableNumber = item.order.session.table.tableNumber,
                 status = item.status.name,
-                requiresCooking = item.menu.requiresCooking
+                requiresCooking = item.menu.requiresCooking,
+                price = item.price.toInt(),
             )
         }
     }
@@ -191,7 +203,8 @@ class OrderQueryService(
             val oid = o.id!!
             HallOrderCard(
                 orderId = oid,
-                tableNo = o.table.tableNumber,
+                tableId = o.table.id!!,
+                tableNumber = o.table.tableNumber,
                 status = o.status,
                 totalAmount = o.totalAmount,
                 orderedAt = o.orderedAt,
@@ -200,7 +213,8 @@ class OrderQueryService(
                         orderItemId = oi.id!!,
                         name = oi.name,
                         quantity = oi.quantity,
-                        status = oi.status
+                        status = oi.status,
+                        menuId = oi.menu.id!!,
                     )
                 },
                 tableOrderSequence = o.sessionOrderSequence
@@ -234,42 +248,39 @@ class OrderQueryService(
 
         val now = LocalDateTime.now()
 
-        val sessions = tableSessionRepository.findAllActiveSessionsByStoreId(storeId)
-
-        val tableIds = sessions.mapNotNull { it.table.id }.distinct()
-
-        val orders = if (tableIds.isEmpty()) {
-            emptyList()
-        } else {
-            orderRepository.findAllPosOrdersInRangeBySessionStatus(
-                storeId = storeId,
-                from = slot.startTime,
-                to = slot.endTime,
-                sessionStatuses = listOf(SessionStatus.ACTIVE)
-            )
-        }
-
-        val orderIds = orders.mapNotNull { it.id }
-
-        val resolvedIssues = if (orderIds.isEmpty()) emptyList()
-        else issueCaseRepository.findAllByStatusAndOrderIds(IssueCaseStatus.RESOLVED, orderIds)
-
-        val resolvedByOrderId = resolvedIssues.groupBy { it.orderId }
+        val sessions = tableSessionRepository.findAllActiveSessionsWithParticipantsByStoreId(storeId)
 
         val tables = sessions
             .map { it.table }
             .distinctBy { it.id }
 
         val timeByTableId = sessions.associate { session ->
-            session.table.id!! to resolveSessionTime(session, now)
+            session.table.id!! to resolveSessionTimeFromParticipants(session, now)
         }
 
-        return PosOrderViewAssembler.summaryList(
+        val orderRows = orderRepository.findActiveTableOrderRows(
+            storeId = storeId,
+            from = slot.startTime,
+            to = slot.endTime,
+            sessionStatuses = listOf(SessionStatus.ACTIVE)
+        )
+
+        val orderIds = orderRows.map { it.orderId }
+
+        val resolvedIssues = if (orderIds.isEmpty()) {
+            emptyList()
+        } else {
+            issueCaseRepository.findAllByStatusAndOrderIds(IssueCaseStatus.RESOLVED, orderIds)
+        }
+
+        val resolvedByOrderId = resolvedIssues.groupBy { it.orderId }
+
+        return PosOrderViewAssembler.summaryListFromRows(
             storeId = storeId,
             timeSlotId = timeSlotId,
             mode = PosOrderViewModeView.ACTIVE,
             tables = tables,
-            ordersInSlot = orders,
+            orderRows = orderRows,
             resolvedIssuesByOrderId = resolvedByOrderId,
             timeByTableId = timeByTableId
         )
@@ -345,7 +356,7 @@ class OrderQueryService(
     ): List<OrderRoundResponse> {
         validateTableScope(storeId, tableId)
 
-        val currentSession = sessionService.findActiveSessionOrNull(tableId) ?: return emptyList()
+        val currentSession = tableSessionRepository.findActiveSessionBasicByTableId(tableId) ?: return emptyList()
         val orders = orderRepository.findWithItemsBySessionId(currentSession.id!!)
         return orders.map({ order ->
             OrderRoundResponse(
@@ -360,6 +371,7 @@ class OrderQueryService(
                         name = item.name,
                         quantity = item.quantity,
                         price = item.price,
+                        status = item.status,
                     )
                 }
             )
@@ -413,14 +425,14 @@ class OrderQueryService(
 
         val targetSession = when {
             sessionStatuses.contains(SessionStatus.ACTIVE) ->
-                tableSessionRepository.findActiveSessionByTableId(tableId)
+                tableSessionRepository.findActiveSessionWithParticipantsByTableId(tableId)
 
             else ->
                 tableSessionRepository.findSessionsByTableIdAndStatuses(tableId, sessionStatuses)
                     .firstOrNull()
         }
 
-        val time = targetSession?.let { resolveSessionTime(it, LocalDateTime.now()) }
+        val time = targetSession?.let { resolveSessionTimeFromParticipants(it, LocalDateTime.now()) }
 
         return PosOrderViewAssembler.detail(
             storeId = storeId,
@@ -441,8 +453,7 @@ class OrderQueryService(
                     throw BusinessException(ErrorCode.TABLE_NOT_FOUND, "table not in store")
                 }
             }
-
-    private fun resolveSessionTime(
+    private fun resolveSessionTimeFromParticipants(
         session: TableSession,
         now: LocalDateTime
     ): PosSessionTimeView {

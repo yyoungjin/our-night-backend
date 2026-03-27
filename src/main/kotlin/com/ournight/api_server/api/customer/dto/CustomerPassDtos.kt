@@ -8,7 +8,7 @@ import java.util.UUID
 
 data class ActivatePassRequest(
     @field:NotBlank(message = "인증 코드는 필수임")
-    @field:Size(min = 6, max = 6, message = "인증 코드는 6자리여야 함")
+    @field:Size(min = 4, max = 4, message = "인증 코드는 4자리여야 함")
     val code: String
 )
 
