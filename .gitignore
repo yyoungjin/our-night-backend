@@ -8,6 +8,7 @@ build/
 !**/src/test/**/build/
 
 .env
+.env.docker
 .env.local
 .env.*.local
 
