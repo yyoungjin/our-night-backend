@@ -9,11 +9,12 @@ spring:
     multipart:
       max-file-size: 10MB      # 개별 파일 최대 크기
       max-request-size: 50MB  # 전체 요청 최대 크기 (여러 파일 포함)
-  # 1. 데이터베이스 설정 (PostgreSQL)
+  # 1. 데이터베이스 설정 (PostgreSQL) — DB_URL, DB_USERNAME, DB_PASSWORD (.env 등)
   datasource:
-    url: jdbc:postgresql://localhost:5432/postgres
-    username: ${DB_USERNAME}     # docker-compose에서 설정한 ID
-    password: ${DB_PASSWORD}     # docker-compose에서 설정한 PW
+    # 기본 DB명 postgres는 설치 직후 항상 존재. docker-compose의 POSTGRES_DB(ournight_local) 쓰려면 .env에서 DB_URL 지정
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/postgres}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
     driver-class-name: org.postgresql.Driver
   # 2. JPA (ORM) 설정
   jpa:
@@ -24,11 +25,11 @@ spring:
         format_sql: true   # 실행되는 SQL을 예쁘게 보여줌
         show_sql: true     # 실행되는 SQL을 로그에 찍음
     database-platform: org.hibernate.dialect.PostgreSQLDialect
-  # 3. Redis 설정
+  # 3. Redis 설정 — REDIS_HOST, REDIS_PORT (.env 등)
   data:
     redis:
-      host: localhost
-      port: 6379
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
 
 # 로깅 설정 (선택사항)
 logging:
