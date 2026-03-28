@@ -137,7 +137,9 @@ class HostStoreController(
         @PathVariable storeId: UUID,
         @RequestBody request: StoreTimeSlotsReplaceRequest
     ): ResponseEntity<StoreOnboardingCreateResponse> {
-        val commands = request.timeSlots.map { StoreTimeSlotCommand(it.startTime, it.endTime) }
+        val commands = request.timeSlots.map {
+            StoreTimeSlotCommand(slotId = it.slotId, startTime = it.startTime, endTime = it.endTime)
+        }
         val updatedId = storeService.replaceTimeSlots(user, storeId, commands)
         return ResponseEntity.ok(StoreOnboardingCreateResponse(storeId = updatedId))
     }

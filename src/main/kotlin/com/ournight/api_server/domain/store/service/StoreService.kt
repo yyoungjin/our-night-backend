@@ -13,6 +13,8 @@ import com.ournight.api_server.domain.store.view.StoreOperatingUpdateCommand
 import com.ournight.api_server.domain.store.view.StoreOpsUpdateCommand
 import com.ournight.api_server.domain.store.view.StoreTimeSlotCommand
 import com.ournight.api_server.domain.store.view.StoreTimeSlotResult
+import com.ournight.api_server.domain.pass.repository.PassKeyRepository
+import com.ournight.api_server.domain.pass.repository.PassRepository
 import com.ournight.api_server.domain.user.model.User
 import com.ournight.api_server.domain.venue.model.Venue
 import com.ournight.api_server.domain.venue.service.VenueService
@@ -29,6 +31,8 @@ class StoreService(
 	private val storeRepository: StoreRepository,
 	private val storeMenuCategoryRepository: StoreMenuCategoryRepository,
 	private val venueService: VenueService,
+	private val passRepository: PassRepository,
+	private val passKeyRepository: PassKeyRepository,
 ) {
 
 	@Transactional
@@ -123,24 +127,15 @@ class StoreService(
 		
 		command.venueId?.let { store.venue = venueService.getVenue(it) }
 
-		// 운영일시 리스트 수정 (기존 데이터 삭제 후 새로 추가)
+		// 운영일시: slotId 있으면 UPDATE, 없으면 INSERT, 요청에 없는 기존 슬롯은 DELETE(참조 시 거절)
 		command.timeSlots?.let { timeSlots ->
 			require(timeSlots.isNotEmpty()) { "timeSlots must not be empty" }
 			timeSlots.forEach { slot ->
-				require(slot.endTime.isAfter(slot.startTime)) { 
-					"endTime (${slot.endTime}) must be after startTime (${slot.startTime})" 
+				require(slot.endTime.isAfter(slot.startTime)) {
+					"endTime (${slot.endTime}) must be after startTime (${slot.startTime})"
 				}
 			}
-
-			// orphanRemoval = true 이므로 clear() 하면 기존 row 삭제됨
-			store.timeSlots.clear()
-			timeSlots.forEach { slot ->
-				store.timeSlots += StoreTimeSlot(
-					store = store,
-					startTime = slot.startTime,
-					endTime = slot.endTime,
-				)
-			}
+			syncTimeSlots(store, timeSlots)
 		}
 
 		return store.id ?: error("store id is null")
@@ -188,17 +183,56 @@ class StoreService(
 			BusinessException(ErrorCode.STORE_NOT_FOUND)
 		}
 
-		// orphanRemoval = true 이므로 clear() 하면 기존 row 삭제됨
-		store.timeSlots.clear()
-		timeSlots.forEach { slot ->
-			store.timeSlots += StoreTimeSlot(
-				store = store,
-				startTime = slot.startTime,
-				endTime = slot.endTime,
-			)
-		}
+		syncTimeSlots(store, timeSlots)
 
 		return store.id ?: error("store id is null")
+	}
+
+	/**
+	 * - [slotId]가 있으면 해당 행의 start/end만 갱신
+	 * - 없으면 신규 슬롯 추가
+	 * - 기존에 있었는데 요청의 slotId 목록에 없으면 삭제 시도 (pass/pass_key 참조 시 STORE_018)
+	 */
+	private fun syncTimeSlots(store: Store, commands: List<StoreTimeSlotCommand>) {
+		val storeId = store.id ?: error("store id is null")
+
+		val requestedIds = commands.mapNotNull { it.slotId }
+		require(requestedIds.size == requestedIds.toSet().size) { "timeSlots.slotId 중복" }
+
+		val initialSlotIds = store.timeSlots.mapNotNull { it.id }.toSet()
+		val idsToKeep = requestedIds.toSet()
+
+		val currentById = store.timeSlots.mapNotNull { s -> s.id?.let { it to s } }.toMap()
+
+		for (cmd in commands) {
+			if (cmd.slotId != null) {
+				val slot = currentById[cmd.slotId]
+					?: throw BusinessException(ErrorCode.TIMESLOT_INVALID, "존재하지 않는 타임슬롯입니다.")
+				if (slot.store.id != storeId) {
+					throw BusinessException(ErrorCode.TIMESLOT_INVALID, "해당 스토어에 속하지 않는 타임슬롯입니다.")
+				}
+				slot.startTime = cmd.startTime
+				slot.endTime = cmd.endTime
+			} else {
+				store.timeSlots += StoreTimeSlot(
+					store = store,
+					startTime = cmd.startTime,
+					endTime = cmd.endTime,
+				)
+			}
+		}
+
+		val toRemove = store.timeSlots.filter { slot ->
+			val id = slot.id ?: return@filter false
+			id in initialSlotIds && id !in idsToKeep
+		}
+		for (slot in toRemove) {
+			val id = slot.id!!
+			if (passRepository.existsByTimeSlot_Id(id) || passKeyRepository.existsBySlotId(id)) {
+				throw BusinessException(ErrorCode.TIMESLOT_REFERENCED)
+			}
+		}
+		toRemove.forEach { store.timeSlots.remove(it) }
 	}
 
 	fun getMyStores(user: User): List<Store> {
@@ -210,7 +244,9 @@ class StoreService(
 	}
 
 	fun getStoreById(storeId: UUID): Store? {
-		return storeRepository.findById(storeId).orElse(null)
+		val store = storeRepository.findById(storeId).orElse(null) ?: return null
+		store.timeSlots.toList() // lazy 초기화 (컨트롤러에서 timeSlots 사용)
+		return store
 	}
 
 	@Transactional

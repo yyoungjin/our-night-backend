@@ -1,6 +1,7 @@
 package com.ournight.api_server.api.customer.controller
 
 import com.ournight.api_server.api.customer.dto.CustomerStoreDetailResponse
+import com.ournight.api_server.api.customer.dto.CustomerStoreTimeSlotResponse
 import com.ournight.api_server.api.customer.dto.CustomerStoreMenuCategoryResponse
 import com.ournight.api_server.api.customer.dto.CustomerStoreSummaryResponse
 import com.ournight.api_server.domain.store.application.StoreMenuService
@@ -55,6 +56,16 @@ class CustomerStoreController(
         // 만약 비활성화된 가게라면 404 처리할 수도 있음
         if (!store.isActive) return ResponseEntity.notFound().build()
 
+        val timeSlots = store.timeSlots
+            .sortedBy { it.startTime }
+            .map {
+                CustomerStoreTimeSlotResponse(
+                    slotId = it.id!!,
+                    startTime = it.startTime,
+                    endTime = it.endTime,
+                )
+            }
+
         val response = CustomerStoreDetailResponse(
             id = store.id!!,
             name = store.name,
@@ -64,7 +75,8 @@ class CustomerStoreController(
             accountNumber = store.accountNumber,
             entranceFee = store.entranceFee,
             notices = store.notices.toList(),
-            imageUrls = store.mainImageUrls.toList()
+            imageUrls = store.mainImageUrls.toList(),
+            timeSlots = timeSlots,
         )
         return ResponseEntity.ok(response)
     }

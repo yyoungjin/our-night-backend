@@ -34,10 +34,14 @@ enum class ErrorCode(
 	ACTIVE_TIME_SLOT_NOT_FOUND(HttpStatus.NOT_FOUND, "STORE_015", "현재 시간에 해당하는 time slot이 없어요."),
 	MULTIPLE_ACTIVE_TIME_SLOTS(HttpStatus.UNAUTHORIZED, "STORE_016", "겹치는 timeslot이 존재해요. 고치세요"),
 	STORE_HOST_NOT_FOUND(HttpStatus.NOT_FOUND, "STORE_017", "해당 주점의 호스트가 정의되지 않았습니다. 로직 점검 필요."),
+	TIMESLOT_REFERENCED(HttpStatus.CONFLICT, "STORE_018", "패스 또는 입장 코드가 연결된 타임슬롯은 삭제할 수 없습니다."),
 
 	// pass
 	PASS_NOT_FOUND(HttpStatus.NOT_FOUND, "PASS_001", "pass가 없습니다."),
 	PASS_NOT_ORDERABLE(HttpStatus.UNAUTHORIZED, "PASS_002", "pass를 사용할 수 없습니다(Inactive or time over)"),
+	PASS_KEY_NOT_FOUND(HttpStatus.NOT_FOUND, "PASS_003", "해당 타임슬롯에 설정된 입장 코드가 없습니다."),
+	PASS_CODE_MISMATCH(HttpStatus.BAD_REQUEST, "PASS_004", "입장 코드가 일치하지 않습니다."),
+	PASS_INVALID_STATE(HttpStatus.BAD_REQUEST, "PASS_005", "패스를 활성화할 수 없는 상태입니다."),
 
 	// table & session
 	ACTIVE_SESSION_NOT_FOUND(HttpStatus.NOT_FOUND, "SESSION_001", "활성화된 세션이 없습니다."),

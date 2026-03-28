@@ -6,6 +6,8 @@ import java.time.LocalDateTime
 import java.util.UUID
 
 data class StoreTimeSlotCommand(
+    /** 기존 슬롯 수정 시 조회 응답의 slotId. 없으면 신규 추가 */
+    val slotId: UUID? = null,
     val startTime: LocalDateTime,
     val endTime: LocalDateTime,
 )
