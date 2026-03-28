@@ -21,5 +21,6 @@ data class CustomerStoreDetailResponse(
     val address: String?,       // 상세 주소 (venue가 없을 수 있음)
     val bankName: String?,      // 계좌 정보 
     val accountNumber: String?, // 계좌 번호
-    val notices: List<String>
+    val notices: List<String>,
+    val imageUrls: List<String>, // 가게 대표/추가 사진 URL 목록
 )

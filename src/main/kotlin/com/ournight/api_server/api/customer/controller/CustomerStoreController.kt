@@ -62,7 +62,8 @@ class CustomerStoreController(
             address = store.venue?.address, // venue가 null일 수 있음
             bankName = store.bankName,
             accountNumber = store.accountNumber,
-            notices = store.notices.toList()
+            notices = store.notices.toList(),
+            imageUrls = store.mainImageUrls.toList()
         )
         return ResponseEntity.ok(response)
     }
