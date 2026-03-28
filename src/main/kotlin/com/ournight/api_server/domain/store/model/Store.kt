@@ -7,6 +7,7 @@ import com.ournight.api_server.domain.venue.model.Venue
 import jakarta.persistence.*
 import jakarta.persistence.AttributeConverter
 import jakarta.persistence.Converter
+import java.math.BigDecimal
 import java.util.UUID
 
 enum class StoreType(val value: String) {
@@ -68,6 +69,10 @@ class Store(
 
 	@Column(name = "account_number", length = 50)
 	var accountNumber: String = "",
+
+	/** 입장료(원). 미설정 시 null */
+	@Column(name = "entrance_fee", precision = 12, scale = 0)
+	var entranceFee: BigDecimal? = null,
 
 	@Column(name = "is_active", nullable = false)
 	var isActive: Boolean = true,

@@ -95,6 +95,7 @@ class StoreService(
 				},
 			bankName = store.bankName,
 			accountNumber = store.accountNumber,
+			entranceFee = store.entranceFee,
 			timeLimit = store.timeLimit,
 			notices = store.notices.toList(),
 		)
@@ -153,6 +154,7 @@ class StoreService(
 
 		command.bankName?.let { store.bankName = it }
 		command.accountNumber?.let { store.accountNumber = it }
+		command.entranceFee?.let { store.entranceFee = it }
 		command.timeLimit?.let { store.timeLimit = it }
 		command.notice?.let { store.notices = it.toMutableList() }
 
@@ -169,6 +171,7 @@ class StoreService(
 		command.notice?.let { store.notices = it.toMutableList() }
 		command.bankName?.let { store.bankName = it }
 		command.accountNumber?.let { store.accountNumber = it }
+		command.entranceFee?.let { store.entranceFee = it }
 		command.timeLimit?.let { store.timeLimit = it }
 
 		return store.id ?: error("store id is null")

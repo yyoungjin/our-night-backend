@@ -2,6 +2,7 @@ package com.ournight.api_server.api.host.dto
 
 import com.fasterxml.jackson.annotation.JsonFormat
 import com.ournight.api_server.domain.store.domain.StoreType
+import java.math.BigDecimal
 import java.time.LocalDateTime
 import java.util.UUID
 
@@ -69,6 +70,7 @@ data class StoreDetailResponse(
 
 	val bankName: String,
 	val accountNumber: String,
+	val entranceFee: BigDecimal?,
 	val timeLimit: Int,
 	val notices: List<String>,
 )
@@ -85,6 +87,7 @@ data class StoreBasicUpdateRequest(
 data class StoreOpsUpdateRequest(
 	val bankName: String? = null,
 	val accountNumber: String? = null,
+	val entranceFee: BigDecimal? = null,
 	val timeLimit: Int? = null,
 	val notice: List<String>? = null,
 )
@@ -94,6 +97,7 @@ data class StoreOperatingUpdateRequest(
 	val notice: List<String>? = null,
 	val bankName: String? = null,
 	val accountNumber: String? = null,
+	val entranceFee: BigDecimal? = null,
 	val timeLimit: Int? = null,
 )
 

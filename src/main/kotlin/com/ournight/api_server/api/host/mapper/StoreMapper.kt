@@ -27,6 +27,7 @@ object HostStoreMapper {
         StoreOpsUpdateCommand(
             bankName = dto.bankName,
             accountNumber = dto.accountNumber,
+            entranceFee = dto.entranceFee,
             timeLimit = dto.timeLimit,
             notice = dto.notice,
         )
@@ -37,6 +38,7 @@ object HostStoreMapper {
             notice = dto.notice,
             bankName = dto.bankName,
             accountNumber = dto.accountNumber,
+            entranceFee = dto.entranceFee,
             timeLimit = dto.timeLimit,
         )
 
@@ -60,6 +62,7 @@ object HostStoreMapper {
             },
             bankName = result.bankName,
             accountNumber = result.accountNumber,
+            entranceFee = result.entranceFee,
             timeLimit = result.timeLimit,
             notices = result.notices,
         )

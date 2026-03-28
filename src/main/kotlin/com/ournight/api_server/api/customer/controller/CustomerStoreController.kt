@@ -62,6 +62,7 @@ class CustomerStoreController(
             address = store.venue?.address, // venue가 null일 수 있음
             bankName = store.bankName,
             accountNumber = store.accountNumber,
+            entranceFee = store.entranceFee,
             notices = store.notices.toList(),
             imageUrls = store.mainImageUrls.toList()
         )
