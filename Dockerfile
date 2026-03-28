@@ -1,8 +1,9 @@
 # 1단계: 빌더
-FROM eclipse-temurin:21-jdk-alpine AS builder
+# Alpine(musl)+aarch64에서 Gradle libnative-platform-file-events SIGSEGV가 나므로 glibc 기반 JDK 사용
+FROM eclipse-temurin:21-jdk AS builder
 WORKDIR /build
 COPY . .
-RUN chmod +x ./gradlew && ./gradlew bootJar -x test
+RUN chmod +x ./gradlew && ./gradlew --no-daemon bootJar -x test
 
 # 2단계: Jar 분해 (레이어 추출)
 FROM eclipse-temurin:21-jre-alpine AS extractor

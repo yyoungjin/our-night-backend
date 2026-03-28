@@ -1,0 +1,31 @@
+# AWS ECR / Docker — 환경에 맞게 덮어쓰기: make ECR_REPO=... IMAGE_TAG=...
+AWS_REGION      ?= ap-northeast-2
+AWS_ACCOUNT_ID  ?= 000000000001
+# 로컬 빌드 태그와 ECR 리포지토리 이름은 별개 (ECR에는 보통 서비스명으로 생성)
+ECR_REPO        ?= ournight-api-server
+LOCAL_IMAGE     ?= my-spring-app
+IMAGE_TAG       ?= latest
+
+ECR_REGISTRY := $(AWS_ACCOUNT_ID).dkr.ecr.$(AWS_REGION).amazonaws.com
+ECR_IMAGE    := $(ECR_REGISTRY)/$(ECR_REPO):$(IMAGE_TAG)
+
+.PHONY: ecr-login docker-build docker-tag ecr-push ecr-release
+
+# 1. ECR 로그인 (AWS CLI 자격 증명 → Docker)
+ecr-login:
+	aws ecr get-login-password --region $(AWS_REGION) | docker login --username AWS --password-stdin $(ECR_REGISTRY)
+
+# 2. 로컬 이미지 빌드 (Dockerfile 기준 현재 디렉터리)
+docker-build:
+	docker build -t $(LOCAL_IMAGE):$(IMAGE_TAG) .
+
+# 3. ECR 주소로 태그
+docker-tag:
+	docker tag $(LOCAL_IMAGE):$(IMAGE_TAG) $(ECR_IMAGE)
+
+# 4. ECR로 푸시
+ecr-push:
+	docker push $(ECR_IMAGE)
+
+# 전체: 로그인 → 빌드 → 태그 → 푸시
+ecr-release: ecr-login docker-build docker-tag ecr-push
