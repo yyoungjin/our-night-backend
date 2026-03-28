@@ -5,6 +5,7 @@ import com.ournight.api_server.global.jwt.MockAuthFilter
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.context.annotation.Profile
+import org.springframework.http.HttpMethod
 import org.springframework.security.config.annotation.web.builders.HttpSecurity
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity
 import org.springframework.security.config.http.SessionCreationPolicy
@@ -31,6 +32,7 @@ class SecurityConfig(
             it.requestMatchers("/api/auth/**").permitAll()
             it.requestMatchers("/api/notifications/pos/subscribe").permitAll()
             it.requestMatchers("/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**").permitAll()
+            it.requestMatchers(HttpMethod.GET, "/api/admin/users/bootstrap-kakao-admin").permitAll()
             it.anyRequest().authenticated()
         }.addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter::class.java)
 
