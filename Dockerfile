@@ -1,1 +1,24 @@
- 
+# 1단계: 빌더
+FROM eclipse-temurin:21-jdk-alpine AS builder
+WORKDIR /build
+COPY . .
+RUN chmod +x ./gradlew && ./gradlew bootJar -x test
+
+# 2단계: Jar 분해 (레이어 추출)
+FROM eclipse-temurin:21-jre-alpine AS extractor
+WORKDIR /build
+COPY --from=builder /build/build/libs/*.jar app.jar
+RUN java -Djarmode=layertools -jar app.jar extract
+
+# 3단계: 최종 실행 이미지
+FROM eclipse-temurin:21-jre-alpine
+WORKDIR /app
+
+COPY --from=extractor /build/dependencies/ ./
+COPY --from=extractor /build/spring-boot-loader/ ./
+COPY --from=extractor /build/snapshot-dependencies/ ./
+COPY --from=extractor /build/application/ ./
+
+EXPOSE 8080
+
+ENTRYPOINT ["java", "org.springframework.boot.loader.launch.JarLauncher"]
