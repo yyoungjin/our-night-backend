@@ -28,6 +28,23 @@ class CallOption(
 
     var isActive: Boolean = true // Host가 잠시 숨길 수 있도록
 ) {
+
+    companion object {
+        private val ONBOARDING_DEFAULT_NAMES = listOf(
+            "물 주세요",
+            "티슈 주세요",
+            "수저 주세요",
+            "잔 주세요",
+            "다른 요청사항이 있어요",
+        )
+
+        /** 스토어 온보딩 시 자동 생성되는 기본 호출 옵션(전부 활성) */
+        fun onboardingDefaultsFor(store: Store): List<CallOption> =
+            ONBOARDING_DEFAULT_NAMES.map { name ->
+                CallOption(store = store, name = name, isActive = true)
+            }
+    }
+
     fun update(name: String, isActive: Boolean) {
         this.name = name
         this.isActive = isActive

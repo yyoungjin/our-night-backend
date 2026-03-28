@@ -1,5 +1,7 @@
 package com.ournight.api_server.domain.store.application
 
+import com.ournight.api_server.domain.call.model.CallOption
+import com.ournight.api_server.domain.call.repository.CallOptionRepository
 import com.ournight.api_server.domain.store.dao.StoreRepository
 import com.ournight.api_server.domain.store.domain.Store
 import com.ournight.api_server.domain.store.model.StoreTimeSlot
@@ -33,6 +35,7 @@ class StoreService(
 	private val venueService: VenueService,
 	private val passRepository: PassRepository,
 	private val passKeyRepository: PassKeyRepository,
+	private val callOptionRepository: CallOptionRepository,
 ) {
 
 	@Transactional
@@ -73,6 +76,7 @@ class StoreService(
 				StoreMenuCategory(name = "음료/주류", sequence = 3, store = saved),
 			)
 		)
+		callOptionRepository.saveAll(CallOption.onboardingDefaultsFor(saved))
 		return StoreOnboardingCreateResult(storeId = saved.id ?: error("saved store id is null"))
 	}
 
