@@ -29,6 +29,7 @@ class SecurityConfig(
         }
 
         http.authorizeHttpRequests {
+            it.requestMatchers(HttpMethod.GET, "/", "/api/health").permitAll()
             it.requestMatchers("/api/auth/**").permitAll()
             it.requestMatchers("/api/notifications/pos/subscribe").permitAll()
             it.requestMatchers("/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**").permitAll()

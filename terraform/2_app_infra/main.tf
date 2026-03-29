@@ -125,7 +125,7 @@ resource "aws_lb_target_group" "api_tg" {
   port     = 8080
   protocol = "HTTP"
   vpc_id   = local.vpc_id
-  health_check { path = "/" } # 나중에 서버 띄우면 헬스체크용 경로 맞춰주기
+  health_check { path = "/api/health" }
 }
 
 resource "aws_lb_target_group_attachment" "api_attach" {

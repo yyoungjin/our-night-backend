@@ -9,6 +9,7 @@ build/
 
 .env
 .env.docker
+.env.alpha
 .env.local
 .env.*.local
 
