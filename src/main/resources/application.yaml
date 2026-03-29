@@ -43,7 +43,7 @@ jwt:
 
 kakao:
   client-id: ${KAKAO_CLIENT_ID}
-  redirect-uri: "http://localhost:3000/auth/callback"
+  redirect-uri: ${KAKAO_REDIRECT_URI:http://localhost:3000/auth/callback}
   client-secret: ${KAKAO_CLIENT_SECRET}
 
 app:
