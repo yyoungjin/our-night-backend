@@ -21,3 +21,12 @@ resource "aws_s3_bucket" "image_bucket_test" {
     Env     = "dev"
   }
 }
+
+resource "aws_s3_bucket" "image_bucket_alpha_runtime" {
+  bucket = "ournight-s3-alpha-runtime"
+
+  tags = {
+    Project = "OurNight"
+    Env     = "alpha-runtime"
+  }
+}
