@@ -4,6 +4,12 @@ provider "aws" {
   region = "ap-northeast-2"
 }
 
+# CloudFront 커스텀 도메인용 ACM은 us-east-1 에만 생성 가능
+provider "aws" {
+  alias  = "us_east_1"
+  region = "us-east-1"
+}
+
 # ---------------------------------------------------
 # 1. VPC
 # ---------------------------------------------------
