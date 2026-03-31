@@ -16,10 +16,14 @@ enum class ErrorCode(
 	// 무결성
 	DATA_INTEGRITY_VIOLATION(HttpStatus.CONFLICT, "DB_001", "데이터 무결성 위반"),
 
+	// 유저
+	USER_NOT_FOUND(HttpStatus.NOT_FOUND, "USER_001", "유저가 없습니다."),
+
 	// 스토어
 	INCORRECT_HOST_FORBIDDEN(HttpStatus.FORBIDDEN, "STORE_001", "당신은 이 팝업주점의 주인이 아닙니다."),
 	DUPLICATE_TABLE_NUMBER(HttpStatus.CONFLICT, "STORE_002", "이미 등록된 테이블 번호입니다."),
 	STORE_NOT_FOUND(HttpStatus.NOT_FOUND, "STORE_003", "존재하지 않는 스토어입니다."),
+	DUPLICATE_STORE_NAME(HttpStatus.CONFLICT, "STORE_004", "이미 같은 이름의 상점이 존재합니다."),
 	CATEGORY_STORE_MISMATCH(HttpStatus.BAD_REQUEST, "STORE_005", "해당 카테고리는 이 스토어에 속하지 않습니다."),
 	TABLE_NOT_FOUND(HttpStatus.NOT_FOUND, "STORE_006", "존재하지 않는 테이블입니다."),
 	UNAUTHORIZED_STORE(HttpStatus.UNAUTHORIZED, "STORE_007", "다른 스토어 입니다."),
@@ -33,10 +37,14 @@ enum class ErrorCode(
 	ACTIVE_TIME_SLOT_NOT_FOUND(HttpStatus.NOT_FOUND, "STORE_015", "현재 시간에 해당하는 time slot이 없어요."),
 	MULTIPLE_ACTIVE_TIME_SLOTS(HttpStatus.UNAUTHORIZED, "STORE_016", "겹치는 timeslot이 존재해요. 고치세요"),
 	STORE_HOST_NOT_FOUND(HttpStatus.NOT_FOUND, "STORE_017", "해당 주점의 호스트가 정의되지 않았습니다. 로직 점검 필요."),
+	TIMESLOT_REFERENCED(HttpStatus.CONFLICT, "STORE_018", "패스 또는 입장 코드가 연결된 타임슬롯은 삭제할 수 없습니다."),
 
 	// pass
-	PASS_NOT_FOUND(HttpStatus.NOT_FOUND, "PASS_001", "pass가 없습니다."),
+	PASS_NOT_FOUND(HttpStatus.NOT_FOUND, "PASS_001", "입장권이 존재하지 않아요. 스탭에게 문의해주세요!"),
 	PASS_NOT_ORDERABLE(HttpStatus.UNAUTHORIZED, "PASS_002", "pass를 사용할 수 없습니다(Inactive or time over)"),
+	PASS_KEY_NOT_FOUND(HttpStatus.NOT_FOUND, "PASS_003", "해당 타임슬롯에 설정된 입장 코드가 없습니다."),
+	PASS_CODE_MISMATCH(HttpStatus.BAD_REQUEST, "PASS_004", "입장 코드가 일치하지 않습니다."),
+	PASS_INVALID_STATE(HttpStatus.BAD_REQUEST, "PASS_005", "패스를 활성화할 수 없는 상태입니다."),
 
 	// table & session
 	ACTIVE_SESSION_NOT_FOUND(HttpStatus.NOT_FOUND, "SESSION_001", "활성화된 세션이 없습니다."),
@@ -45,7 +53,9 @@ enum class ErrorCode(
 	FORBIDDEN_USER_IN_SESSION(HttpStatus.FORBIDDEN, "SESSION_004", "해당 유저는 세션 참가자가 아닙니다."),
 	SESSION_HAS_OPEN_ORDERS(HttpStatus.UNAUTHORIZED, "SESSION_005", "현재 세션에 완료(completed or canceled)되지 못한 주문이 있어."),
 	PASS_ALREADY_JOINED_OTHER_SESSION(HttpStatus.UNAUTHORIZED, "SESSION_006", "한 사용자는 여러 세션에 참가할 수 없습니다."),
-
+	SESSION_INVALID_STATE_IN_MERGE(HttpStatus.UNAUTHORIZED, "SESSION_007", "session, sessionParticipant의 무결성이 깨졌습니다."),
+	TABLE_CLEAR_NOT_ALLOWED_WITH_OPEN_ORDERS(HttpStatus.FORBIDDEN, "SESSION_008", "테이블 정리는 열린 주문이 없을 때만 가능합니다."),
+	SESSION_NOT_FOUND(HttpStatus.NOT_FOUND, "SESSION_009", "정의되지 않은 세션입니다. 없는."),
 	// 메뉴
 	CATEGORY_NOT_FOUND(HttpStatus.NOT_FOUND, "MENU_001", "존재하지 않는 카테고리입니다."),
 	CATEGORY_NOT_EMPTY(HttpStatus.UNAUTHORIZED, "MENU_002", "카테고리 내에 아직 메뉴가 있습니다."),
@@ -70,6 +80,10 @@ enum class ErrorCode(
 	// SSE
 	INVALID_TICKET(HttpStatus.UNAUTHORIZED, "SSE_001", "유효하지 않거나 만료된 티켓입니다."),
 	INVALID_ROLE(HttpStatus.BAD_REQUEST, "SSE_002", "유효하지 않은 역할(Role)입니다."),
+
+
+	// issue관리
+	ISSUE_NOT_FOUND(HttpStatus.NOT_FOUND, "ISSUE_001", "정의된 적 없는 이슈입니다.")
 	;
 }
 

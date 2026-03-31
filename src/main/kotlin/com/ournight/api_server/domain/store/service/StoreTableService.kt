@@ -1,5 +1,13 @@
 package com.ournight.api_server.domain.store.application
 
+import com.ournight.api_server.api.host.dto.HostActiveTableSessionSummaryResponse
+import com.ournight.api_server.api.host.dto.HostStoreTableResponse
+import com.ournight.api_server.api.host.dto.HostStoreTableZoneWithTablesResponse
+import com.ournight.api_server.domain.order.domain.Order
+import com.ournight.api_server.domain.order.model.OrderStatus
+import com.ournight.api_server.domain.order.repository.OrderRepository
+import com.ournight.api_server.domain.session.model.SessionStatus
+import com.ournight.api_server.domain.session.repository.SessionParticipantRepository
 import com.ournight.api_server.domain.session.repository.TableSessionRepository
 import com.ournight.api_server.domain.session.view.TableMoveView
 import com.ournight.api_server.domain.store.dao.StoreRepository
@@ -14,6 +22,9 @@ import com.ournight.api_server.global.error.exception.BusinessException
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
+import java.math.BigDecimal
+import java.time.Duration
+import java.time.LocalDateTime
 import java.util.UUID
 
 @Service
@@ -23,7 +34,7 @@ class StoreTableService(
 	private val storeRepository: StoreRepository,
 	private val storeTableZoneRepository: StoreTableZoneRepository,
 	private val tableSessionRepository: TableSessionRepository,
-
+	private val orderRepository: OrderRepository,
 	@Value("\${app.client.base-url}")
 	private val clientBaseUrl: String,
 
@@ -37,26 +48,14 @@ class StoreTableService(
 	}
 
 	@Transactional
-	fun moveTableState(fromTableId: UUID, toTableId: UUID, sessionId: UUID): TableMoveView {
-		val fromTable = storeTableRepository.findById(fromTableId)
-			.orElseThrow { BusinessException(ErrorCode.TABLE_NOT_FOUND) }
-		val toTable = storeTableRepository.findById(toTableId)
-			.orElseThrow { BusinessException(ErrorCode.TABLE_NOT_FOUND) }
-
-		if (toTable.status != StoreTableStatus.VACANT) {
+	fun moveTableState(fromTable: StoreTable, targetTable: StoreTable) {
+		// 타겟 테이블이 비어있는지 다시 한번 검증 (Double Check)
+		if (targetTable.status != StoreTableStatus.VACANT) {
 			throw BusinessException(ErrorCode.TABLE_NOT_VACANT)
 		}
 
 		fromTable.clear()
-		toTable.occupy()
-
-		return TableMoveView(
-			sessionId = sessionId,
-			fromTableId = fromTable.id!!,
-			toTableId = toTable.id!!,
-			fromTableStatus = fromTable.status.name,
-			toTableStatus = toTable.status.name,
-		)
+		targetTable.occupy()
 	}
 
 	@Transactional
@@ -77,6 +76,12 @@ class StoreTableService(
 	}
 
 	// =----------------------------- host table 정의 ------------------------------
+
+	fun getStoreTables(storeId: UUID): List<StoreTableView> {
+		return storeTableRepository
+			.findByStoreIdOrderByTableNumberAsc(storeId)
+			.map { it.toView() }
+	}
 
 	fun getStoreTablesByZone(storeId: UUID, zoneId: UUID): List<StoreTableView> {
 		val zone = storeTableZoneRepository.findById(zoneId)
@@ -154,6 +159,7 @@ class StoreTableService(
 					yPosition = item.yPosition,
 					capacity = item.capacity,
 					qrLink = null,
+					qrImageUrl = item.qrImageUrl,
 					zone = zone,
 				).also { newTable ->
 					storeTableRepository.save(newTable)
@@ -167,6 +173,7 @@ class StoreTableService(
 				existing.xPosition = item.xPosition
 				existing.yPosition = item.yPosition
 				existing.capacity = item.capacity
+				existing.qrImageUrl = item.qrImageUrl
 				existing.zone = zone
 				existing
 			}
@@ -184,6 +191,85 @@ class StoreTableService(
 			.map { it.toView() }
 	}
 
+	fun getStoreTablesByZone(storeId: UUID, zoneId: UUID): List<HostStoreTableResponse> {
+		val zone = storeTableZoneRepository.findById(zoneId)
+			.orElseThrow { BusinessException(ErrorCode.TABLE_ZONE_NOT_FOUND) }
+
+		require(zone.store.id == storeId) { "해당 가게의 테이블 구역이 아닙니다." }
+
+		val tables = storeTableRepository.findByStoreIdAndZoneIdOrderByTableNumberAsc(storeId, zoneId)
+		if (tables.isEmpty()) return emptyList()
+
+		val tableIds = tables.mapNotNull { it.id }
+		val sessions = tableSessionRepository.findActiveSessionsByTableIds(tableIds)
+		val sessionByTableId = sessions.associateBy { it.table.id!! }
+
+		val sessionIds = sessions.mapNotNull { it.id }
+		val orders = if (sessionIds.isEmpty()) emptyList() else orderRepository.findBySessionIds(sessionIds)
+		val ordersBySessionId = orders.groupBy { it.session.id!! }
+
+		val now = LocalDateTime.now()
+
+		return tables.map { table ->
+			toHostStoreTableResponse(
+				table = table,
+				activeSession = sessionByTableId[table.id!!],
+				ordersBySessionId = ordersBySessionId,
+				now = now
+			)
+		}
+	}
+
+	fun getStoreTableZonesWithTables(storeId: UUID): List<HostStoreTableZoneWithTablesResponse> {
+		if (!storeRepository.existsById(storeId)) {
+			throw BusinessException(ErrorCode.STORE_NOT_FOUND)
+		}
+
+		val zones = storeTableZoneRepository.findByStoreIdOrderByDisplayOrderAsc(storeId)
+		if (zones.isEmpty()) return emptyList()
+
+		val allTables = storeTableRepository.findByStoreIdOrderByTableNumberAsc(storeId)
+		val tableIds = allTables.mapNotNull { it.id }
+
+		val sessions = if (tableIds.isEmpty()) {
+			emptyList()
+		} else {
+			tableSessionRepository.findActiveSessionsByTableIds(tableIds)
+		}
+		val sessionByTableId = sessions.associateBy { it.table.id!! }
+
+		val sessionIds = sessions.mapNotNull { it.id }
+		val orders = if (sessionIds.isEmpty()) {
+			emptyList()
+		} else {
+			orderRepository.findBySessionIds(sessionIds)
+		}
+		val ordersBySessionId = orders.groupBy { it.session.id!! }
+
+		val now = LocalDateTime.now()
+		val tablesByZoneId = allTables.groupBy { it.zone?.id }
+
+		return zones.map { zone ->
+			val zoneTables = tablesByZoneId[zone.id].orEmpty()
+				.sortedBy { it.tableNumber }
+				.map { table ->
+					toHostStoreTableResponse(
+						table = table,
+						activeSession = sessionByTableId[table.id!!],
+						ordersBySessionId = ordersBySessionId,
+						now = now
+					)
+				}
+
+			HostStoreTableZoneWithTablesResponse(
+				zoneId = zone.id,
+				zoneName = zone.name,
+				displayOrder = zone.displayOrder,
+				tables = zoneTables
+			)
+		}
+	}
+
 
 	private fun StoreTable.toView(): StoreTableView =
 		StoreTableView(
@@ -194,9 +280,50 @@ class StoreTableService(
 			capacity = this.capacity,
 			status = this.status.name,
 			qrLink = this.qrLink,
+			qrImageUrl = this.qrImageUrl,
 			zoneId = this.zone?.id,
 			zoneName = this.zone?.name,
 		)
 
+	private fun toHostStoreTableResponse(
+		table: StoreTable,
+		activeSession: com.ournight.api_server.domain.session.model.TableSession?,
+		ordersBySessionId: Map<UUID, List<Order>>,
+		now: LocalDateTime
+	): HostStoreTableResponse {
+		val sessionSummary = activeSession?.let { session ->
+			val sessionOrders = ordersBySessionId[session.id!!].orEmpty()
+
+			val servedOrderCount = sessionOrders.count { it.status == OrderStatus.COMPLETED }
+			val confirmedOrderCount = sessionOrders.count { it.status == OrderStatus.CONFIRMED }
+			val totalAmount = sessionOrders
+				.filter { it.status != OrderStatus.CANCELED }
+				.fold(BigDecimal.ZERO) { acc, order -> acc + order.totalAmount }
+
+			val remainingMinutes = session.expiresAt?.let {
+				Duration.between(now, it).toMinutes().coerceAtLeast(0)
+			}
+
+			HostActiveTableSessionSummaryResponse(
+				sessionId = session.id!!,
+				servedOrderCount = servedOrderCount,
+				confirmedOrderCount = confirmedOrderCount,
+				remainingMinutes = remainingMinutes,
+				totalAmount = totalAmount
+			)
+		}
+
+		return HostStoreTableResponse(
+			id = table.id!!,
+			tableNumber = table.tableNumber,
+			capacity = table.capacity,
+			status = table.status.name,
+			zoneId = table.zone?.id,
+			zoneName = table.zone?.name,
+			xPosition = table.xPosition,
+			yPosition = table.yPosition,
+			activeSession = sessionSummary
+		)
+	}
 }
 

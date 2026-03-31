@@ -1,24 +1,35 @@
-package com.ournight.api_server.domain.order.view
+package com.ournight.api_server.api.pos.mapper
 
+import com.ournight.api_server.api.pos.dto.PosIssueSummary
+import com.ournight.api_server.api.pos.dto.PosOrderGroup
+import com.ournight.api_server.api.pos.dto.PosOrderLine
+import com.ournight.api_server.api.pos.dto.PosOrderViewMode
+import com.ournight.api_server.api.pos.dto.PosPaymentSummary
+import com.ournight.api_server.api.pos.dto.PosTableHeader
+import com.ournight.api_server.api.pos.dto.PosTableOrderDetailResponse
+import com.ournight.api_server.api.pos.dto.PosTableOrderSummary
+import com.ournight.api_server.api.pos.dto.PosTableOrderSummaryListResponse
 import com.ournight.api_server.domain.order.domain.Order
-import com.ournight.api_server.domain.order.model.IssueCase
+import com.ournight.api_server.domain.order.model.Issue
 import com.ournight.api_server.domain.order.model.OrderItemStatus
 import com.ournight.api_server.domain.store.domain.StoreTable
 import java.math.BigDecimal
 import java.time.LocalDateTime
 import java.util.UUID
+import kotlin.collections.get
 
-object PosOrderViewAssembler {
+object PosOrderAssembler {
 
     fun summaryList(
         storeId: UUID,
         timeSlotId: UUID,
-        mode: PosOrderViewModeView,
+        mode: PosOrderViewMode,
         tables: List<StoreTable>,
         ordersInSlot: List<Order>,
-        resolvedIssuesByOrderId: Map<UUID, List<IssueCase>>,
-        timeByTableId: Map<UUID, PosSessionTimeView>,
-    ): PosTableOrderSummaryListView {
+        executedIssuesByOrderId: Map<UUID, List<Issue>>,
+        timeByTableId: Map<UUID, PosSessionTime>,
+        sessionIdByTableId: Map<UUID, UUID?> = emptyMap(),
+    ): PosTableOrderSummaryListResponse {
 
         val ordersByTableId = ordersInSlot.groupBy { it.table.id!! }
 
@@ -31,34 +42,34 @@ object PosOrderViewAssembler {
                 .filterNotNull()
                 .maxOrNull() ?: LocalDateTime.MIN
 
-            val orderAmount = sumNonCanceledItemsAmount(tableOrders)
+            val grossOrderAmount = sumNonCanceledItemsAmount(tableOrders)
 
             val refundAmount = tableOrders
                 .mapNotNull { it.id }
-                .flatMap { orderId -> resolvedIssuesByOrderId[orderId].orEmpty() }
+                .flatMap { orderId -> executedIssuesByOrderId[orderId].orEmpty() }
                 .sumAmount()
 
-            val paidAmount = (orderAmount - refundAmount).coerceAtLeast(0L)
+            val netAmount = (grossOrderAmount - refundAmount).coerceAtLeast(0L)
 
             val (itemCount, preview) = buildPreview(tableOrders)
 
-            PosTableOrderSummaryView(
+            PosTableOrderSummary(
+                sessionId = sessionIdByTableId[t.id!!],
                 tableId = t.id!!,
                 tableNumber = t.tableNumber,
                 tableStatus = t.status,
                 lastEventAt = lastEventAt,
-                paidAmount = paidAmount,
+                netAmount = netAmount,
                 itemCount = itemCount,
                 itemPreview = preview,
                 enteredAt = time?.enteredAt,
                 expiresAt = time?.expiresAt,
                 remainingMinutes = time?.remainingMinutes,
                 timeOver = time?.timeOver ?: false,
-                timeBasis = time?.basis
             )
         }.sortedByDescending { it.lastEventAt }
 
-        return PosTableOrderSummaryListView(
+        return PosTableOrderSummaryListResponse(
             storeId = storeId,
             timeSlotId = timeSlotId,
             mode = mode,
@@ -66,22 +77,25 @@ object PosOrderViewAssembler {
         )
     }
 
+
     fun detail(
         storeId: UUID,
         timeSlotId: UUID,
+        sessionId: UUID?,
+        mode: PosOrderViewMode,
         table: StoreTable,
         orders: List<Order>,
-        latestIssueByOrderItemId: Map<UUID, IssueCase>,
-        resolvedIssuesByOrderId: List<IssueCase>,
-        time: PosSessionTimeView?,
-    ): PosTableOrderDetailView {
+        latestIssueByOrderItemId: Map<UUID, Issue>,
+        executedIssuesByOrderId: List<Issue>,
+        time: PosSessionTime?,
+    ): PosTableOrderDetailResponse {
 
-        val orderAmount = sumNonCanceledItemsAmount(orders)
-        val refundAmount = resolvedIssuesByOrderId.sumAmount()
-        val paidAmount = (orderAmount - refundAmount).coerceAtLeast(0L)
+        val grossOrderAmount = sumNonCanceledItemsAmount(orders)
+        val refundAmount = executedIssuesByOrderId.sumAmount()
+        val netAmount = (grossOrderAmount - refundAmount).coerceAtLeast(0L)
 
         val groups = orders.map { o ->
-            PosOrderGroupView(
+            PosOrderGroup(
                 groupNo = o.sessionOrderSequence,
                 orderedAt = o.orderedAt,
                 orderId = o.id!!,
@@ -94,7 +108,7 @@ object PosOrderViewAssembler {
                         val linePrice = unit * qty.toLong()
                         val issue = latestIssueByOrderItemId[oi.id!!]
 
-                        PosOrderLineView(
+                        PosOrderLine(
                             lineId = oi.id!!,
                             menuId = oi.menu.id!!,
                             menuName = oi.name,
@@ -102,16 +116,18 @@ object PosOrderViewAssembler {
                             unitPrice = unit,
                             linePrice = linePrice,
                             itemStatus = oi.status,
-                            issue = issue?.toIssueView()
+                            issue = issue?.toIssueSummary()
                         )
                     }
             )
         }
 
-        return PosTableOrderDetailView(
+        return PosTableOrderDetailResponse(
             storeId = storeId,
             timeSlotId = timeSlotId,
-            table = PosTableHeaderView(
+            sessionId = sessionId,
+            mode = mode,
+            table = PosTableHeader(
                 tableId = table.id!!,
                 tableNumber = table.tableNumber,
                 tableStatus = table.status,
@@ -119,24 +135,26 @@ object PosOrderViewAssembler {
                 expiresAt = time?.expiresAt,
                 remainingMinutes = time?.remainingMinutes,
                 timeOver = time?.timeOver ?: false,
-                timeBasis = time?.basis
             ),
-            summary = PosPaymentSummaryView(
-                paidAmount = paidAmount,
-                orderAmount = orderAmount,
+            summary = PosPaymentSummary(
+                netAmount = netAmount,
+                grossOrderAmount = grossOrderAmount,
                 refundAmount = refundAmount
             ),
             orderGroups = groups
         )
     }
 
-    private fun IssueCase.toIssueView(): PosIssueSummaryView =
-        PosIssueSummaryView(
-            issueCaseId = this.id!!,
+    private fun Issue.toIssueSummary(): PosIssueSummary =
+        PosIssueSummary(
+            issueId = this.id!!,
+            kind = this.kind,
             status = this.status,
-            amount = this.amount.toLongSafe(),
-            createdAt = this.createdAt,
-            resolvedAt = this.resolvedAt
+            originalAmount = this.originalAmount.toLongSafe(),
+            afterAmount = this.afterAmount.toLongSafe(),
+            deltaAmount = this.refundAmount().toLongSafe(),
+            openedAt = this.openedAt,
+            closedAt = this.closedAt
         )
 
     private fun sumNonCanceledItemsAmount(orders: List<Order>): Long {
@@ -168,16 +186,23 @@ object PosOrderViewAssembler {
         val first = names.firstOrNull().orEmpty()
         val second = names.drop(1).firstOrNull()
         val preview = if (second == null) {
-            "$first + $count"
+            "$first 외 총 ${count}개"
         } else {
-            "$first+$second + $count"
+            "$first, $second 외 총 ${count}개"
         }
         return count to preview
     }
 
-    private fun List<IssueCase>.sumAmount(): Long =
-        this.fold(0L) { acc, ic -> acc + ic.amount.toLongSafe() }
+    private fun List<Issue>.sumAmount(): Long =
+        this.fold(0L) { acc, issue -> acc + issue.refundAmount().toLongSafe() }
 
     private fun BigDecimal.toLongSafe(): Long = this.toLong()
-
 }
+
+
+data class PosSessionTime(
+    val enteredAt: LocalDateTime?,
+    val expiresAt: LocalDateTime?,
+    val remainingMinutes: Long?,
+    val timeOver: Boolean,
+)

@@ -21,41 +21,41 @@ import java.util.UUID
 class HostCallController(
     val callService: CallService
 ) {
-    // 해당 매장의 호출 옵션 설정 등록
-    @PostMapping("/options")
-    fun createCallOption(
-        @LoginUser user: User,
-        @PathVariable storeId: UUID,
-        @RequestBody request: HostCallOptionUpsertRequest
-    ): ResponseEntity<Unit> {
-        callService.createCallOption(storeId, request)
-        return ResponseEntity.noContent().build()
-    }
-
-    @PutMapping("/options/{optionId}")
-    fun updateCallOption(
-        @LoginUser user: User,
-        @PathVariable storeId: UUID,
-        @PathVariable optionId: UUID,
-        @RequestBody request: HostCallOptionUpsertRequest
-    ): ResponseEntity<Unit> {
-        callService.updateCallOption(storeId, optionId, request)
-        return ResponseEntity.ok().build()
-    }
-
-
-
-    @DeleteMapping("/options/{optionId}")
-    fun deleteCallOption(
-        @LoginUser user: User,
-        @PathVariable storeId: UUID,
-        @PathVariable optionId: UUID
-    ): ResponseEntity<Unit> {
-        callService.deleteCallOption(storeId, optionId)
-        return ResponseEntity.noContent().build()
-    }
-
-
+//    // 해당 매장의 호출 옵션 설정 등록
+//    @PostMapping("/options")
+//    fun createCallOption(
+//        @LoginUser user: User,
+//        @PathVariable storeId: UUID,
+//        @RequestBody request: HostCallOptionUpsertRequest
+//    ): ResponseEntity<Unit> {
+//        callService.createCallOption(storeId, request)
+//        return ResponseEntity.noContent().build()
+//    }
+//
+//    @PutMapping("/options/{optionId}")
+//    fun updateCallOption(
+//        @LoginUser user: User,
+//        @PathVariable storeId: UUID,
+//        @PathVariable optionId: UUID,
+//        @RequestBody request: HostCallOptionUpsertRequest
+//    ): ResponseEntity<Unit> {
+//        callService.updateCallOption(storeId, optionId, request)
+//        return ResponseEntity.ok().build()
+//    }
+//
+//
+//
+//    @DeleteMapping("/options/{optionId}")
+//    fun deleteCallOption(
+//        @LoginUser user: User,
+//        @PathVariable storeId: UUID,
+//        @PathVariable optionId: UUID
+//    ): ResponseEntity<Unit> {
+//        callService.deleteCallOption(storeId, optionId)
+//        return ResponseEntity.noContent().build()
+//    }
+//
+//
 
 
 }

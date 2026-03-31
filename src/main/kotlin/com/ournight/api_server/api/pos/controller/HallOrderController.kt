@@ -10,17 +10,12 @@ import com.ournight.api_server.api.pos.dto.HallServingResponse
 import com.ournight.api_server.api.pos.dto.OrderCancelRequest
 import com.ournight.api_server.api.pos.dto.OrderItemCancelRequest
 import com.ournight.api_server.api.pos.dto.OrderItemDecreaseRequest
-import com.ournight.api_server.api.pos.dto.OrderItemIncreaseRequest
 import com.ournight.api_server.domain.order.model.OrderCursor
 import com.ournight.api_server.domain.order.model.OrderStatus
 import com.ournight.api_server.domain.order.model.decodeCursor
 import com.ournight.api_server.domain.order.model.encodeCursor
 import com.ournight.api_server.domain.order.service.OrderService
-import com.ournight.api_server.domain.order.view.HallOrderItem
-import com.ournight.api_server.domain.user.model.User
-import com.ournight.api_server.global.annotation.LoginUser
 import org.springframework.http.ResponseEntity
-import org.springframework.security.core.annotation.AuthenticationPrincipal
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PatchMapping
 import org.springframework.web.bind.annotation.PathVariable
@@ -39,7 +34,7 @@ import java.util.UUID
 @RestController
 @RequestMapping("/api/pos/{storeId}/hall/orders")
 class HallOrderController(
-    private val orderService: OrderService
+    private val orderService: OrderService,
 ) {
     // 1. 입금 확인 및 주문 확정
     @PostMapping("/{orderId}/confirm")
@@ -81,15 +76,6 @@ class HallOrderController(
         return ResponseEntity.noContent().build()
     }
 
-    // todo: 주문 수량의 증가는 또 다른 UI 가 필요하므로 우선 손님이 직접 QR로 추가하도록 하기 배제
-//    @PostMapping("/{orderId}/order-items")
-//    fun addOrderItem(
-//        @PathVariable orderId: UUID,
-//        @RequestBody request: OrderItemIncreaseRequest
-//    ): ResponseEntity<Void> {
-//        orderService.addOrderItem(orderId, request)
-//        return ResponseEntity.noContent().build()
-//    }
 
     @PostMapping
     fun createHallOrder(
@@ -159,7 +145,8 @@ class HallOrderController(
             items = result.items.map { c ->
                 HallOrderCardDto(
                     orderId = c.orderId,
-                    tableNo = c.tableNo,
+                    tableId = c.tableId,
+                    tableNumber = c.tableNumber,
                     tableOrderSequence = c.tableOrderSequence,
                     status = c.status,
                     totalPrice = c.totalAmount.toInt(),
@@ -168,6 +155,7 @@ class HallOrderController(
                     items = c.items.map { i ->
                         HallOrderItemDto(
                             orderItemId = i.orderItemId,
+                            menuId = i.menuId,
                             menuName = i.name,
                             qty = i.quantity,
                             status = i.status

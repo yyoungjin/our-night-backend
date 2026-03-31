@@ -15,7 +15,7 @@ import com.ournight.api_server.api.pos.dto.KitchenMenuCategoryResponse
 import com.ournight.api_server.api.pos.dto.KitchenMenuDetailResponse
 import com.ournight.api_server.api.pos.dto.KitchenMenuPageResponse
 import com.ournight.api_server.api.pos.dto.KitchenMenuSummaryResponse
-import com.ournight.api_server.api.pos.dto.StoreMenuCategoryResult
+import com.ournight.api_server.api.pos.dto.StoreMenuCategoryWithMenusResult
 import com.ournight.api_server.api.pos.dto.StoreMenuResult
 import com.ournight.api_server.api.pos.dto.UpdateKitchenMenuRequest
 import com.ournight.api_server.api.pos.dto.toKitchenMenuDetailResponse
@@ -62,7 +62,8 @@ class StoreMenuService(
 							description = menu.description,
 							isRecommended = menu.isRecommended,
 							isUnlimited = menu.isUnlimited,
-							status = menu.status.name
+							status = menu.status.name,
+							badges = menu.badges.toList()
 						)
 					}
 			)
@@ -103,6 +104,7 @@ class StoreMenuService(
 			status = request.status,
 			requiresCooking = request.requiresCooking,
 		)
+		storeMenu.badges = request.badges.toMutableList()
 		return storeMenuRepository.save(storeMenu)
 	}
 
@@ -130,6 +132,7 @@ class StoreMenuService(
 		menu.isRecommended = request.isRecommended
 		menu.isUnlimited = request.isUnlimited
 		menu.status = request.status
+		request.badges?.let { menu.badges = it.toMutableList() }
 
 		return storeMenuRepository.save(menu)
 	}
@@ -196,34 +199,33 @@ class StoreMenuService(
 		return storeMenuCategoryRepository.findAllByStoreIdOrderBySequenceAsc(storeId)
 	}
 
-	fun listCategoriesForPos(storeId: UUID): List<StoreMenuCategoryResult> {
+	@Transactional(readOnly = true)
+	fun getCategoriesWithMenusForPos(storeId: UUID): List<StoreMenuCategoryWithMenusResult> {
 		validateStoreExists(storeId)
 
-		return storeMenuCategoryRepository.findAllByStoreIdOrderBySequenceAsc(storeId)
-			.map {
-				StoreMenuCategoryResult(
-					id = it.id,
-					name = it.name,
-					sequence = it.sequence
+		val categories = storeMenuCategoryRepository.findAllWithMenusByStoreId(storeId)
+
+		return categories
+			.sortedBy { it.sequence }
+			.map { category ->
+				StoreMenuCategoryWithMenusResult(
+					id = category.id,
+					name = category.name,
+					sequence = category.sequence,
+					menus = category.menus
+						.sortedBy { it.sequence }
+						.map { menu ->
+							StoreMenuResult(
+								id = menu.id!!,
+								categoryId = category.id,
+								name = menu.name,
+								salePrice = menu.salePrice,
+								isSoldOut = menu.status == StoreMenuStatus.NOT_AVAILABLE
+							)
+						}
 				)
 			}
 	}
-
-	fun getMenusByCategoryId(storeId: UUID, categoryId: UUID): List<StoreMenuResult> {
-		validateStoreExists(storeId)
-
-		return storeMenuRepository.findMenusByCategoryAndStore(categoryId, storeId)
-			.map { menu ->
-				StoreMenuResult(
-					id = menu.id!!,
-					categoryId = menu.category.id,
-					name = menu.name,
-					salePrice = menu.salePrice,
-					isSoldOut = menu.status == StoreMenuStatus.NOT_AVAILABLE
-				)
-			}
-	}
-
 
 	@Transactional(readOnly = true)
 	fun getKitchenMenus(storeId: UUID, user: User): KitchenMenuPageResponse {

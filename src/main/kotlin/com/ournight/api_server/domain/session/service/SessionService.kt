@@ -2,6 +2,13 @@ package com.ournight.api_server.domain.session.service
 
 import com.ournight.api_server.api.customer.dto.CustomerStoreInfo
 import com.ournight.api_server.api.customer.dto.CustomerTableResponse
+import com.ournight.api_server.api.pos.dto.TableClearResponse
+import com.ournight.api_server.api.pos.dto.TableMergeResponse
+import com.ournight.api_server.api.pos.dto.TableMoveResponse
+import com.ournight.api_server.domain.notification.event.OrdersReassignedToSessionEvent
+import com.ournight.api_server.domain.notification.service.PosNotificationPublisher
+import com.ournight.api_server.domain.notification.service.TableSummaryEventFactory
+import com.ournight.api_server.domain.order.model.OrderStatus
 import com.ournight.api_server.domain.order.repository.OrderRepository
 import com.ournight.api_server.domain.pass.model.Pass
 import com.ournight.api_server.domain.pass.repository.PassRepository
@@ -19,6 +26,7 @@ import com.ournight.api_server.domain.store.model.StoreTableStatus
 import com.ournight.api_server.domain.store.service.StoreTimeSlotService
 import com.ournight.api_server.global.error.ErrorCode
 import com.ournight.api_server.global.error.exception.BusinessException
+import org.springframework.context.ApplicationEventPublisher
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.util.UUID
@@ -33,7 +41,16 @@ class SessionService(
     private val storeTableService: StoreTableService,
     private val storeTimeSlotService: StoreTimeSlotService,
     private val storeTableRepository: StoreTableRepository,
+    private val eventPublisher: ApplicationEventPublisher,
+    private val tableSummaryEventFactory: TableSummaryEventFactory,
 ) {
+
+    private val OPEN_ORDER_STATUSES = setOf(
+        OrderStatus.PAYMENT_REQUESTED,
+        OrderStatus.PENDING_PAYMENT,
+        OrderStatus.CONFIRMED,
+    )
+
     @Transactional
     fun getOrCreateActiveSession(tableId: UUID): TableSession {
         val table = storeTableRepository.findByIdForUpdate(tableId)
@@ -41,6 +58,8 @@ class SessionService(
 
         val existing = tableSessionRepository.findSimpleActiveSessionByTableId(tableId)
         if (existing != null) return existing
+
+        table.status = StoreTableStatus.OCCUPIED
 
         val session = TableSession(
             table = table,
@@ -60,27 +79,55 @@ class SessionService(
         return tableSessionRepository.findActiveSessionByTableId(tableId)
     }
 
-    fun moveSession(session: TableSession, targetTable: StoreTable) {
+
+    @Transactional
+    fun moveTable(storeId: UUID, fromTableId: UUID, toTableId: UUID): TableMoveResponse {
+        // 1. 조회 및 검증 (영속성 컨텍스트 관리 시작)
+        val fromTable = storeTableService.getTable(fromTableId)
+        val targetTable = storeTableService.getTable(toTableId)
+
+        storeTableService.validateTableBelongsToStore(fromTable, storeId)
+        storeTableService.validateTableBelongsToStore(targetTable, storeId)
+
+        val session = findActiveSession(fromTableId)
         require(session.status == SessionStatus.ACTIVE) { "ACTIVE session만 이동할 수 있습니다." }
 
-        val sourceTable = session.table
-        if (sourceTable.id == targetTable.id) return
-
-        val targetActiveSession = tableSessionRepository.findActiveSessionByTableId(targetTable.id!!)
-        require(targetActiveSession == null || targetActiveSession.id == session.id) {
-            "target table에 이미 active session이 있습니다."
-        }
+        // 2. 비즈니스 로직 실행
+        val openOrders = orderRepository.findBySessionIdAndStatuses(session.id!!, OPEN_ORDER_STATUSES)
+        val movedOrderIds = openOrders.mapNotNull { it.id }
 
         session.moveTo(targetTable)
 
-        if (targetTable.status == StoreTableStatus.VACANT) {
-            targetTable.occupy()
+        // 테이블 물리 상태 변경은 전용 서비스에 위임: 이 안에서 targetTable.occupy()와 fromTable.clear()가 처리됨
+        storeTableService.moveTableState(fromTable, targetTable)
+
+        // 3. 이벤트 발행
+        if (movedOrderIds.isNotEmpty()) {
+            eventPublisher.publishEvent(
+                OrdersReassignedToSessionEvent(
+                    storeId = storeId,
+                    sourceSessionId = session.id!!,
+                    targetSessionId = session.id!!,
+                    sourceTableId = fromTable.id!!,
+                    targetTableId = targetTable.id!!,
+                    sourceTableNumber = fromTable.tableNumber,
+                    targetTableNumber = targetTable.tableNumber,
+                    orderIds = movedOrderIds,
+                )
+            )
         }
 
-        val sourceStillOccupied = tableSessionRepository.findActiveSessionByTableId(sourceTable.id!!) != null
-        if (!sourceStillOccupied) {
-            sourceTable.clear()
-        }
+        eventPublisher.publishEvent(tableSummaryEventFactory.create(fromTable.id!!))
+        eventPublisher.publishEvent(tableSummaryEventFactory.create(targetTable.id!!))
+
+        // 4. DTO 반환 (엔티티 필드는 트랜잭션 종료 시 Dirty Check로 DB 반영됨)
+        return TableMoveResponse(
+            sessionId = session.id!!,
+            fromTableId = fromTable.id!!,
+            toTableId = targetTable.id!!,
+            fromTableStatus = fromTable.status.name,
+            toTableStatus = targetTable.status.name
+        )
     }
 
     fun addParticipant(
@@ -107,7 +154,9 @@ class SessionService(
             pass = pass,
         )
 
-        return sessionParticipantRepository.save(participant)
+        val saved = sessionParticipantRepository.save(participant)
+        refreshSessionExpiresAt(session)
+        return saved
     }
 
     fun enterByQr(tableId: UUID, userId: UUID): CustomerTableResponse {
@@ -123,9 +172,9 @@ class SessionService(
             throw BusinessException(ErrorCode.PASS_NOT_ORDERABLE)
         }
 
-        if (table.status == StoreTableStatus.VACANT) {
-            table.occupy()
-        }
+//        if (table.status == StoreTableStatus.VACANT) {
+//            table.occupy()
+//        }
 
         leaveCurrentSession(pass)
         val session = getOrCreateActiveSession(table.id!!)
@@ -145,55 +194,14 @@ class SessionService(
         )
     }
 
-    fun rejoinParticipants(
-        sourceSession: TableSession,
-        targetTable: StoreTable,
-    ): TableRejoinView {
-        require(sourceSession.status == SessionStatus.ACTIVE) { "source session이 ACTIVE가 아닙니다." }
-
-        val targetSession = getOrCreateActiveSession(targetTable.id!!)
-
-        require(sourceSession.id != targetSession.id) { "같은 session으로는 rejoin 할 수 없습니다." }
-
-        val sourceParticipants = sessionParticipantRepository.findAllBySessionId(sourceSession.id!!)
-
-        sourceParticipants.forEach { participant ->
-            // 1. source에서 제거
-            sessionParticipantRepository.delete(participant)
-
-            // 2. target에 없으면 추가
-            val exists = sessionParticipantRepository.findBySessionIdAndPassId(
-                targetSession.id!!,
-                participant.pass.id!!
-            )
-            if (exists == null) {
-                val newParticipant = SessionParticipant(
-                    session = targetSession,
-                    pass = participant.pass
-                )
-                sessionParticipantRepository.save(newParticipant)
-            }
-        }
-
-        if (targetTable.status == StoreTableStatus.VACANT) {
-            targetTable.occupy()
-        }
-
-        tryCloseSessionIfEmpty(sourceSession)
-
-        return TableRejoinView(
-            targetSessionId = targetSession.id!!,
-            sourceTableId = sourceSession.table.id!!,
-            targetTableId = targetTable.id!!,
-            targetTableStatus = targetTable.status.name,
-        )
-    }
-
     fun tryCloseSessionIfEmpty(session: TableSession) {
         if (session.status != SessionStatus.ACTIVE) return
 
         val hasParticipants = sessionParticipantRepository.existsBySessionId(session.id!!)
-        val hasOpenOrders = orderRepository.existsOpenOrderBySessionId(session.id!!)
+        val hasOpenOrders = orderRepository.existsBySessionIdAndStatuses(
+            session.id!!,
+            OPEN_ORDER_STATUSES
+        )
 
         if (!hasParticipants && !hasOpenOrders) {
             session.close()
@@ -205,35 +213,170 @@ class SessionService(
         }
     }
 
-    fun clearTable(table: StoreTable): TableClearView {
-        val activeSession = findActiveSessionOrNull(table.id!!)
+    @Transactional
+    fun clearTable(storeId: UUID, tableId: UUID): TableClearResponse {
+        // 1. 엔티티 조회 및 검증
+        val table = storeTableService.getTable(tableId)
+        storeTableService.validateTableBelongsToStore(table, storeId)
 
-        if (activeSession != null) {
-            val hasOpenOrders = orderRepository.existsOpenOrderBySessionId(activeSession.id!!)
-            if (hasOpenOrders) {
-                throw BusinessException(ErrorCode.SESSION_HAS_OPEN_ORDERS)
-            }
-            activeSession.close()
+        val activeSession = findActiveSessionOrNull(table.id!!)
+            ?: throw BusinessException(ErrorCode.ACTIVE_SESSION_NOT_FOUND)
+
+        val hasOpenOrders = orderRepository.existsBySessionIdAndStatuses(
+            activeSession.id!!,
+            OPEN_ORDER_STATUSES
+        )
+        if (hasOpenOrders) {
+            throw BusinessException(ErrorCode.TABLE_CLEAR_NOT_ALLOWED_WITH_OPEN_ORDERS)
         }
 
+        // 2. 비즈니스 로직 실행
+        activeSession.close()
         table.clear()
 
-        return TableClearView(
+        eventPublisher.publishEvent(tableSummaryEventFactory.create(table.id!!))
+
+        // 3. DTO 직접 반환
+        return TableClearResponse(
             tableId = table.id!!,
             tableNumber = table.tableNumber,
-            tableStatus = table.status.name,
-            closedSessionId = activeSession?.id,
+            status = table.status.name,
+            closedSessionId = activeSession.id,
         )
+    }
+
+    @Transactional
+    fun mergeTables(storeId: UUID, sourceTableId: UUID, targetTableId: UUID): TableMergeResponse {
+        // 1. 엔티티 조회 및 검증
+        val sourceTable = storeTableService.getTable(sourceTableId)
+        val targetTable = storeTableService.getTable(targetTableId)
+
+        storeTableService.validateTableBelongsToStore(sourceTable, storeId)
+        storeTableService.validateTableBelongsToStore(targetTable, storeId)
+
+        val sourceSession = findActiveSession(sourceTableId)
+        require(sourceSession.status == SessionStatus.ACTIVE) { "source session이 ACTIVE가 아닙니다." }
+
+        val targetSession = getOrCreateActiveSession(targetTable.id!!)
+        require(sourceSession.id != targetSession.id) { "같은 session으로는 merge 할 수 없습니다." }
+
+        // 2. 비즈니스 로직 실행
+        moveParticipantsToTarget(
+            sourceSession = sourceSession,
+            targetSession = targetSession,
+        )
+
+        val movableOrders = orderRepository.findBySessionIdAndStatuses(
+            sourceSession.id!!,
+            OPEN_ORDER_STATUSES
+        )
+
+        movableOrders.forEach { order ->
+            order.reassignTo(targetSession)
+        }
+
+        refreshSessionExpiresAt(sourceSession)
+        refreshSessionExpiresAt(targetSession)
+
+        if (targetTable.status == StoreTableStatus.VACANT) {
+            targetTable.occupy()
+        }
+
+        closeMergedSourceSessionIfPossible(sourceSession)
+
+        val sourceStillActive = tableSessionRepository.findActiveSessionByTableId(sourceTable.id!!) != null
+        if (!sourceStillActive) {
+            sourceTable.clear()
+        }
+
+        // 3. 이벤트 발행
+        val movedOrderIds = movableOrders.mapNotNull { it.id }
+        if (movedOrderIds.isNotEmpty()) {
+            eventPublisher.publishEvent(
+                OrdersReassignedToSessionEvent(
+                    storeId = storeId,
+                    sourceSessionId = sourceSession.id!!,
+                    targetSessionId = targetSession.id!!,
+                    sourceTableId = sourceTable.id!!,
+                    targetTableId = targetTable.id!!,
+                    orderIds = movedOrderIds,
+                    sourceTableNumber = sourceTable.tableNumber,
+                    targetTableNumber = targetTable.tableNumber,
+                )
+            )
+        }
+
+        eventPublisher.publishEvent(tableSummaryEventFactory.create(sourceTable.id!!))
+        eventPublisher.publishEvent(tableSummaryEventFactory.create(targetTable.id!!))
+
+        // 4. DTO 직접 반환
+        return TableMergeResponse(
+            mergedSessionId = targetSession.id!!,
+            sourceTableId = sourceTable.id!!,
+            targetTableId = targetTable.id!!,
+            targetTableStatus = targetTable.status.name,
+        )
+    }
+
+    private fun moveParticipantsToTarget(
+        sourceSession: TableSession,
+        targetSession: TableSession,
+    ) {
+        val sourceParticipants = sessionParticipantRepository.findAllBySessionId(sourceSession.id!!)
+
+        sourceParticipants.forEach { participant ->
+            sessionParticipantRepository.delete(participant)
+
+            val exists = sessionParticipantRepository.findBySessionIdAndPassId(
+                targetSession.id!!,
+                participant.pass.id!!
+            )
+
+            if (exists == null) {
+                sessionParticipantRepository.save(
+                    SessionParticipant(
+                        session = targetSession,
+                        pass = participant.pass,
+                    )
+                )
+            }
+        }
+    }
+
+    private fun closeMergedSourceSessionIfPossible(sourceSession: TableSession) {
+        if (sourceSession.status != SessionStatus.ACTIVE) return
+
+        val hasParticipants = sessionParticipantRepository.existsBySessionId(sourceSession.id!!)
+        val hasOpenOrders = orderRepository.existsBySessionIdAndStatuses(
+            sourceSession.id!!,
+            OPEN_ORDER_STATUSES
+        )
+
+        if (hasParticipants) {
+            throw BusinessException(ErrorCode.SESSION_INVALID_STATE_IN_MERGE)
+        }
+
+        if (hasOpenOrders) {
+            throw BusinessException(ErrorCode.SESSION_INVALID_STATE_IN_MERGE)
+        }
+
+        sourceSession.close()
     }
 
     private fun leaveCurrentSession(pass: Pass) {
         val sessionParticipant = sessionParticipantRepository.findByPassId(pass.id!!) ?: return
-
         val session = sessionParticipant.session
 
         sessionParticipantRepository.delete(sessionParticipant)
-
+        refreshSessionExpiresAt(session)
         tryCloseSessionIfEmpty(session)
+    }
+
+    private fun refreshSessionExpiresAt(session: TableSession) {
+        val participants = sessionParticipantRepository.findAllBySessionId(session.id!!)
+        session.expiresAt = participants
+            .mapNotNull { it.pass.expiresAt }
+            .maxOrNull()
     }
 
 }

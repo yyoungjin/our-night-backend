@@ -1,13 +1,19 @@
 package com.ournight.api_server.api.host.controller
 
+import com.ournight.api_server.api.host.dto.MyStoreSummaryResponse
+import com.ournight.api_server.api.host.dto.VenueInfo
+import com.ournight.api_server.api.host.dto.StoreTimeSlotResponse
 import com.ournight.api_server.api.host.dto.StoreBasicUpdateRequest
 import com.ournight.api_server.api.host.dto.StoreDetailResponse
 import com.ournight.api_server.api.host.dto.StoreOnboardingCreateRequest
 import com.ournight.api_server.api.host.dto.StoreOnboardingCreateResponse
+import com.ournight.api_server.api.host.dto.StoreOperatingUpdateRequest
 import com.ournight.api_server.api.host.dto.StoreOpsUpdateRequest
 import com.ournight.api_server.api.host.dto.StoreTimeSlotsReplaceRequest
+import com.ournight.api_server.api.host.dto.StoreTimeSlotsResponse
 import com.ournight.api_server.domain.store.application.StoreService
 import com.ournight.api_server.api.host.mapper.HostStoreMapper
+import com.ournight.api_server.domain.store.service.StoreTimeSlotService
 import com.ournight.api_server.domain.store.view.StoreTimeSlotCommand
 import com.ournight.api_server.domain.user.model.User
 import com.ournight.api_server.global.annotation.LoginUser
@@ -26,8 +32,55 @@ import java.util.UUID
 @RestController
 @RequestMapping("/api/host/stores")
 class HostStoreController(
-    private val storeService: StoreService
+    private val storeService: StoreService,
+    private val timeSlotService: StoreTimeSlotService
 ) {
+
+
+    @GetMapping("/{storeId}/time-slots")
+    fun getTimeSlots(
+        @PathVariable storeId: UUID,
+    ): StoreTimeSlotsResponse {
+        return timeSlotService.getAllSlots(storeId)
+    }
+
+    // 내 상점 목록 조회
+    @GetMapping
+    fun getMyStores(
+        @LoginUser user: User
+    ): ResponseEntity<List<MyStoreSummaryResponse>> {
+        val stores = storeService.getMyStores(user)
+        val response = stores.map { store ->
+            MyStoreSummaryResponse(
+                storeId = store.id!!,
+                name = store.name,
+                type = store.type,
+                isActive = store.isActive,
+                description = store.description,
+                timeSlots = store.timeSlots
+                    .sortedBy { it.startTime }
+                    .map {
+                        StoreTimeSlotResponse(
+                            slotId = it.id!!,
+                            startTime = it.startTime,
+                            endTime = it.endTime,
+                        )
+                    },
+                venue = store.venue?.let { venue ->
+                    VenueInfo(
+                        venueId = venue.id!!,
+                        name = venue.name,
+                        address = venue.address,
+                        detailLocation = venue.detailLocation,
+                        latitude = venue.latitude,
+                        longitude = venue.longitude,
+                    )
+                },
+                mainImageUrls = store.mainImageUrls.toList(),
+            )
+        }
+        return ResponseEntity.ok(response)
+    }
 
     @PostMapping("/onboarding")
     fun createOnboarding(
@@ -75,13 +128,29 @@ class HostStoreController(
         return ResponseEntity.ok(StoreOnboardingCreateResponse(storeId = updatedId))
     }
 
+    @PutMapping("/{storeId}/operating")
+    fun updateOperating(
+        @LoginUser user: User,
+        @PathVariable storeId: UUID,
+        @RequestBody request: StoreOperatingUpdateRequest
+    ): ResponseEntity<StoreOnboardingCreateResponse> {
+        val updatedId = storeService.updateOperating(
+            user = user,
+            storeId = storeId,
+            command = HostStoreMapper.toCommand(request)
+        )
+        return ResponseEntity.ok(StoreOnboardingCreateResponse(storeId = updatedId))
+    }
+
     @PutMapping("/{storeId}/time-slots")
     fun replaceTimeSlots(
         @LoginUser user: User,
         @PathVariable storeId: UUID,
         @RequestBody request: StoreTimeSlotsReplaceRequest
     ): ResponseEntity<StoreOnboardingCreateResponse> {
-        val commands = request.timeSlots.map { StoreTimeSlotCommand(it.startTime, it.endTime) }
+        val commands = request.timeSlots.map {
+            StoreTimeSlotCommand(slotId = it.slotId, startTime = it.startTime, endTime = it.endTime)
+        }
         val updatedId = storeService.replaceTimeSlots(user, storeId, commands)
         return ResponseEntity.ok(StoreOnboardingCreateResponse(storeId = updatedId))
     }

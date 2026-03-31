@@ -37,9 +37,11 @@ class TableSession(
     @Column(name = "ended_at")
     var endedAt: LocalDateTime? = null,
 
+    @Column(name = "expires_at")
+    var expiresAt: LocalDateTime? = null,
+
     @Column(name = "merged_into_session_id", columnDefinition = "UUID")
     var mergedIntoSessionId: UUID? = null,
-
 
     @Column(name = "session_order_sequence", nullable = false)
     var currentOrderSequence: Int = 0,

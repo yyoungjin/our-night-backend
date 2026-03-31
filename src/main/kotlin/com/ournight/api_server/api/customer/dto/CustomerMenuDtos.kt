@@ -1,5 +1,6 @@
 package com.ournight.api_server.api.customer.dto
 
+import com.ournight.api_server.domain.store.domain.MenuBadge
 import com.ournight.api_server.domain.store.domain.StoreType
 import java.math.BigDecimal
 import java.util.UUID
@@ -36,5 +37,6 @@ data class CustomerMenuResponse(
     val description: String?,
     val isRecommended: Boolean,
     val isUnlimited: Boolean,
-    val status: String
+    val status: String,
+    val badges: List<MenuBadge> = emptyList()
 )

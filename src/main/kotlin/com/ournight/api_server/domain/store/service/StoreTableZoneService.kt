@@ -46,6 +46,7 @@ class StoreTableZoneService(
                         capacity = it.capacity,
                         status = it.status.name,
                         qrLink = it.qrLink,
+                        qrImageUrl = it.qrImageUrl,
                         zoneId = it.zone?.id,
                         zoneName = it.zone?.name,
                     )
@@ -70,6 +71,7 @@ class StoreTableZoneService(
                         capacity = it.capacity,
                         status = it.status.name,
                         qrLink = it.qrLink,
+                        qrImageUrl = it.qrImageUrl,
                         zoneId = null,
                         zoneName = null,
                     )

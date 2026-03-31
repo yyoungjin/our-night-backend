@@ -25,10 +25,10 @@ class StoreTimeSlot(
     val store: Store,
 
     @Column(name = "start_time", nullable = false)
-    val startTime: LocalDateTime,
+    var startTime: LocalDateTime,
 
     @Column(name = "end_time", nullable = false)
-    val endTime: LocalDateTime,
+    var endTime: LocalDateTime,
 
     @Column(name="has_waiting", nullable = false)
     var hasWaiting: Boolean = false

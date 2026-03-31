@@ -1,6 +1,7 @@
 package com.ournight.api_server.domain.venue.service
 
 import com.ournight.api_server.api.host.dto.VenueCreateRequest
+import com.ournight.api_server.api.host.dto.VenueUpdateRequest
 import com.ournight.api_server.domain.venue.model.Venue
 import com.ournight.api_server.domain.venue.repository.VenueRepository
 import org.springframework.stereotype.Service
@@ -19,6 +20,10 @@ class VenueService(
 
     fun getAllPartnerVenues(): List<Venue> {
         return venueRepository.findAllByIsPartnerTrue()
+    }
+
+    fun getAllVenues(): List<Venue> {
+        return venueRepository.findAll()
     }
 
     // [FESTIVAL용] 임시 장소 생성: 축제 주점 생성 시, 지도 좌표를 찍기 위해 생성
@@ -47,6 +52,34 @@ class VenueService(
             isPartner = true // 중요: 실제 제휴 가게
         )
         return venueRepository.save(partnerVenue)
+    }
+
+    @Transactional
+    fun createVenue(request: VenueCreateRequest): Venue {
+        val venue = Venue(
+            name = request.name,
+            address = request.address,
+            latitude = request.latitude,
+            longitude = request.longitude,
+            detailLocation = request.detailLocation,
+            isPartner = request.isPartner
+        )
+        return venueRepository.save(venue)
+    }
+
+    @Transactional
+    fun updateVenue(venueId: UUID, request: VenueUpdateRequest): Venue {
+        val venue = venueRepository.findById(venueId)
+            .orElseThrow { IllegalArgumentException("수정하려는 장소가 존재하지 않습니다. ID: $venueId") }
+
+        request.name?.let { venue.name = it }
+        request.address?.let { venue.address = it }
+        request.latitude?.let { venue.latitude = it }
+        request.longitude?.let { venue.longitude = it }
+        request.detailLocation?.let { venue.detailLocation = it }
+        request.isPartner?.let { venue.isPartner = it }
+
+        return venue
     }
 
     @Transactional

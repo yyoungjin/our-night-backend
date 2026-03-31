@@ -22,8 +22,6 @@ import java.util.UUID
 @RequestMapping("/api/pos/{storeId}/hall/table-operations")
 class HallTableOperationController(
     private val sessionService: SessionService,
-    private val storeTableService: StoreTableService,
-    private val hallTableOperationMapper: HallTableOperationMapper,
 ) {
 
     @PostMapping("/{tableId}/clear")
@@ -31,11 +29,7 @@ class HallTableOperationController(
         @PathVariable storeId: UUID,
         @PathVariable tableId: UUID,
     ): TableClearResponse {
-        val table = storeTableService.getTable(tableId)
-        storeTableService.validateTableBelongsToStore(table, storeId)
-
-        val view = sessionService.clearTable(table)
-        return hallTableOperationMapper.toClearResponse(view)
+        return sessionService.clearTable(storeId, tableId)
     }
 
     @PostMapping("/{fromTableId}/move")
@@ -46,51 +40,18 @@ class HallTableOperationController(
     ): TableMoveResponse {
         require(fromTableId != request.toTableId) { "같은 테이블로 이동할 수 없습니다." }
 
-        val fromTable = storeTableService.getTable(fromTableId)
-        val targetTable = storeTableService.getTable(request.toTableId)
-
-        storeTableService.validateTableBelongsToStore(fromTable, storeId)
-        storeTableService.validateTableBelongsToStore(targetTable, storeId)
-
-        if (targetTable.status != StoreTableStatus.VACANT) {
-            throw BusinessException(ErrorCode.TABLE_NOT_VACANT)
-        }
-
-        val session = sessionService.findActiveSession(fromTableId)
-        sessionService.moveSession(session, targetTable)
-
-        val view = storeTableService.moveTableState(
-            fromTableId = fromTableId,
-            toTableId = request.toTableId,
-            session.id!!
-        )
-
-        return hallTableOperationMapper.toMoveResponse(view)
+        return sessionService.moveTable(storeId, fromTableId, request.toTableId)
     }
 
-    // [notice] UI는 '합석'이나 실질 로직은 target 세션으로 사용자를 옮기는 것
-    @PostMapping("/rejoin")
-    fun rejoinTables(
+    @PostMapping("/merge")
+    fun mergeTables(
         @PathVariable storeId: UUID,
         @RequestBody request: TableMergeRequest,
     ): TableMergeResponse {
-        require(request.sourceTableId != request.targetTableId) { "같은 테이블끼리는 합석할 수 없습니다." }
+        require(request.sourceTableId != request.targetTableId) {
+            "같은 테이블끼리는 합석할 수 없습니다."
+        }
 
-        val sourceTable = storeTableService.getTable(request.sourceTableId)
-        val targetTable = storeTableService.getTable(request.targetTableId)
-
-        storeTableService.validateTableBelongsToStore(sourceTable, storeId)
-        storeTableService.validateTableBelongsToStore(targetTable, storeId)
-
-        val sourceSession = sessionService.findActiveSession(request.sourceTableId)
-
-        val view = sessionService.rejoinParticipants(
-            sourceSession = sourceSession,
-            targetTable = targetTable,
-        )
-
-        storeTableService.clearTable(request.sourceTableId)
-
-        return hallTableOperationMapper.toMergeResponse(view)
+        return sessionService.mergeTables(storeId, request.sourceTableId, request.targetTableId)
     }
 }

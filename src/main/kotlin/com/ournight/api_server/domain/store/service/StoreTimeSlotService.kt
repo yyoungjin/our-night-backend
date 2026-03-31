@@ -1,5 +1,8 @@
 package com.ournight.api_server.domain.store.service
 
+import com.ournight.api_server.api.host.dto.StoreTimeSlotItemResponse
+import com.ournight.api_server.api.host.dto.StoreTimeSlotsResponse
+import com.ournight.api_server.domain.store.dao.StoreRepository
 import com.ournight.api_server.domain.store.dao.StoreTableRepository
 import com.ournight.api_server.domain.store.model.StoreTableStatus
 import com.ournight.api_server.domain.store.model.StoreTimeSlot
@@ -9,8 +12,10 @@ import com.ournight.api_server.domain.store.view.StoreCongestionLevel
 import com.ournight.api_server.domain.user.model.User
 import com.ournight.api_server.global.error.ErrorCode
 import com.ournight.api_server.global.error.exception.BusinessException
+import org.springframework.data.repository.findByIdOrNull
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
+import java.time.LocalDate
 import java.time.LocalDateTime
 import java.util.UUID
 
@@ -19,7 +24,11 @@ import java.util.UUID
 class StoreTimeSlotService(
     private val storeTimeSlotRepository: StoreTimeSlotRepository,
     private val storeTableRepository: StoreTableRepository,
+    private val storeRepository: StoreRepository,
 ) {
+
+
+
     fun getActiveSlot(storeId: UUID, now: LocalDateTime = LocalDateTime.now()): StoreTimeSlot {
         val slots = storeTimeSlotRepository
             .findAllByStore_IdAndStartTimeLessThanEqualAndEndTimeGreaterThan(storeId, now, now)
@@ -58,6 +67,43 @@ class StoreTimeSlotService(
             remainingTableCount = remainingTableCount,
             waitingEnabled = slot.hasWaiting
         )
+    }
+
+    fun getAllSlots(storeId: UUID): StoreTimeSlotsResponse {
+        val store = storeRepository.findByIdOrNull(storeId)
+            ?: throw BusinessException(ErrorCode.STORE_NOT_FOUND)
+
+        val slots = storeTimeSlotRepository.findAllByStoreId(store.id!!)
+
+        return StoreTimeSlotsResponse(
+            slots = slots.map { slot ->
+                StoreTimeSlotItemResponse(
+                    timeSlotId = slot.id!!,
+                    startTime = slot.startTime,
+                    endTime = slot.endTime,
+                    startDate = slot.startTime.toLocalDate()
+                )
+            }
+        )
+    }
+
+    // slot이 시작한 calendar date
+    fun getSlotStartedOn(storeId: UUID, startDate: LocalDate): StoreTimeSlot {
+        val startOfDay = startDate.atStartOfDay()
+        val endOfDay = startDate.plusDays(1).atStartOfDay()
+
+        val slots = storeTimeSlotRepository
+            .findAllByStore_IdAndStartTimeGreaterThanEqualAndStartTimeLessThan(
+                storeId,
+                startOfDay,
+                endOfDay
+            )
+
+        return when (slots.size) {
+            1 -> slots[0]
+            0 -> throw BusinessException(ErrorCode.TIMESLOT_INVALID, "timeSlot not found for date=$startDate")
+            else -> throw BusinessException(ErrorCode.MULTIPLE_ACTIVE_TIME_SLOTS, "multiple slots found for date=$startDate")
+        }
     }
 
     @Transactional

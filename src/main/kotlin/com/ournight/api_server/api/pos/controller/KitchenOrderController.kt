@@ -1,9 +1,6 @@
 package com.ournight.api_server.api.pos.controller
 
-import com.ournight.api_server.api.pos.dto.HallOrderCardDto
-import com.ournight.api_server.api.pos.dto.HallOrderItemDto
 import com.ournight.api_server.api.pos.dto.KitchenOrderCardDto
-import com.ournight.api_server.api.pos.dto.KitchenOrderGroupResponse
 import com.ournight.api_server.api.pos.dto.KitchenOrderItemDto
 import com.ournight.api_server.api.pos.dto.KitchenOrderListResponse
 import com.ournight.api_server.domain.order.model.decodeCursor
@@ -57,7 +54,8 @@ class KitchenOrderController(
             items = result.items.map { c ->
                 KitchenOrderCardDto(
                     orderId = c.orderId,
-                    tableNo = c.tableNo,
+                    tableId = c.tableId,
+                    tableNumber = c.tableNumber,
                     tableOrderSequence = c.tableOrderSequence,
                     status = c.status,
                     totalPrice = c.totalAmount.toInt(),
@@ -66,9 +64,11 @@ class KitchenOrderController(
                     items = c.items.map { i ->
                         KitchenOrderItemDto(
                             orderItemId = i.orderItemId,
-                            menuName = i.name,
+                            menuId = i.menuId,
+                            menuName = i.menuName,
                             qty = i.quantity,
-                            status = i.status
+                            status = i.status,
+                            requiresCooking = i.requiresCooking
                         )
                     }
                 )

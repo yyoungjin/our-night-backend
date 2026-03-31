@@ -43,6 +43,9 @@ class StoreTable(
 	@Column(name = "qr_link", length = 500)
 	var qrLink: String? = null,
 
+	@Column(name = "qr_image_url", length = 500)
+	var qrImageUrl: String? = null,
+
 	@Enumerated(EnumType.STRING)
 	var status: StoreTableStatus = StoreTableStatus.VACANT,
 

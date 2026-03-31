@@ -1,6 +1,7 @@
 package com.ournight.api_server.domain.store.view
 
 import com.ournight.api_server.domain.store.domain.StoreType
+import java.math.BigDecimal
 import java.time.LocalDateTime
 import java.util.UUID
 
@@ -21,7 +22,9 @@ data class StoreDetailResult(
 
     val bankName: String,
     val accountNumber: String,
+    val entranceFee: BigDecimal?,
     val timeLimit: Int,
+    val notices: List<String>,
 )
 
 data class StoreTimeSlotResult(

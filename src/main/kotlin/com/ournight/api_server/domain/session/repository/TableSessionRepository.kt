@@ -23,6 +23,38 @@ interface TableSessionRepository : JpaRepository<TableSession, UUID> {
     @Query("""
         select ts
         from TableSession ts
+        join fetch ts.table t
+        where ts.table.id = :tableId
+          and ts.status = 'ACTIVE'
+    """)
+    fun findActiveSessionBasicByTableId(tableId: UUID): TableSession?
+
+
+    @Query("""
+        select distinct ts
+        from TableSession ts
+        join fetch ts.table t
+        left join fetch ts.participants p
+        left join fetch p.pass
+        where ts.table.id = :tableId
+          and ts.status = 'ACTIVE'
+    """)
+    fun findActiveSessionWithParticipantsByTableId(tableId: UUID): TableSession?
+
+    @Query("""
+        select distinct ts
+        from TableSession ts
+        join fetch ts.table t
+        left join fetch ts.participants p
+        left join fetch p.pass
+        where t.store.id = :storeId
+          and ts.status = 'ACTIVE'
+    """)
+    fun findAllActiveSessionsWithParticipantsByStoreId(storeId: UUID): List<TableSession>
+
+    @Query("""
+        select ts
+        from TableSession ts
         where ts.table.id = :tableId
           and ts.status = 'ACTIVE'
     """)
@@ -55,4 +87,12 @@ interface TableSessionRepository : JpaRepository<TableSession, UUID> {
     )
     fun findSessionsByTableIdAndStatuses(tableId: UUID, statuses: List<SessionStatus>): List<TableSession>
 
+    @Query("""
+        select ts
+        from TableSession ts
+        join fetch ts.table t
+        where t.id in :tableIds
+          and ts.status = 'ACTIVE'
+    """)
+    fun findActiveSessionsByTableIds(tableIds: List<UUID>): List<TableSession>
 }

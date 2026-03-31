@@ -1,6 +1,6 @@
 package com.ournight.api_server.domain.notification.service
 
-import com.ournight.api_server.domain.notification.PosRole
+import com.ournight.api_server.domain.notification.PosStreamKey
 import com.ournight.api_server.global.error.ErrorCode
 import com.ournight.api_server.global.error.exception.BusinessException
 import jakarta.annotation.PostConstruct
@@ -31,63 +31,54 @@ class SseNotificationService(
 ) {
     private val logger = LoggerFactory.getLogger(javaClass)
 
-    private fun channelKey(storeId: String, role: PosRole): String = "$storeId:${role.name}"
-    private fun streamKey(storeId: String, role: PosRole): String = PosRole.streamKey(storeId, role)
+    private fun channelKey(storeId: String): String = storeId
+    private fun streamKey(storeId: String): String = PosStreamKey.store(storeId)
     private data class SseMsg(val name: String, val data: String, val id: String)
 
-    // state1. emitters
     private val emitters = ConcurrentHashMap<String, CopyOnWriteArrayList<SseEmitter>>()
-
-    // state2 subscriptions
     private val subscriptions = ConcurrentHashMap<String, Subscription>()
-
-    // state3. queues
     private val queues = ConcurrentHashMap<String, ArrayBlockingQueue<SseMsg>>()
-    private fun queueOf(chanKey: String) =
-        queues.computeIfAbsent(chanKey) { ArrayBlockingQueue(2000) } // burst 대비, 조절
+    private fun queueOf(chanKey: String) = queues.computeIfAbsent(chanKey) { ArrayBlockingQueue(2000) }
 
-    // state4. replayQueues
     private val replayQueues = ConcurrentHashMap<SseEmitter, ArrayBlockingQueue<SseMsg>>()
     private fun replayQueueOf(emitter: SseEmitter) =
-        replayQueues.computeIfAbsent(emitter) { ArrayBlockingQueue(500) } // cap
+        replayQueues.computeIfAbsent(emitter) { ArrayBlockingQueue(500) }
 
-    // state5. activeFlag & activeKeys
     private val senderWorkers = 16
     private val senderExec = Executors.newFixedThreadPool(senderWorkers)
     private fun shard(chanKey: String) = (chanKey.hashCode() and Int.MAX_VALUE) % senderWorkers
     private val activeFlag = ConcurrentHashMap<String, Boolean>()
     private val activeKeys = Array(senderWorkers) { ConcurrentLinkedQueue<String>() }
 
-    // flow-entry1
-    // 보안을 위해 특정 매장 ID와 매핑된 10초 유효기간의 일회성 인증 티켓 발급
+    private val lastDeliveredIds = ConcurrentHashMap<String, String>()
+
     fun createTicket(storeId: UUID): String {
         val ticket = UUID.randomUUID().toString().replace("-", "")
-        redisTemplate.opsForValue().set("ticket:$ticket", storeId.toString(), Duration.ofSeconds(10)) // 10초 후 자동 만료 (Short-lived)
+        redisTemplate.opsForValue().set("ticket:$ticket", storeId.toString(), Duration.ofSeconds(10))
         return ticket
     }
 
-    // flow-Entry2
-    // 티켓을 검증하여 클라이언트와 SSE 연결을 맺고, 끊겼던 시간 동안의 누락된 이벤트를 복구하여 전송
-    fun subscribe(ticket: String, roleRaw: String, lastEventId: String?): SseEmitter {
-        // 1. Ticket 검증 (One-time Use)
+    fun subscribe(
+        expectedStoreId: UUID,
+        ticket: String,
+        lastEventId: String?
+    ): SseEmitter {
         val storeIdStr = redisTemplate.opsForValue().getAndDelete("ticket:$ticket")
             ?: throw BusinessException(ErrorCode.INVALID_TICKET)
-        val role = runCatching { PosRole.valueOf(roleRaw.trim().uppercase()) }
-            .getOrElse { throw BusinessException(ErrorCode.INVALID_ROLE) }
 
-        val emitter = SseEmitter(60 * 60 * 1000L) // 1시간 Timeout TODO: Nginx 설정과 맞춰야 함
-        val chanKey = channelKey(storeIdStr, role)
-        val sKey = streamKey(storeIdStr, role)
+        if (storeIdStr != expectedStoreId.toString()) {
+            throw BusinessException(ErrorCode.INVALID_TICKET)
+        }
 
-        // 3. Emitter 등록 & Redis 리스닝 시작
+        val emitter = SseEmitter(60 * 60 * 1000L)
+        val chanKey = channelKey(storeIdStr)
+        val sKey = streamKey(storeIdStr)
+
         registerEmitter(chanKey, emitter, sKey)
-
         markActive(chanKey)
 
-        // 4. Initial connection check (더미 데이터)
         sendToEmitter(emitter, "connect", "connected", "0-0")
 
-        // 5. Replay Logic (네트워크 끊김 복구)
         if (!lastEventId.isNullOrBlank()) {
             replayMissingEvents(sKey, lastEventId, emitter)
         }
@@ -95,8 +86,6 @@ class SseNotificationService(
         return emitter
     }
 
-    // flow-entry3
-    // 20초마다 더미 데이터(ping)를 전송하여 네트워크 idle 상태로 인한 연결 끊김을 방지
     @Scheduled(fixedRate = 20000)
     fun sendHeartbeat() {
         emitters.keys.forEach { chanKey ->
@@ -104,24 +93,28 @@ class SseNotificationService(
         }
     }
 
-    // flow-entry4 (redis event flow)
-    // Redis Stream의 특정 토픽을 실시간으로 감시하며 새로운 메시지가 도착하면 즉시 브로드캐스팅 로직을 실행
     private fun startRedisSubscription(chanKey: String, streamKey: String) {
         subscriptions.compute(chanKey) { _, existing ->
             if (existing != null) return@compute existing
+
             val listener = StreamListener<String, MapRecord<String, String, String>> { message ->
                 try {
                     val type = message.value["type"] ?: "UNKNOWN"
                     val payload = message.value["payload"] ?: "{}"
                     val id = message.id.toString()
+
                     enqueue(chanKey, SseMsg(type, payload, id))
+                    lastDeliveredIds[chanKey] = id
                 } catch (e: Exception) {
                     logger.error("Error processing redis message", e)
                 }
             }
+
             try {
+                val startId = lastDeliveredIds[chanKey] ?: "0-0"
+
                 val subscription = streamContainer.receive(
-                    StreamOffset.create(streamKey, ReadOffset.latest()),
+                    StreamOffset.create(streamKey, ReadOffset.from(startId)),
                     listener
                 )
                 logger.info("Redis Subscription Started: chanKey=$chanKey")
@@ -145,7 +138,6 @@ class SseNotificationService(
                 val myKeys = mutableListOf<String>()
 
                 while (!Thread.currentThread().isInterrupted) {
-                    // 신규 active key 수집
                     while (true) {
                         val k = activeKeys[idx].poll() ?: break
                         myKeys.add(k)
@@ -164,7 +156,7 @@ class SseNotificationService(
                         drainReplay(chanKey, limitPerEmitter = 20)
 
                         var processed = 0
-                        while (processed < 50) { // 한 chanKey가 sender를 독점하지 않게 cap
+                        while (processed < 50) {
                             val msg = q.poll() ?: break
                             broadcastNow(chanKey, msg)
                             processed++
@@ -182,8 +174,6 @@ class SseNotificationService(
         }
     }
 
-
-
     private fun markActive(chanKey: String) {
         if (activeFlag.putIfAbsent(chanKey, true) == null) {
             activeKeys[shard(chanKey)].offer(chanKey)
@@ -196,7 +186,6 @@ class SseNotificationService(
             markActive(chanKey)
             return
         }
-        // overflow policy: drop
         logger.warn("queue overflow: chanKey=$chanKey")
         q.clear()
         q.offer(SseMsg("RELOAD_REQUIRED", "{}", "0-0"))
@@ -209,7 +198,7 @@ class SseNotificationService(
     }
 
     private fun broadcastNow(chanKey: String, msg: SseMsg) {
-        emitters[chanKey] ?.forEach { emitter ->
+        emitters[chanKey]?.forEach { emitter ->
             sendToEmitter(emitter, msg.name, msg.data, msg.id)
         }
     }
@@ -217,7 +206,6 @@ class SseNotificationService(
     private fun enqueueReplay(emitter: SseEmitter, msg: SseMsg) {
         val q = replayQueueOf(emitter)
         if (!q.offer(msg)) {
-            // replay가 너무 많으면 화면 reload로 degrade
             q.clear()
             q.offer(SseMsg("RELOAD_REQUIRED", "{}", "0-0"))
         }
@@ -235,28 +223,21 @@ class SseNotificationService(
         }
     }
 
-    // 생성된 SSE 연결 객체를 메모리에 등록하고, 해당 매장에 대한 Redis 구독이 없다면 새롭게 시작
     private fun registerEmitter(chanKey: String, emitter: SseEmitter, streamKey: String) {
-        // 콜백 설정 (완료/타임아웃/에러 시 제거)
         emitter.onCompletion { unregisterEmitter(chanKey, emitter) }
         emitter.onTimeout { emitter.complete(); unregisterEmitter(chanKey, emitter) }
         emitter.onError { unregisterEmitter(chanKey, emitter) }
 
-        // compute 로직을 사용하여 원자성 보장
         emitters.compute(chanKey) { _, list ->
             val newList = list ?: CopyOnWriteArrayList()
             newList.add(emitter)
             newList
-
         }
 
-        // 구독이 없으면 시작
         startRedisSubscription(chanKey, streamKey)
     }
 
-    // 연결이 종료된 객체를 메모리에서 제거하며, 더 이상 연결된 클라이언트가 없으면 Redis 구독도 해제하여 자원을 반납
     private fun unregisterEmitter(chanKey: String, emitter: SseEmitter) {
-
         replayQueues.remove(emitter)?.clear()
 
         emitters.computeIfPresent(chanKey) { _, list ->
@@ -284,14 +265,13 @@ class SseNotificationService(
         }
     }
 
-    // 클라이언트가 마지막으로 받은 ID 이후의 이벤트를 Redis Stream에서 조회하여 유실 없이 재전송
     private fun replayMissingEvents(streamKey: String, lastEventId: String, emitter: SseEmitter) {
         try {
             val range = Range.rightOpen(lastEventId, "+")
             val events = redisTemplate.opsForStream<String, String>().range(streamKey, range) ?: return
             var count = 0
             for (record in events) {
-                if (count++ >= 300) { // cap
+                if (count++ >= 300) {
                     enqueueReplay(emitter, SseMsg("RELOAD_REQUIRED", "{}", "0-0"))
                     return
                 }
@@ -305,19 +285,16 @@ class SseNotificationService(
                     )
                 )
             }
-        } catch (e: Exception) { // ID가 너무 오래되어 삭제된 경우 등
+        } catch (e: Exception) {
             logger.warn("Replay failed for $streamKey ID: $lastEventId. Requesting Reload.")
             checkIfExpiredAndReload(streamKey, lastEventId, emitter)
         }
     }
 
-    // 클라이언트가 요청한 마지막 이벤트가 Redis 보관 기간을 지나 삭제된 경우, 데이터 정합성을 위해 화면 새로고침 신호를 보냄
     private fun checkIfExpiredAndReload(streamKey: String, lastEventId: String, emitter: SseEmitter) {
-        // 현재 Stream의 가장 오래된 ID 조회
         val info = redisTemplate.opsForStream<String, String>().info(streamKey)
         val firstId = info.firstEntryId()
 
-        // lastEventId < firstId 인지 비교
         if (firstId != null && isFirstIdGrandThanLastId(firstId, lastEventId)) {
             sendReloadSignal(emitter)
         }
@@ -333,8 +310,6 @@ class SseNotificationService(
         sendToEmitter(emitter, "RELOAD_REQUIRED", "{}", "0-0")
     }
 
-
-    // 개별 클라이언트에게 SSE 프로토콜 형식에 맞춰 실제 데이터를 네트워크로 출력
     private fun sendToEmitter(emitter: SseEmitter, name: String, data: String, id: String) {
         try {
             emitter.send(
@@ -342,13 +317,11 @@ class SseNotificationService(
                     .id(id)
                     .name(name)
                     .data(data)
-                    .reconnectTime(2000) // 클라이언트에게 2초 후 재접속 시도하라고 힌트 줌
+                    .reconnectTime(2000)
             )
         } catch (e: Exception) {
             logger.debug("Failed to send SSE event: ${e.message}")
             emitter.completeWithError(e)
         }
     }
-
-
 }

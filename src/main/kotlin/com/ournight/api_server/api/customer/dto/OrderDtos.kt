@@ -10,6 +10,10 @@ data class UserOrderItemResponse(
     val menuId: UUID,
     val menuName: String,
     val quantity: Int,
+    /** 주문 시점 단가(메뉴 1개 기준) */
+    val unitPrice: BigDecimal,
+    /** 해당 라인 합계 = unitPrice × quantity */
+    val lineTotal: BigDecimal,
 )
 
 

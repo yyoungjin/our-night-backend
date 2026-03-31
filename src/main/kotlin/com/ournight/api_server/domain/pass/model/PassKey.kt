@@ -27,7 +27,7 @@ class PassKey(
     var type: PassKeyType = PassKeyType.PIN, // PIN, QR(나중에 확장)
 
     @Column(nullable = false)
-    var value: String, // PIN -> 6자리 숫자.
+    var value: String, // PIN -> 4자리 숫자.
 
     @UpdateTimestamp
     var updatedAt: LocalDateTime? = null

@@ -1,47 +1,48 @@
 package com.ournight.api_server.api.host.dto
 
-import com.ournight.api_server.domain.order.model.IssueCase
+import com.ournight.api_server.domain.order.model.Issue
+import jakarta.validation.constraints.NotNull
 import java.math.BigDecimal
 import java.time.LocalDateTime
 import java.util.UUID
-import jakarta.validation.constraints.NotNull
 
-data class IssueCaseSummaryResponse(
+data class IssueSummaryResponse(
     val issueId: UUID,
     val orderId: UUID,
     val orderItemId: UUID?,
-    val amount: BigDecimal,
+    val refundAmount: BigDecimal,
+    val tableNumber: Int,
+    val menuSummary: String,
+    val reasonType: String,
+    val kind: String,
     val status: String,
-    val latestActionType: String?,
-    val latestActionMemo: String?,
-    val createdAt: LocalDateTime,
-    val resolvedAt: LocalDateTime?
+    val openedAt: LocalDateTime,
+    val closedAt: LocalDateTime?
 )
 
 data class IssueActionRequest(
     @field:NotNull
     val actionType: HostIssueActionType,
-    val memo: String? = null
 )
 
 enum class HostIssueActionType {
     EXECUTE,
     REJECT,
-    NOTE
+    // ADJUSTMENT, // 일부 금액만 환불 등 특이케이스
 }
 
-fun IssueCase.toSummaryResponse(): IssueCaseSummaryResponse {
-    val latestAction = actions.maxByOrNull { it.createdAt }
-
-    return IssueCaseSummaryResponse(
+fun Issue.toSummaryResponse(): IssueSummaryResponse {
+    return IssueSummaryResponse(
         issueId = requireNotNull(id),
         orderId = orderId,
         orderItemId = orderItemId,
-        amount = amount,
+        refundAmount = refundAmount(),
+        tableNumber = tableNumberSnapshot,
+        menuSummary = menuSummarySnapshot,
+        reasonType = reasonType.name,
+        kind = kind.name,
         status = status.name,
-        latestActionType = latestAction?.type?.name,
-        latestActionMemo = latestAction?.memo,
-        createdAt = createdAt,
-        resolvedAt = resolvedAt
+        openedAt = openedAt,
+        closedAt = closedAt,
     )
 }
