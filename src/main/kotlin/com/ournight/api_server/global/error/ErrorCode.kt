@@ -50,6 +50,7 @@ enum class ErrorCode(
 	PASS_ALREADY_JOINED_OTHER_SESSION(HttpStatus.UNAUTHORIZED, "SESSION_006", "한 사용자는 여러 세션에 참가할 수 없습니다."),
 	SESSION_INVALID_STATE_IN_MERGE(HttpStatus.UNAUTHORIZED, "SESSION_007", "session, sessionParticipant의 무결성이 깨졌습니다."),
 	TABLE_CLEAR_NOT_ALLOWED_WITH_OPEN_ORDERS(HttpStatus.FORBIDDEN, "SESSION_008", "테이블 정리는 열린 주문이 없을 때만 가능합니다."),
+	SESSION_NOT_FOUND(HttpStatus.NOT_FOUND, "SESSION_009", "정의되지 않은 세션입니다. 없는."),
 	// 메뉴
 	CATEGORY_NOT_FOUND(HttpStatus.NOT_FOUND, "MENU_001", "존재하지 않는 카테고리입니다."),
 	CATEGORY_NOT_EMPTY(HttpStatus.UNAUTHORIZED, "MENU_002", "카테고리 내에 아직 메뉴가 있습니다."),
@@ -74,6 +75,10 @@ enum class ErrorCode(
 	// SSE
 	INVALID_TICKET(HttpStatus.UNAUTHORIZED, "SSE_001", "유효하지 않거나 만료된 티켓입니다."),
 	INVALID_ROLE(HttpStatus.BAD_REQUEST, "SSE_002", "유효하지 않은 역할(Role)입니다."),
+
+
+	// issue관리
+	ISSUE_NOT_FOUND(HttpStatus.NOT_FOUND, "ISSUE_001", "정의된 적 없는 이슈입니다.")
 	;
 }
 

@@ -28,4 +28,10 @@ interface StoreTimeSlotRepository : JpaRepository<StoreTimeSlot, UUID> {
         @Param("storeId") storeId: UUID,
         @Param("now") now: LocalDateTime
     ): StoreTimeSlot?
+
+    fun findAllByStore_IdAndStartTimeGreaterThanEqualAndStartTimeLessThan(
+        storeId: UUID,
+        start: LocalDateTime,
+        end: LocalDateTime,
+    ): List<StoreTimeSlot>
 }

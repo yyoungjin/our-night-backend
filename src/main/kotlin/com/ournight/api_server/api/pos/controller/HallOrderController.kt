@@ -1,6 +1,5 @@
 package com.ournight.api_server.api.pos.controller
 
-import com.ournight.api_server.api.host.dto.IssueCaseSummaryResponse
 import com.ournight.api_server.api.pos.dto.CreateHallOrderRequest
 import com.ournight.api_server.api.pos.dto.CreateHallOrderResponse
 import com.ournight.api_server.api.pos.dto.HallOrderCardDto
@@ -15,13 +14,8 @@ import com.ournight.api_server.domain.order.model.OrderCursor
 import com.ournight.api_server.domain.order.model.OrderStatus
 import com.ournight.api_server.domain.order.model.decodeCursor
 import com.ournight.api_server.domain.order.model.encodeCursor
-import com.ournight.api_server.domain.order.service.IssueService
 import com.ournight.api_server.domain.order.service.OrderService
-import com.ournight.api_server.domain.order.view.HallOrderItem
-import com.ournight.api_server.domain.user.model.User
-import com.ournight.api_server.global.annotation.LoginUser
 import org.springframework.http.ResponseEntity
-import org.springframework.security.core.annotation.AuthenticationPrincipal
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PatchMapping
 import org.springframework.web.bind.annotation.PathVariable

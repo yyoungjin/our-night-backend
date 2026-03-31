@@ -11,6 +11,7 @@ import com.ournight.api_server.global.error.ErrorCode
 import com.ournight.api_server.global.error.exception.BusinessException
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
+import java.time.LocalDate
 import java.time.LocalDateTime
 import java.util.UUID
 
@@ -58,6 +59,25 @@ class StoreTimeSlotService(
             remainingTableCount = remainingTableCount,
             waitingEnabled = slot.hasWaiting
         )
+    }
+
+    // slot이 시작한 calendar date
+    fun getSlotStartedOn(storeId: UUID, startDate: LocalDate): StoreTimeSlot {
+        val startOfDay = startDate.atStartOfDay()
+        val endOfDay = startDate.plusDays(1).atStartOfDay()
+
+        val slots = storeTimeSlotRepository
+            .findAllByStore_IdAndStartTimeGreaterThanEqualAndStartTimeLessThan(
+                storeId,
+                startOfDay,
+                endOfDay
+            )
+
+        return when (slots.size) {
+            1 -> slots[0]
+            0 -> throw BusinessException(ErrorCode.TIMESLOT_INVALID, "timeSlot not found for date=$startDate")
+            else -> throw BusinessException(ErrorCode.MULTIPLE_ACTIVE_TIME_SLOTS, "multiple slots found for date=$startDate")
+        }
     }
 
     @Transactional

@@ -74,5 +74,5 @@ class OrderService(
         command.cancelOrderItem(orderItemId, request)
 
     fun cancelOrder(orderId: UUID, request: OrderCancelRequest) =
-        command.cancelOrder(orderId, request.reason, request.clientRequestId)
+        command.cancelOrder(orderId, request.clientRequestId)
 }

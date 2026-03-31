@@ -6,7 +6,6 @@ import com.ournight.api_server.domain.order.domain.QOrder.order
 import com.ournight.api_server.domain.order.domain.QOrderItem.orderItem
 import com.ournight.api_server.domain.order.model.OrderCursor
 import com.ournight.api_server.domain.order.model.OrderStatus
-import com.ournight.api_server.domain.order.view.ActiveTableOrderRow
 import com.ournight.api_server.domain.session.model.QTableSession.tableSession
 import com.ournight.api_server.domain.session.model.SessionStatus
 import com.ournight.api_server.domain.store.domain.QStoreMenu.storeMenu
@@ -124,33 +123,6 @@ interface OrderRepository : JpaRepository<Order, UUID>, OrderRepositoryCustom {
     """)
     fun findBySessionIds(@Param("sessionIds") sessionIds: List<UUID>): List<Order>
 
-
-    @Query("""
-        select new com.ournight.api_server.domain.order.view.ActiveTableOrderRow(
-            t.id,
-            t.tableNumber,
-            s.id,
-            o.id,
-            o.status,
-            o.totalAmount,
-            o.orderedAt,
-            o.sessionOrderSequence
-        )
-        from Order o
-        join o.session s
-        join s.table t
-        where t.store.id = :storeId
-          and s.status in :sessionStatuses
-          and o.orderedAt >= :from
-          and o.orderedAt < :to
-        order by t.tableNumber asc, o.orderedAt asc, o.id asc
-    """)
-    fun findActiveTableOrderRows(
-        @Param("storeId") storeId: UUID,
-        @Param("from") from: LocalDateTime,
-        @Param("to") to: LocalDateTime,
-        @Param("sessionStatuses") sessionStatuses: List<SessionStatus>
-    ): List<ActiveTableOrderRow>
 
 
     @Query("""

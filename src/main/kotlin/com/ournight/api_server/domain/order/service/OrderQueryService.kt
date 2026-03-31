@@ -6,11 +6,14 @@ import com.ournight.api_server.api.pos.dto.HallPaymentResponse
 import com.ournight.api_server.api.pos.dto.HallServingResponse
 import com.ournight.api_server.api.pos.dto.OrderItemInRoundResponse
 import com.ournight.api_server.api.pos.dto.OrderRoundResponse
-import com.ournight.api_server.domain.order.model.IssueCaseStatus
+import com.ournight.api_server.api.pos.dto.PosOrderViewMode
+import com.ournight.api_server.api.pos.dto.PosTableOrderDetailResponse
+import com.ournight.api_server.api.pos.dto.PosTableOrderSummaryListResponse
+import com.ournight.api_server.domain.order.model.IssueStatus
 import com.ournight.api_server.domain.order.model.OrderCursor
 import com.ournight.api_server.domain.order.model.OrderItemStatus
 import com.ournight.api_server.domain.order.model.OrderStatus
-import com.ournight.api_server.domain.order.repository.IssueCaseRepository
+import com.ournight.api_server.domain.order.repository.IssueRepository
 import com.ournight.api_server.domain.order.repository.OrderItemRepository
 import com.ournight.api_server.domain.order.repository.OrderRepository
 import com.ournight.api_server.domain.order.view.HallOrderCard
@@ -19,24 +22,20 @@ import com.ournight.api_server.domain.order.view.HallOrderListResult
 import com.ournight.api_server.domain.order.view.KitchenOrderCard
 import com.ournight.api_server.domain.order.view.KitchenOrderItem
 import com.ournight.api_server.domain.order.view.KitchenOrderListResult
-import com.ournight.api_server.domain.order.view.PosOrderViewAssembler
-import com.ournight.api_server.domain.order.view.PosOrderViewModeView
-import com.ournight.api_server.domain.order.view.PosSessionTimeView
-import com.ournight.api_server.domain.order.view.PosTableOrderDetailView
-import com.ournight.api_server.domain.order.view.PosTableOrderSummaryListView
-import com.ournight.api_server.domain.order.view.PosTimeBasisView
+import com.ournight.api_server.api.pos.mapper.PosOrderAssembler
+import com.ournight.api_server.api.pos.mapper.PosSessionTime
 import com.ournight.api_server.domain.session.model.SessionStatus
 import com.ournight.api_server.domain.session.model.TableSession
-import com.ournight.api_server.domain.session.repository.SessionParticipantRepository
 import com.ournight.api_server.domain.session.repository.TableSessionRepository
-import com.ournight.api_server.domain.session.service.SessionService
 import com.ournight.api_server.domain.store.dao.StoreTableRepository
-import com.ournight.api_server.domain.store.repository.StoreTimeSlotRepository
+import com.ournight.api_server.domain.store.model.StoreTimeSlot
+import com.ournight.api_server.domain.store.service.StoreTimeSlotService
 import com.ournight.api_server.global.error.ErrorCode
 import com.ournight.api_server.global.error.exception.BusinessException
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.time.Duration
+import java.time.LocalDate
 import java.time.LocalDateTime
 import java.util.UUID
 
@@ -46,10 +45,9 @@ class OrderQueryService(
     private val orderRepository: OrderRepository,
     private val orderItemRepository: OrderItemRepository,
     private val tableSessionRepository: TableSessionRepository,
-    private val storeTimeSlotRepository: StoreTimeSlotRepository,
     private val storeTableRepository: StoreTableRepository,
-    private val issueCaseRepository: IssueCaseRepository,
-    private val sessionService: SessionService
+    private val issueRepository: IssueRepository,
+    private val storeTimeSlotService: StoreTimeSlotService,
 ) {
 
     fun listUserOrders(userId: UUID, storeId: UUID): List<UserOrderResponse> {
@@ -242,10 +240,8 @@ class OrderQueryService(
      */
 
     // POS: active table list
-    fun listActiveTables(storeId: UUID, timeSlotId: UUID): PosTableOrderSummaryListView {
-        val slot = storeTimeSlotRepository.findById(timeSlotId)
-            .orElseThrow { BusinessException(ErrorCode.TIMESLOT_INVALID, "timeSlot not found") }
-
+    fun listActiveTables(storeId: UUID): PosTableOrderSummaryListResponse {
+        val slot = storeTimeSlotService.getActiveSlot(storeId)
         val now = LocalDateTime.now()
 
         val sessions = tableSessionRepository.findAllActiveSessionsWithParticipantsByStoreId(storeId)
@@ -255,41 +251,46 @@ class OrderQueryService(
             .distinctBy { it.id }
 
         val timeByTableId = sessions.associate { session ->
-            session.table.id!! to resolveSessionTimeFromParticipants(session, now)
+            session.table.id!! to resolveSessionTime(session, now)
         }
 
-        val orderRows = orderRepository.findActiveTableOrderRows(
+        val sessionIdByTableId = sessions.associate { session ->
+            session.table.id!! to session.id
+        }
+
+        val orders = orderRepository.findAllPosOrdersInRangeBySessionStatus(
             storeId = storeId,
             from = slot.startTime,
             to = slot.endTime,
             sessionStatuses = listOf(SessionStatus.ACTIVE)
         )
 
-        val orderIds = orderRows.map { it.orderId }
+        val orderIds = orders.mapNotNull { it.id }
 
-        val resolvedIssues = if (orderIds.isEmpty()) {
+        val executedIssues = if (orderIds.isEmpty()) {
             emptyList()
         } else {
-            issueCaseRepository.findAllByStatusAndOrderIds(IssueCaseStatus.RESOLVED, orderIds)
+            issueRepository.findAllByStatusAndOrderIds(IssueStatus.EXECUTED, orderIds)
         }
 
-        val resolvedByOrderId = resolvedIssues.groupBy { it.orderId }
+        val executedByOrderId = executedIssues.groupBy { it.orderId }
 
-        return PosOrderViewAssembler.summaryListFromRows(
+        return PosOrderAssembler.summaryList(
             storeId = storeId,
-            timeSlotId = timeSlotId,
-            mode = PosOrderViewModeView.ACTIVE,
+            timeSlotId = slot.id!!,
+            mode = PosOrderViewMode.ACTIVE,
             tables = tables,
-            orderRows = orderRows,
-            resolvedIssuesByOrderId = resolvedByOrderId,
-            timeByTableId = timeByTableId
+            ordersInSlot = orders,
+            executedIssuesByOrderId = executedByOrderId,
+            timeByTableId = timeByTableId,
+            sessionIdByTableId = sessionIdByTableId
         )
     }
 
+
     // POS: history table list
-    fun listHistoryTables(storeId: UUID, timeSlotId: UUID): PosTableOrderSummaryListView {
-        val slot = storeTimeSlotRepository.findById(timeSlotId)
-            .orElseThrow { BusinessException(ErrorCode.TIMESLOT_INVALID, "timeSlot not found") }
+    fun listHistoryTables(storeId: UUID, startDate: LocalDate): PosTableOrderSummaryListResponse {
+        val slot = storeTimeSlotService.getSlotStartedOn(storeId, startDate)
 
         val orders = orderRepository.findAllPosOrdersInRangeBySessionStatus(
             storeId = storeId,
@@ -300,55 +301,211 @@ class OrderQueryService(
 
         val orderIds = orders.mapNotNull { it.id }
 
-        val resolvedIssues = if (orderIds.isEmpty()) emptyList()
-        else issueCaseRepository.findAllByStatusAndOrderIds(IssueCaseStatus.RESOLVED, orderIds)
+        val executedIssues = if (orderIds.isEmpty()) emptyList()
+        else issueRepository.findAllByStatusAndOrderIds(IssueStatus.EXECUTED, orderIds)
 
-        val resolvedByOrderId = resolvedIssues.groupBy { it.orderId }
+        val executedByOrderId = executedIssues.groupBy { it.orderId }
 
         val tables = orders
             .map { it.session.table }
             .distinctBy { it.id }
 
-        return PosOrderViewAssembler.summaryList(
+        val sessionIdByTableId = orders
+            .groupBy { it.session.table.id!! }
+            .mapValues { (_, list) -> list.maxByOrNull { it.orderedAt }?.session?.id }
+
+        return PosOrderAssembler.summaryList(
             storeId = storeId,
-            timeSlotId = timeSlotId,
-            mode = PosOrderViewModeView.HISTORY,
+            timeSlotId = slot.id!!,
+            mode = PosOrderViewMode.HISTORY,
             tables = tables,
             ordersInSlot = orders,
-            resolvedIssuesByOrderId = resolvedByOrderId,
-            timeByTableId = emptyMap()
+            executedIssuesByOrderId = executedByOrderId,
+            timeByTableId = emptyMap(),
+            sessionIdByTableId = sessionIdByTableId
         )
     }
-
     // POS: active table detail
     fun getActiveTableDetail(
         storeId: UUID,
-        timeSlotId: UUID,
         tableId: UUID,
-    ): PosTableOrderDetailView {
+    ): PosTableOrderDetailResponse {
         validateTableScope(storeId, tableId)
+        val slot = storeTimeSlotService.getActiveSlot(storeId)
+
         return buildTableDetail(
+            slot = slot,
             storeId = storeId,
-            timeSlotId = timeSlotId,
             tableId = tableId,
-            sessionStatuses = listOf(SessionStatus.ACTIVE)
-        )
-    }
-    // POS: historical table detail
-    fun getHistoryTableDetail(
-        storeId: UUID,
-        timeSlotId: UUID,
-        tableId: UUID,
-    ): PosTableOrderDetailView {
-        validateTableScope(storeId, tableId)
-        return buildTableDetail(
-            storeId = storeId,
-            timeSlotId = timeSlotId,
-            tableId = tableId,
-            sessionStatuses = listOf(SessionStatus.CLOSED)
+            sessionStatuses = listOf(SessionStatus.ACTIVE),
+            mode = PosOrderViewMode.ACTIVE
         )
     }
 
+    // POS: historical table detail
+    fun getHistorySessionDetail(
+        storeId: UUID,
+        sessionId: UUID,
+        date: LocalDate,
+    ): PosTableOrderDetailResponse {
+        val session = tableSessionRepository.findById(sessionId)
+            .orElseThrow { BusinessException(ErrorCode.SESSION_NOT_FOUND) }
+
+        if (session.table.store.id != storeId) {
+            throw BusinessException(ErrorCode.SESSION_NOT_FOUND, "session not in store")
+        }
+
+        val slot = storeTimeSlotService.getSlotStartedOn(storeId, date)
+
+        return buildSessionDetail(
+            slot = slot,
+            storeId = storeId,
+            session = session,
+            mode = PosOrderViewMode.HISTORY
+        )
+    }
+
+    private fun buildTableDetail(
+        slot: StoreTimeSlot,
+        storeId: UUID,
+        tableId: UUID,
+        sessionStatuses: List<SessionStatus>,
+        mode: PosOrderViewMode,
+    ): PosTableOrderDetailResponse {
+        val table = storeTableRepository.findById(tableId)
+            .orElseThrow { BusinessException(ErrorCode.TABLE_NOT_FOUND) }
+
+        if (table.store.id != storeId) {
+            throw BusinessException(ErrorCode.TABLE_NOT_FOUND, "table not in store")
+        }
+
+        val orders = orderRepository.findAllPosOrdersInRangeByTableAndSessionStatus(
+            storeId = storeId,
+            tableId = tableId,
+            from = slot.startTime,
+            to = slot.endTime,
+            sessionStatuses = sessionStatuses
+        )
+
+        val orderIds = orders.mapNotNull { it.id }
+        val orderItemIds = orders.flatMap { it.orderItems }.mapNotNull { it.id }
+
+        val itemIssues = if (orderItemIds.isEmpty()) emptyList()
+        else issueRepository.findAllByOrderItemIds(orderItemIds)
+
+        val latestIssueByItemId = itemIssues
+            .filter { it.orderItemId != null }
+            .groupBy { it.orderItemId!! }
+            .mapValues { (_, list) -> list.maxBy { it.openedAt } }
+
+        val executedIssues = if (orderIds.isEmpty()) emptyList()
+        else issueRepository.findAllByStatusAndOrderIds(IssueStatus.EXECUTED, orderIds)
+
+        val targetSession = if (sessionStatuses.contains(SessionStatus.ACTIVE)) {
+            tableSessionRepository.findActiveSessionWithParticipantsByTableId(tableId)
+        } else {
+            null
+        }
+
+        val time = targetSession?.let { resolveSessionTime(it, LocalDateTime.now()) }
+
+        return PosOrderAssembler.detail(
+            storeId = storeId,
+            timeSlotId = slot.id!!,
+            sessionId = targetSession?.id,
+            mode = mode,
+            table = table,
+            orders = orders,
+            latestIssueByOrderItemId = latestIssueByItemId,
+            executedIssuesByOrderId = executedIssues,
+            time = time,
+        )
+    }
+
+    private fun buildSessionDetail(
+        slot: StoreTimeSlot,
+        storeId: UUID,
+        session: TableSession,
+        mode: PosOrderViewMode,
+    ): PosTableOrderDetailResponse {
+        val table = session.table
+        val tableId = table.id!!
+
+        val orders = orderRepository.findAllPosOrdersInRangeByTableAndSessionStatus(
+            storeId = storeId,
+            tableId = tableId,
+            from = slot.startTime,
+            to = slot.endTime,
+            sessionStatuses = listOf(SessionStatus.CLOSED)
+        ).filter { it.session.id == session.id }
+
+        val orderIds = orders.mapNotNull { it.id }
+        val orderItemIds = orders.flatMap { it.orderItems }.mapNotNull { it.id }
+
+        val itemIssues = if (orderItemIds.isEmpty()) emptyList()
+        else issueRepository.findAllByOrderItemIds(orderItemIds)
+
+        val latestIssueByItemId = itemIssues
+            .filter { it.orderItemId != null }
+            .groupBy { it.orderItemId!! }
+            .mapValues { (_, list) -> list.maxBy { it.openedAt } }
+
+        val executedIssues = if (orderIds.isEmpty()) emptyList()
+        else issueRepository.findAllByStatusAndOrderIds(IssueStatus.EXECUTED, orderIds)
+
+        return PosOrderAssembler.detail(
+            storeId = storeId,
+            timeSlotId = slot.id!!,
+            sessionId = session.id,
+            mode = mode,
+            table = table,
+            orders = orders,
+            latestIssueByOrderItemId = latestIssueByItemId,
+            executedIssuesByOrderId = executedIssues,
+            time = null,
+        )
+    }
+
+    private fun resolveSessionTime(
+        session: TableSession,
+        now: LocalDateTime
+    ): PosSessionTime {
+        val participantPasses = session.participants.map { it.pass }
+
+        if (participantPasses.isNotEmpty()) {
+            val enteredAt = participantPasses.mapNotNull { it.activatedAt }.minOrNull()
+            val expiresAt = participantPasses.mapNotNull { it.expiresAt }.maxOrNull()
+            val remainingMinutes = expiresAt
+                ?.let { Duration.between(now, it).toMinutes().coerceAtLeast(0) }
+
+            val timeOver = participantPasses.none { it.isOrderable(now) }
+
+            return PosSessionTime(
+                enteredAt = enteredAt,
+                expiresAt = expiresAt,
+                remainingMinutes = remainingMinutes,
+                timeOver = timeOver,
+            )
+        }
+
+        val enteredAt = session.startedAt
+        val expiresAt = enteredAt?.plusMinutes(session.table.store.timeLimit.toLong())
+        val remainingMinutes = expiresAt
+            ?.let { Duration.between(now, it).toMinutes().coerceAtLeast(0) }
+
+        val timeOver = expiresAt?.let { !it.isAfter(now) } ?: false
+
+        return PosSessionTime(
+            enteredAt = enteredAt,
+            expiresAt = expiresAt,
+            remainingMinutes = remainingMinutes,
+            timeOver = timeOver,
+        )
+    }
+
+    /*
+    * hall Table Order 페이지용
+    * */
     // hall
     fun findRoundsByTable(
         storeId: UUID,
@@ -379,72 +536,6 @@ class OrderQueryService(
     }
 
 
-    private fun buildTableDetail(
-        storeId: UUID,
-        timeSlotId: UUID,
-        tableId: UUID,
-        sessionStatuses: List<SessionStatus>,
-    ): PosTableOrderDetailView {
-        val slot = storeTimeSlotRepository.findById(timeSlotId)
-            .orElseThrow { BusinessException(ErrorCode.TIMESLOT_INVALID, "timeSlot not found") }
-
-        val table = storeTableRepository.findById(tableId)
-            .orElseThrow { BusinessException(ErrorCode.TABLE_NOT_FOUND) }
-
-        if (table.store.id != storeId) {
-            throw BusinessException(ErrorCode.TABLE_NOT_FOUND, "table not in store")
-        }
-
-        val orders = orderRepository.findAllPosOrdersInRangeByTableAndSessionStatus(
-            storeId = storeId,
-            tableId = tableId,
-            from = slot.startTime,
-            to = slot.endTime,
-            sessionStatuses = sessionStatuses
-        )
-
-        val orderIds = orders.mapNotNull { it.id }
-        val orderItemIds = orders.flatMap { it.orderItems }.mapNotNull { it.id }
-
-        val itemIssues = if (orderItemIds.isEmpty()) {
-            emptyList()
-        } else {
-            issueCaseRepository.findAllByOrderItemIds(orderItemIds)
-        }
-
-        val latestIssueByItemId = itemIssues
-            .filter { it.orderItemId != null }
-            .groupBy { it.orderItemId!! }
-            .mapValues { (_, list) -> list.maxBy { it.createdAt } }
-
-        val resolvedIssues = if (orderIds.isEmpty()) {
-            emptyList()
-        } else {
-            issueCaseRepository.findAllByStatusAndOrderIds(IssueCaseStatus.RESOLVED, orderIds)
-        }
-
-        val targetSession = when {
-            sessionStatuses.contains(SessionStatus.ACTIVE) ->
-                tableSessionRepository.findActiveSessionWithParticipantsByTableId(tableId)
-
-            else ->
-                tableSessionRepository.findSessionsByTableIdAndStatuses(tableId, sessionStatuses)
-                    .firstOrNull()
-        }
-
-        val time = targetSession?.let { resolveSessionTimeFromParticipants(it, LocalDateTime.now()) }
-
-        return PosOrderViewAssembler.detail(
-            storeId = storeId,
-            timeSlotId = timeSlotId,
-            table = table,
-            orders = orders,
-            latestIssueByOrderItemId = latestIssueByItemId,
-            resolvedIssuesByOrderId = resolvedIssues,
-            time = time
-        )
-    }
-
     private fun validateTableScope(storeId: UUID, tableId: UUID) =
         storeTableRepository.findById(tableId)
             .orElseThrow { BusinessException(ErrorCode.TABLE_NOT_FOUND) }
@@ -453,44 +544,5 @@ class OrderQueryService(
                     throw BusinessException(ErrorCode.TABLE_NOT_FOUND, "table not in store")
                 }
             }
-    private fun resolveSessionTimeFromParticipants(
-        session: TableSession,
-        now: LocalDateTime
-    ): PosSessionTimeView {
-        val participantPasses = session.participants
-            .map { it.pass }
-
-        if (participantPasses.isNotEmpty()) {
-            val enteredAt = participantPasses.mapNotNull { it.activatedAt }.minOrNull()
-            val expiresAt = participantPasses.mapNotNull { it.expiresAt }.maxOrNull()
-            val remainingMinutes = expiresAt
-                ?.let { Duration.between(now, it).toMinutes().coerceAtLeast(0) }
-
-            val timeOver = participantPasses.none { it.isOrderable(now) }
-
-            return PosSessionTimeView(
-                enteredAt = enteredAt,
-                expiresAt = expiresAt,
-                remainingMinutes = remainingMinutes,
-                timeOver = timeOver,
-                basis = PosTimeBasisView.PASS
-            )
-        }
-
-        val enteredAt = session.startedAt
-        val expiresAt = enteredAt?.plusMinutes(session.table.store.timeLimit.toLong())
-        val remainingMinutes = expiresAt
-            ?.let { Duration.between(now, it).toMinutes().coerceAtLeast(0) }
-
-        val timeOver = expiresAt?.let { !it.isAfter(now) } ?: false
-
-        return PosSessionTimeView(
-            enteredAt = enteredAt,
-            expiresAt = expiresAt,
-            remainingMinutes = remainingMinutes,
-            timeOver = timeOver,
-            basis = PosTimeBasisView.SESSION
-        )
-    }
 
 }

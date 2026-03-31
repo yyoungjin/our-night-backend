@@ -1,5 +1,6 @@
 package com.ournight.api_server.domain.order.domain
 
+import com.ournight.api_server.domain.order.model.AdjustmentReasonType
 import com.ournight.api_server.domain.order.model.OrderItemStatus
 import com.ournight.api_server.domain.store.domain.StoreMenu
 import com.ournight.api_server.global.error.ErrorCode
@@ -43,8 +44,9 @@ class OrderItemChange(
 	@Column(name = "created_at", nullable = false)
 	val createdAt: LocalDateTime = LocalDateTime.now(),
 
-	@Column(name = "reason", length = 255)
-	val reason: String? = null,
+	@Enumerated(EnumType.STRING)
+	@Column(name = "reason_type", length = 50)
+	val reasonType: AdjustmentReasonType? = null,
 )
 
 @Entity

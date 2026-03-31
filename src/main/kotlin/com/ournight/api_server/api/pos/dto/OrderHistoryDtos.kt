@@ -1,6 +1,7 @@
 package com.ournight.api_server.api.pos.dto
 
-import com.ournight.api_server.domain.order.model.IssueCaseStatus
+import com.ournight.api_server.domain.order.model.IssueKind
+import com.ournight.api_server.domain.order.model.IssueStatus
 import com.ournight.api_server.domain.order.model.OrderItemStatus
 import com.ournight.api_server.domain.order.model.OrderStatus
 import com.ournight.api_server.domain.store.model.StoreTableStatus
@@ -20,20 +21,27 @@ enum class PosOrderViewMode {
 }
 
 data class PosTableOrderSummary(
+    val sessionId: UUID?,
     val tableId: UUID,
     val tableNumber: Int,
     val tableStatus: StoreTableStatus,
     val lastEventAt: LocalDateTime,
-    val paidAmount: Long,
+    val netAmount: Long,
     val itemCount: Int,
     val itemPreview: String,
+    val enteredAt: LocalDateTime?,
+    val expiresAt: LocalDateTime?,
+    val remainingMinutes: Long?,
+    val timeOver: Boolean,
 )
 
 data class PosTableOrderDetailResponse(
     val storeId: UUID,
     val timeSlotId: UUID,
+    val sessionId: UUID?,
     val table: PosTableHeader,
     val summary: PosPaymentSummary,
+    val mode: PosOrderViewMode,
     val orderGroups: List<PosOrderGroup>,
 )
 
@@ -42,43 +50,43 @@ data class PosTableHeader(
     val tableNumber: Int,
     val tableStatus: StoreTableStatus,
     val enteredAt: LocalDateTime?,
+    val expiresAt: LocalDateTime?,
+    val remainingMinutes: Long?,
+    val timeOver: Boolean,
 )
 
 data class PosPaymentSummary(
-    val paidAmount: Long,
-    val orderAmount: Long,
+    val netAmount: Long,
+    val grossOrderAmount: Long,
     val refundAmount: Long,
 )
 
-/**
- * group = Order.tableOrderSequence 단위 묶음
- */
 data class PosOrderGroup(
-    val groupNo: Int,                 // Order.tableOrderSequence
-    val orderedAt: LocalDateTime,     // Order.orderedAt
+    val groupNo: Int,
+    val orderedAt: LocalDateTime,
     val orderId: UUID,
     val status: OrderStatus,
     val lines: List<PosOrderLine>,
 )
 
-/**
- * line = OrderItem
- */
 data class PosOrderLine(
-    val lineId: UUID,                 // OrderItem.id
-    val menuId: UUID,                 // StoreMenu.id
-    val menuName: String,             // OrderItem.name
-    val qty: Int,                     // OrderItem.quantity (cancel 시 0일 수도 있음)
-    val unitPrice: Long,              // OrderItem.price
-    val linePrice: Long,              // unitPrice * qty (서버 확정)
+    val lineId: UUID,
+    val menuId: UUID,
+    val menuName: String,
+    val qty: Int,
+    val unitPrice: Long,
+    val linePrice: Long,
     val itemStatus: OrderItemStatus,
     val issue: PosIssueSummary? = null,
 )
 
 data class PosIssueSummary(
-    val issueCaseId: UUID,
-    val status: IssueCaseStatus,  // OPEN/RESOLVED/VOID
-    val amount: Long,
-    val createdAt: LocalDateTime,
-    val resolvedAt: LocalDateTime?,
+    val issueId: UUID,
+    val kind: IssueKind,
+    val status: IssueStatus,
+    val originalAmount: Long,
+    val afterAmount: Long,
+    val deltaAmount: Long,
+    val openedAt: LocalDateTime,
+    val closedAt: LocalDateTime?,
 )
