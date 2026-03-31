@@ -34,6 +34,7 @@ import com.ournight.api_server.global.error.ErrorCode
 import com.ournight.api_server.global.error.exception.BusinessException
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
+import java.math.BigDecimal
 import java.time.Duration
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -69,10 +70,13 @@ class OrderQueryService(
                 orderedAt = order.orderedAt,
                 items = itemsByOrderId[order.id!!]
                     ?.map { item ->
+                        val lineTotal = item.price.multiply(BigDecimal.valueOf(item.quantity.toLong()))
                         UserOrderItemResponse(
                             menuId = item.menu.id!!,
                             menuName = item.name,
-                            quantity = item.quantity
+                            quantity = item.quantity,
+                            unitPrice = item.price,
+                            lineTotal = lineTotal,
                         )
                     }
                     ?: emptyList()

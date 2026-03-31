@@ -62,7 +62,8 @@ class StoreMenuService(
 							description = menu.description,
 							isRecommended = menu.isRecommended,
 							isUnlimited = menu.isUnlimited,
-							status = menu.status.name
+							status = menu.status.name,
+							badges = menu.badges.toList()
 						)
 					}
 			)
@@ -103,6 +104,7 @@ class StoreMenuService(
 			status = request.status,
 			requiresCooking = request.requiresCooking,
 		)
+		storeMenu.badges = request.badges.toMutableList()
 		return storeMenuRepository.save(storeMenu)
 	}
 
@@ -130,6 +132,7 @@ class StoreMenuService(
 		menu.isRecommended = request.isRecommended
 		menu.isUnlimited = request.isUnlimited
 		menu.status = request.status
+		request.badges?.let { menu.badges = it.toMutableList() }
 
 		return storeMenuRepository.save(menu)
 	}

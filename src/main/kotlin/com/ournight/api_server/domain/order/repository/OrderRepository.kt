@@ -2,6 +2,7 @@ package com.ournight.api_server.domain.order.repository
 
 import com.ournight.api_server.domain.order.domain.Order
 import com.ournight.api_server.domain.order.domain.OrderItem
+import com.ournight.api_server.domain.order.view.AdminOrderSummaryView
 import com.ournight.api_server.domain.order.domain.QOrder.order
 import com.ournight.api_server.domain.order.domain.QOrderItem.orderItem
 import com.ournight.api_server.domain.order.model.OrderCursor
@@ -15,6 +16,8 @@ import com.querydsl.core.types.dsl.BooleanExpression
 
 import com.querydsl.jpa.impl.JPAQueryFactory
 import jakarta.persistence.LockModeType
+import org.springframework.data.domain.Page
+import org.springframework.data.domain.Pageable
 import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Lock
 import org.springframework.data.jpa.repository.Query
@@ -114,6 +117,19 @@ interface OrderRepository : JpaRepository<Order, UUID>, OrderRepositoryCustom {
     fun findWithItemsBySessionId(sessionId: UUID): List<Order>
 
     fun existsOpenOrderBySessionId(sessionId: UUID): Boolean
+
+    @Query(
+        """
+        SELECT new com.ournight.api_server.domain.order.view.AdminOrderSummaryView(
+            o.id, o.status, o.totalAmount, o.orderedAt, t.tableNumber, st.id, st.name
+        )
+        FROM Order o
+        JOIN o.session s
+        JOIN s.table t
+        JOIN t.store st
+        """
+    )
+    fun findAllSummariesForAdmin(pageable: Pageable): Page<AdminOrderSummaryView>
 
     @Query("""
         select o

@@ -9,7 +9,8 @@ import org.springframework.stereotype.Repository
 import java.util.UUID
 
 interface StoreRepository : JpaRepository<Store, UUID>, StoreRepositoryCustom {
-    fun host(host: User): MutableList<Store>
+    @org.springframework.data.jpa.repository.EntityGraph(attributePaths = ["timeSlots", "venue"])
+    fun findByHost(host: User): List<Store>
 }
 
 interface StoreRepositoryCustom {

@@ -56,6 +56,18 @@ class HostTableController(
         return ResponseEntity.ok(response)
     }
 
+    @GetMapping("/tables")
+    @CheckStoreOwner
+    fun getStoreTables(
+        @LoginUser user: User,
+        @PathVariable storeId: UUID
+    ): ResponseEntity<List<HostStoreTableResponse>> {
+        val response = storeTableService.getStoreTables(storeId)
+            .map(HostStoreTableMapper::toResponse)
+
+        return ResponseEntity.ok(response)
+    }
+
     @GetMapping("/table-zones/{zoneId}/tables")
     @CheckStoreOwner
     fun getStoreTablesByZone(

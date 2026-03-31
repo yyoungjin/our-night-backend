@@ -6,4 +6,6 @@ import java.util.UUID
 
 interface PassKeyRepository : JpaRepository<PassKey, UUID> {
     fun findBySlotId(slotId: UUID): PassKey?
+
+    fun existsBySlotId(slotId: UUID): Boolean
 }

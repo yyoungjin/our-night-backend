@@ -26,4 +26,5 @@ data class StoreTableLayoutItemCommand(
     val xPosition: Double,
     val yPosition: Double,
     val capacity: Int,
+    val qrImageUrl: String?,
 )

@@ -20,6 +20,7 @@ object HostStoreTableMapper {
                     xPosition = it.xPosition,
                     yPosition = it.yPosition,
                     capacity = it.capacity,
+                    qrImageUrl = it.qrImageUrl,
                 )
             }
         )
@@ -30,6 +31,8 @@ object HostStoreTableMapper {
             tableNumber = view.tableNumber,
             capacity = view.capacity,
             status = view.status,
+            qrLink = view.qrLink,
+            qrImageUrl = view.qrImageUrl,
             zoneId = view.zoneId,
             zoneName = view.zoneName,
             xPosition = view.xPosition,
@@ -44,6 +47,7 @@ object HostStoreTableMapper {
             yPosition = view.yPosition,
             capacity = view.capacity,
             qrLink = view.qrLink,
+            qrImageUrl = view.qrImageUrl,
             status = view.status,
             zoneId = view.zoneId,
             zoneName = view.zoneName,

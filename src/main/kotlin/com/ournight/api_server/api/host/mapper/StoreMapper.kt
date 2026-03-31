@@ -10,7 +10,9 @@ object HostStoreMapper {
             type = dto.type,
             name = dto.name,
             description = dto.description,
-            timeSlots = dto.timeSlots.map { StoreTimeSlotCommand(it.startTime, it.endTime) },
+            timeSlots = dto.timeSlots.map {
+                StoreTimeSlotCommand(slotId = it.slotId, startTime = it.startTime, endTime = it.endTime)
+            },
             mainImageUrls = dto.mainImageUrls,
         )
 
@@ -20,14 +22,28 @@ object HostStoreMapper {
             description = dto.description,
             mainImageUrls = dto.mainImageUrls,
             venueId = dto.venueId,
+            timeSlots = dto.timeSlots?.map {
+                StoreTimeSlotCommand(slotId = it.slotId, startTime = it.startTime, endTime = it.endTime)
+            },
         )
 
     fun toCommand(dto: StoreOpsUpdateRequest): StoreOpsUpdateCommand =
         StoreOpsUpdateCommand(
             bankName = dto.bankName,
             accountNumber = dto.accountNumber,
+            entranceFee = dto.entranceFee,
             timeLimit = dto.timeLimit,
             notice = dto.notice,
+        )
+
+    fun toCommand(dto: StoreOperatingUpdateRequest): StoreOperatingUpdateCommand =
+        StoreOperatingUpdateCommand(
+            venueId = dto.venueId,
+            notice = dto.notice,
+            bankName = dto.bankName,
+            accountNumber = dto.accountNumber,
+            entranceFee = dto.entranceFee,
+            timeLimit = dto.timeLimit,
         )
 
     fun toResponse(result: StoreOnboardingCreateResult): StoreOnboardingCreateResponse =
@@ -50,6 +66,8 @@ object HostStoreMapper {
             },
             bankName = result.bankName,
             accountNumber = result.accountNumber,
+            entranceFee = result.entranceFee,
             timeLimit = result.timeLimit,
+            notices = result.notices,
         )
 }

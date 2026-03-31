@@ -1,15 +1,22 @@
 package com.ournight.api_server.domain.store.application
 
+import com.ournight.api_server.domain.call.model.CallOption
+import com.ournight.api_server.domain.call.repository.CallOptionRepository
 import com.ournight.api_server.domain.store.dao.StoreRepository
 import com.ournight.api_server.domain.store.domain.Store
 import com.ournight.api_server.domain.store.model.StoreTimeSlot
+import com.ournight.api_server.domain.store.model.StoreMenuCategory
+import com.ournight.api_server.domain.store.repository.StoreMenuCategoryRepository
 import com.ournight.api_server.domain.store.view.StoreBasicUpdateCommand
 import com.ournight.api_server.domain.store.view.StoreDetailResult
 import com.ournight.api_server.domain.store.view.StoreOnboardingCreateCommand
 import com.ournight.api_server.domain.store.view.StoreOnboardingCreateResult
+import com.ournight.api_server.domain.store.view.StoreOperatingUpdateCommand
 import com.ournight.api_server.domain.store.view.StoreOpsUpdateCommand
 import com.ournight.api_server.domain.store.view.StoreTimeSlotCommand
 import com.ournight.api_server.domain.store.view.StoreTimeSlotResult
+import com.ournight.api_server.domain.pass.repository.PassKeyRepository
+import com.ournight.api_server.domain.pass.repository.PassRepository
 import com.ournight.api_server.domain.user.model.User
 import com.ournight.api_server.domain.venue.model.Venue
 import com.ournight.api_server.domain.venue.service.VenueService
@@ -24,23 +31,34 @@ import kotlin.collections.isNotEmpty
 @Transactional(readOnly = true)
 class StoreService(
 	private val storeRepository: StoreRepository,
+	private val storeMenuCategoryRepository: StoreMenuCategoryRepository,
 	private val venueService: VenueService,
+	private val passRepository: PassRepository,
+	private val passKeyRepository: PassKeyRepository,
+	private val callOptionRepository: CallOptionRepository,
 ) {
 
 	@Transactional
 	fun createOnboarding(user: User, command: StoreOnboardingCreateCommand): StoreOnboardingCreateResult {
+		// 같은 유저가 같은 이름의 스토어를 이미 가지고 있는지 확인
+		val existingStores = storeRepository.findByHost(user)
+		val duplicateNameStore = existingStores.find { it.name == command.name }
+		if (duplicateNameStore != null) {
+			throw BusinessException(ErrorCode.DUPLICATE_STORE_NAME)
+		}
+
 		require(command.timeSlots.isNotEmpty()) { "timeSlots must not be empty" }
 		command.timeSlots.forEach {
 			require(!it.endTime.isBefore(it.startTime)) { "endTime must be after startTime" }
-		}
+			}
 
 		val store = Store(
-			name = command.name,
-			description = command.description,
-			type = command.type,
-			host = user,
+					name = command.name,
+					description = command.description,
+					type = command.type,
+					host = user,
 			mainImageUrls = (command.mainImageUrls ?: emptyList()).toMutableList(),
-		)
+				)
 
 		command.timeSlots.forEach { slot ->
 			store.timeSlots += StoreTimeSlot(
@@ -51,6 +69,14 @@ class StoreService(
 		}
 
 		val saved = storeRepository.save(store)
+		storeMenuCategoryRepository.saveAll(
+			listOf(
+				StoreMenuCategory(name = "메인메뉴", sequence = 1, store = saved),
+				StoreMenuCategory(name = "사이드메뉴", sequence = 2, store = saved),
+				StoreMenuCategory(name = "음료/주류", sequence = 3, store = saved),
+			)
+		)
+		callOptionRepository.saveAll(CallOption.onboardingDefaultsFor(saved))
 		return StoreOnboardingCreateResult(storeId = saved.id ?: error("saved store id is null"))
 	}
 
@@ -77,7 +103,9 @@ class StoreService(
 				},
 			bankName = store.bankName,
 			accountNumber = store.accountNumber,
+			entranceFee = store.entranceFee,
 			timeLimit = store.timeLimit,
+			notices = store.notices.toList(),
 		)
 	}
 
@@ -89,8 +117,30 @@ class StoreService(
 
 		command.name?.let { store.name = it }
 		command.description?.let { store.description = it }
-		command.mainImageUrls?.let { store.mainImageUrls = it.toMutableList() }
+		
+		// 이미지 URL 리스트 업데이트: 기존과 비교하여 제거된 것은 DB 링크만 제거 (S3 파일은 유지)
+		command.mainImageUrls?.let { newImageUrls ->
+			// 기존 이미지 URL과 새 이미지 URL 비교
+			val existingUrls = store.mainImageUrls.toSet()
+			val newUrls = newImageUrls.toSet()
+			
+			// 제거된 이미지는 DB 링크만 제거 (S3 파일은 유지)
+			// 추가된 이미지는 새로 추가 (이미 S3에 업로드된 URL을 받는 것으로 가정)
+			store.mainImageUrls = newImageUrls.toMutableList()
+		}
+		
 		command.venueId?.let { store.venue = venueService.getVenue(it) }
+
+		// 운영일시: slotId 있으면 UPDATE, 없으면 INSERT, 요청에 없는 기존 슬롯은 DELETE(참조 시 거절)
+		command.timeSlots?.let { timeSlots ->
+			require(timeSlots.isNotEmpty()) { "timeSlots must not be empty" }
+			timeSlots.forEach { slot ->
+				require(slot.endTime.isAfter(slot.startTime)) {
+					"endTime (${slot.endTime}) must be after startTime (${slot.startTime})"
+				}
+			}
+			syncTimeSlots(store, timeSlots)
+		}
 
 		return store.id ?: error("store id is null")
 	}
@@ -103,8 +153,25 @@ class StoreService(
 
 		command.bankName?.let { store.bankName = it }
 		command.accountNumber?.let { store.accountNumber = it }
+		command.entranceFee?.let { store.entranceFee = it }
 		command.timeLimit?.let { store.timeLimit = it }
 		command.notice?.let { store.notices = it.toMutableList() }
+
+		return store.id ?: error("store id is null")
+	}
+
+	@Transactional
+	fun updateOperating(user: User, storeId: UUID, command: StoreOperatingUpdateCommand): UUID {
+		val store = storeRepository.findById(storeId).orElseThrow {
+			BusinessException(ErrorCode.STORE_NOT_FOUND)
+		}
+
+		command.venueId?.let { store.venue = venueService.getVenue(it) }
+		command.notice?.let { store.notices = it.toMutableList() }
+		command.bankName?.let { store.bankName = it }
+		command.accountNumber?.let { store.accountNumber = it }
+		command.entranceFee?.let { store.entranceFee = it }
+		command.timeLimit?.let { store.timeLimit = it }
 
 		return store.id ?: error("store id is null")
 	}
@@ -120,17 +187,70 @@ class StoreService(
 			BusinessException(ErrorCode.STORE_NOT_FOUND)
 		}
 
-		// orphanRemoval = true 이므로 clear() 하면 기존 row 삭제됨
-		store.timeSlots.clear()
-		timeSlots.forEach { slot ->
-			store.timeSlots += StoreTimeSlot(
-				store = store,
-				startTime = slot.startTime,
-				endTime = slot.endTime,
-			)
-		}
+		syncTimeSlots(store, timeSlots)
 
 		return store.id ?: error("store id is null")
+	}
+
+	/**
+	 * - [slotId]가 있으면 해당 행의 start/end만 갱신
+	 * - 없으면 신규 슬롯 추가
+	 * - 기존에 있었는데 요청의 slotId 목록에 없으면 삭제 시도 (pass/pass_key 참조 시 STORE_018)
+	 */
+	private fun syncTimeSlots(store: Store, commands: List<StoreTimeSlotCommand>) {
+		val storeId = store.id ?: error("store id is null")
+
+		val requestedIds = commands.mapNotNull { it.slotId }
+		require(requestedIds.size == requestedIds.toSet().size) { "timeSlots.slotId 중복" }
+
+		val initialSlotIds = store.timeSlots.mapNotNull { it.id }.toSet()
+		val idsToKeep = requestedIds.toSet()
+
+		val currentById = store.timeSlots.mapNotNull { s -> s.id?.let { it to s } }.toMap()
+
+		for (cmd in commands) {
+			if (cmd.slotId != null) {
+				val slot = currentById[cmd.slotId]
+					?: throw BusinessException(ErrorCode.TIMESLOT_INVALID, "존재하지 않는 타임슬롯입니다.")
+				if (slot.store.id != storeId) {
+					throw BusinessException(ErrorCode.TIMESLOT_INVALID, "해당 스토어에 속하지 않는 타임슬롯입니다.")
+				}
+				slot.startTime = cmd.startTime
+				slot.endTime = cmd.endTime
+			} else {
+				store.timeSlots += StoreTimeSlot(
+					store = store,
+					startTime = cmd.startTime,
+					endTime = cmd.endTime,
+				)
+			}
+		}
+
+		val toRemove = store.timeSlots.filter { slot ->
+			val id = slot.id ?: return@filter false
+			id in initialSlotIds && id !in idsToKeep
+		}
+		for (slot in toRemove) {
+			val id = slot.id!!
+			if (passRepository.existsByTimeSlot_Id(id) || passKeyRepository.existsBySlotId(id)) {
+				throw BusinessException(ErrorCode.TIMESLOT_REFERENCED)
+			}
+		}
+		toRemove.forEach { store.timeSlots.remove(it) }
+	}
+
+	fun getMyStores(user: User): List<Store> {
+		return storeRepository.findByHost(user)
+	}
+
+	fun getActiveStores(): List<Store> {
+		return storeRepository.findAll() // 활성화 여부와 관계없이 모든 스토어 반환
+	}
+
+	fun getStoreById(storeId: UUID): Store? {
+		val store = storeRepository.findById(storeId).orElse(null) ?: return null
+		store.timeSlots.toList() // lazy 초기화 (컨트롤러에서 timeSlots 사용)
+		return store
 	}
 
 	@Transactional
