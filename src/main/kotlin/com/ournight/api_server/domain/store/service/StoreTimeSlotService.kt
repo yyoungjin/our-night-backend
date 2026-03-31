@@ -1,5 +1,8 @@
 package com.ournight.api_server.domain.store.service
 
+import com.ournight.api_server.api.host.dto.StoreTimeSlotItemResponse
+import com.ournight.api_server.api.host.dto.StoreTimeSlotsResponse
+import com.ournight.api_server.domain.store.dao.StoreRepository
 import com.ournight.api_server.domain.store.dao.StoreTableRepository
 import com.ournight.api_server.domain.store.model.StoreTableStatus
 import com.ournight.api_server.domain.store.model.StoreTimeSlot
@@ -9,6 +12,7 @@ import com.ournight.api_server.domain.store.view.StoreCongestionLevel
 import com.ournight.api_server.domain.user.model.User
 import com.ournight.api_server.global.error.ErrorCode
 import com.ournight.api_server.global.error.exception.BusinessException
+import org.springframework.data.repository.findByIdOrNull
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.time.LocalDate
@@ -20,7 +24,11 @@ import java.util.UUID
 class StoreTimeSlotService(
     private val storeTimeSlotRepository: StoreTimeSlotRepository,
     private val storeTableRepository: StoreTableRepository,
+    private val storeRepository: StoreRepository,
 ) {
+
+
+
     fun getActiveSlot(storeId: UUID, now: LocalDateTime = LocalDateTime.now()): StoreTimeSlot {
         val slots = storeTimeSlotRepository
             .findAllByStore_IdAndStartTimeLessThanEqualAndEndTimeGreaterThan(storeId, now, now)
@@ -58,6 +66,24 @@ class StoreTimeSlotService(
             congestion = congestion,
             remainingTableCount = remainingTableCount,
             waitingEnabled = slot.hasWaiting
+        )
+    }
+
+    fun getAllSlots(storeId: UUID): StoreTimeSlotsResponse {
+        val store = storeRepository.findByIdOrNull(storeId)
+            ?: throw BusinessException(ErrorCode.STORE_NOT_FOUND)
+
+        val slots = storeTimeSlotRepository.findAllByStoreId(store.id!!)
+
+        return StoreTimeSlotsResponse(
+            slots = slots.map { slot ->
+                StoreTimeSlotItemResponse(
+                    timeSlotId = slot.id!!,
+                    startTime = slot.startTime,
+                    endTime = slot.endTime,
+                    startDate = slot.startTime.toLocalDate()
+                )
+            }
         )
     }
 

@@ -6,8 +6,10 @@ import com.ournight.api_server.api.host.dto.StoreOnboardingCreateRequest
 import com.ournight.api_server.api.host.dto.StoreOnboardingCreateResponse
 import com.ournight.api_server.api.host.dto.StoreOpsUpdateRequest
 import com.ournight.api_server.api.host.dto.StoreTimeSlotsReplaceRequest
+import com.ournight.api_server.api.host.dto.StoreTimeSlotsResponse
 import com.ournight.api_server.domain.store.application.StoreService
 import com.ournight.api_server.api.host.mapper.HostStoreMapper
+import com.ournight.api_server.domain.store.service.StoreTimeSlotService
 import com.ournight.api_server.domain.store.view.StoreTimeSlotCommand
 import com.ournight.api_server.domain.user.model.User
 import com.ournight.api_server.global.annotation.LoginUser
@@ -26,8 +28,17 @@ import java.util.UUID
 @RestController
 @RequestMapping("/api/host/stores")
 class HostStoreController(
-    private val storeService: StoreService
+    private val storeService: StoreService,
+    private val timeSlotService: StoreTimeSlotService
 ) {
+
+
+    @GetMapping("/{storeId}/time-slots")
+    fun getTimeSlots(
+        @PathVariable storeId: UUID,
+    ): StoreTimeSlotsResponse {
+        return timeSlotService.getAllSlots(storeId)
+    }
 
     @PostMapping("/onboarding")
     fun createOnboarding(

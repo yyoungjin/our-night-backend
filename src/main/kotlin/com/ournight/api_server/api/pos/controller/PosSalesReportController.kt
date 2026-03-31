@@ -4,6 +4,6 @@ import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
 
 @RestController
-@RequestMapping("/api/pos/{storeId}/time-slots/{timeSlotId}/reports/sales")
+@RequestMapping("/api/pos/{storeId}/reports")
 class PosSalesReportController {
 }

@@ -2,6 +2,7 @@ package com.ournight.api_server.api.host.dto
 
 import com.fasterxml.jackson.annotation.JsonFormat
 import com.ournight.api_server.domain.store.domain.StoreType
+import java.time.LocalDate
 import java.time.LocalDateTime
 import java.util.UUID
 
@@ -77,4 +78,18 @@ data class VenueCreateRequest(
 	val latitude: Double,
 	val longitude: Double,
 	val detailLocation: String? = null
+)
+
+// store time slot
+data class StoreTimeSlotsResponse(
+	val slots: List<StoreTimeSlotItemResponse>
+)
+
+data class StoreTimeSlotItemResponse(
+	val timeSlotId: UUID,
+	@JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd HH:mm:ss", timezone = "Asia/Seoul")
+	val startTime: LocalDateTime,
+	@JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd HH:mm:ss", timezone = "Asia/Seoul")
+	val endTime: LocalDateTime,
+	val startDate: LocalDate
 )

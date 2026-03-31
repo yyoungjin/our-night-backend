@@ -8,6 +8,8 @@ import java.time.LocalDateTime
 import java.util.UUID
 
 interface StoreTimeSlotRepository : JpaRepository<StoreTimeSlot, UUID> {
+    fun findAllByStoreId(storeId: UUID): List<StoreTimeSlot>
+
     fun findAllByStore_IdAndStartTimeLessThanEqualAndEndTimeGreaterThan(
         storeId: UUID,
         now: LocalDateTime,
