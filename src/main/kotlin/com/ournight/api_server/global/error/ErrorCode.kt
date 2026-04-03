@@ -56,6 +56,7 @@ enum class ErrorCode(
 	SESSION_INVALID_STATE_IN_MERGE(HttpStatus.UNAUTHORIZED, "SESSION_007", "session, sessionParticipant의 무결성이 깨졌습니다."),
 	TABLE_CLEAR_NOT_ALLOWED_WITH_OPEN_ORDERS(HttpStatus.FORBIDDEN, "SESSION_008", "테이블 정리는 열린 주문이 없을 때만 가능합니다."),
 	SESSION_NOT_FOUND(HttpStatus.NOT_FOUND, "SESSION_009", "정의되지 않은 세션입니다. 없는."),
+
 	// 메뉴
 	CATEGORY_NOT_FOUND(HttpStatus.NOT_FOUND, "MENU_001", "존재하지 않는 카테고리입니다."),
 	CATEGORY_NOT_EMPTY(HttpStatus.UNAUTHORIZED, "MENU_002", "카테고리 내에 아직 메뉴가 있습니다."),
@@ -73,6 +74,7 @@ enum class ErrorCode(
 	ORDER_NEGATIVE_QTY(HttpStatus.UNAUTHORIZED, "ORDER_009", "특정 메뉴의 수량은 음수일 수 없습니다."),
 	INVALID_ORDER_ITEM(HttpStatus.FORBIDDEN, "ORDER_010", "OrderItem의 데이터가 틀렸습니다."),
 
+
 	// 호출 (Call)
 	CALL_REQUEST_NOT_FOUND(HttpStatus.NOT_FOUND, "CALL_001", "존재하지 않는 호출 요청입니다."),
 	CALL_OPTION_NOT_FOUND(HttpStatus.NOT_FOUND, "CALL_002", "존재하지 않는 호출 옵션입니다."),
@@ -83,7 +85,8 @@ enum class ErrorCode(
 
 
 	// issue관리
-	ISSUE_NOT_FOUND(HttpStatus.NOT_FOUND, "ISSUE_001", "정의된 적 없는 이슈입니다.")
+	ISSUE_NOT_FOUND(HttpStatus.NOT_FOUND, "ISSUE_001", "정의된 적 없는 이슈입니다."),
+	INVALID_ISSUE_WITH_NO_QUANTITY(HttpStatus.FORBIDDEN, "ISSUE_002", "QTY 하나 이상이 없어서 환불금 계산을 할 수 없습니다.")
 	;
 }
 

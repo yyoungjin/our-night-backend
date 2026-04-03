@@ -83,17 +83,6 @@ class StoreTableService(
 			.map { it.toView() }
 	}
 
-	fun getStoreTablesByZone(storeId: UUID, zoneId: UUID): List<StoreTableView> {
-		val zone = storeTableZoneRepository.findById(zoneId)
-			.orElseThrow { BusinessException(ErrorCode.TABLE_ZONE_NOT_FOUND) }
-
-		require(zone.store.id == storeId) { "해당 가게의 테이블 구역이 아닙니다." }
-
-		return storeTableRepository
-			.findByStoreIdAndZoneIdOrderByTableNumberAsc(storeId, zoneId)
-			.map { it.toView() }
-	}
-
 	@Transactional
 	fun saveTableLayout(command: SaveStoreTableLayoutCommand): List<StoreTableView> {
 		val store = storeRepository.findById(command.storeId)
@@ -318,6 +307,8 @@ class StoreTableService(
 			tableNumber = table.tableNumber,
 			capacity = table.capacity,
 			status = table.status.name,
+			qrLink = table.qrLink,
+			qrImageUrl = table.qrImageUrl,
 			zoneId = table.zone?.id,
 			zoneName = table.zone?.name,
 			xPosition = table.xPosition,

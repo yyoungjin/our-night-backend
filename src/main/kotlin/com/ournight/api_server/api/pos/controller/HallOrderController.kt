@@ -42,7 +42,7 @@ class HallOrderController(
         @PathVariable orderId: UUID,
         @PathVariable storeId: UUID,
     ): ResponseEntity<Void> {
-        orderService.confirmOrder(orderId)
+        orderService.confirmOrder(storeId, orderId)
         return ResponseEntity.ok().build()
     }
 

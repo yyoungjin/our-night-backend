@@ -1,6 +1,7 @@
 package com.ournight.api_server.domain.order.service
 
 import com.ournight.api_server.api.pos.dto.CreateHallOrderRequest
+import com.ournight.api_server.api.pos.dto.PosOrderViewMode
 import com.ournight.api_server.domain.notification.event.CookingRequestedEvent
 import com.ournight.api_server.domain.notification.event.PaymentVerificationNeededEvent
 import com.ournight.api_server.domain.notification.event.ServingRequestedEvent
@@ -8,9 +9,11 @@ import com.ournight.api_server.domain.notification.service.TableSummaryEventFact
 import com.ournight.api_server.domain.order.domain.Order
 import com.ournight.api_server.domain.order.domain.OrderItem
 import com.ournight.api_server.domain.order.model.CartItem
+import com.ournight.api_server.domain.order.model.OrderConfirmedForStatEvent
 import com.ournight.api_server.domain.order.model.OrderItemStatus
 import com.ournight.api_server.domain.order.model.OrderStatus
 import com.ournight.api_server.domain.order.model.OutOfStockException
+import com.ournight.api_server.domain.order.model.StatOrderItemInfo
 import com.ournight.api_server.domain.order.repository.OrderRepository
 import com.ournight.api_server.domain.pass.repository.PassRepository
 import com.ournight.api_server.domain.session.repository.SessionParticipantRepository
@@ -20,6 +23,7 @@ import com.ournight.api_server.domain.store.dao.StoreMenuRepository
 import com.ournight.api_server.domain.store.dao.StoreRepository
 import com.ournight.api_server.domain.store.dao.StoreTableRepository
 import com.ournight.api_server.domain.store.model.StoreTableStatus
+import com.ournight.api_server.domain.store.repository.StoreTimeSlotRepository
 import com.ournight.api_server.domain.store.service.StoreTimeSlotService
 import com.ournight.api_server.global.error.ErrorCode
 import com.ournight.api_server.global.error.exception.BusinessException
@@ -39,7 +43,8 @@ class OrderCreationService(
     private val passRepository: PassRepository,
     private val sessionParticipantRepository: SessionParticipantRepository,
     private val eventPublisher: ApplicationEventPublisher,
-    private val tableSummaryEventFactory: TableSummaryEventFactory
+    private val tableSummaryEventFactory: TableSummaryEventFactory,
+    private val storeTimeSlotRepository: StoreTimeSlotRepository,
 ) {
 
     fun createOrderFromCart(
@@ -228,6 +233,22 @@ class OrderCreationService(
             }
 
         publishTableSummary(order.table.id!!)
+
+        val originalSlot = storeTimeSlotRepository.findSlotAt(storeId, order.orderedAt)
+            ?: throw BusinessException(ErrorCode.TIMESLOT_INVALID, "주문의 영업 슬롯을 찾을 수 없습니다.")
+
+        eventPublisher.publishEvent(
+            OrderConfirmedForStatEvent(
+                storeId = savedOrder.store.id!!,
+                timeSlotId = originalSlot.id!!,
+                orderId = savedOrder.id!!,
+                totalAmount = savedOrder.totalAmount,
+                orderedAt = savedOrder.orderedAt,
+                items = savedOrder.orderItems.map {
+                    StatOrderItemInfo(it.menu.id!!, it.menu.name, it.quantity, it.price)
+                }
+            )
+        )
 
         return savedOrder.id!!
     }

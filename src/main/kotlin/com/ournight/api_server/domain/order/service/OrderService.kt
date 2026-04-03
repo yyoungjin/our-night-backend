@@ -58,8 +58,8 @@ class OrderService(
     fun notifyPaymentComplete(orderId: UUID, userId: UUID) =
         command.notifyPaymentComplete(orderId)
 
-    fun confirmOrder(orderId: UUID) =
-        command.confirmOrder(orderId)
+    fun confirmOrder(storeId: UUID, orderId: UUID) =
+        command.confirmOrder(storeId, orderId)
 
     fun completeCookingItem(orderItemId: UUID) =
         command.completeCookingItem(orderItemId)
