@@ -8,7 +8,6 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer
 
 @Configuration
 class WebConfig(
-    private val requestMappingInterceptor: RequestMappingInterceptor
 ) : WebMvcConfigurer {
     override fun addCorsMappings(registry: CorsRegistry) {
         registry.addMapping("/**")
@@ -18,13 +17,4 @@ class WebConfig(
             .allowCredentials(true) // 인증 정보 포함 허용
     }
 
-    override fun addInterceptors(registry: InterceptorRegistry) {
-        registry.addInterceptor(requestMappingInterceptor)
-            .addPathPatterns("/**")
-            .excludePathPatterns(
-                "/actuator/**",
-                "/favicon.ico",
-                "/error"
-            )
-    }
 }

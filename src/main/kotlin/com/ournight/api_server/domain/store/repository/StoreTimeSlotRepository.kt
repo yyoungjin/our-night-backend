@@ -36,4 +36,16 @@ interface StoreTimeSlotRepository : JpaRepository<StoreTimeSlot, UUID> {
         start: LocalDateTime,
         end: LocalDateTime,
     ): List<StoreTimeSlot>
+
+    @Query("""
+        SELECT s
+        FROM StoreTimeSlot s
+        WHERE s.store.id = :storeId
+          AND s.startTime <= :target
+          AND s.endTime > :target
+    """)
+    fun findSlotAt(
+        @Param("storeId") storeId: UUID,
+        @Param("target") target: LocalDateTime
+    ): StoreTimeSlot?
 }

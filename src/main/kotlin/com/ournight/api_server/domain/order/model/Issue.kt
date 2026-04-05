@@ -1,5 +1,7 @@
 package com.ournight.api_server.domain.order.model
 
+import com.ournight.api_server.global.error.ErrorCode
+import com.ournight.api_server.global.error.exception.BusinessException
 import jakarta.persistence.Column
 import jakarta.persistence.Entity
 import jakarta.persistence.EnumType
@@ -74,6 +76,12 @@ class Issue(
     @Column(name = "after_amount", nullable = false, precision = 19, scale = 2)
     val afterAmount: BigDecimal,
 
+    @Column(name = "original_quantity")
+    val originalQuantity: Int? = null, //OrderItem을 환불하는 경우
+
+    @Column(name = "after_quantity")
+    val afterQuantity: Int? = null,
+
     @Enumerated(EnumType.STRING)
     @Column(name = "reason_type", nullable = false)
     val reasonType: AdjustmentReasonType,
@@ -109,6 +117,14 @@ class Issue(
     }
 
     fun refundAmount(): BigDecimal = originalAmount.subtract(afterAmount)
+
+    fun refundQuantity(): Int {
+        if (originalQuantity == null || afterQuantity == null) {
+            throw BusinessException(ErrorCode.INVALID_ISSUE_WITH_NO_QUANTITY)
+        }
+        return originalQuantity!! - afterQuantity!!
+    }
+
 
     fun execute() {
         check(status == IssueStatus.OPEN) { "Only OPEN issue can be executed." }

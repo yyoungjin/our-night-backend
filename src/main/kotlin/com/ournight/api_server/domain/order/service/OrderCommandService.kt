@@ -19,12 +19,18 @@ import com.ournight.api_server.domain.order.domain.OrderItemChange
 import com.ournight.api_server.domain.order.domain.OrderItemChangeType
 import com.ournight.api_server.domain.order.model.AdjustmentReasonType
 import com.ournight.api_server.domain.order.model.Issue
+import com.ournight.api_server.domain.order.model.IssueKind
+import com.ournight.api_server.domain.order.model.IssueTargetType
+import com.ournight.api_server.domain.order.model.OrderConfirmedForStatEvent
 import com.ournight.api_server.domain.order.model.OrderItemStatus
 import com.ournight.api_server.domain.order.model.OrderStatus
+import com.ournight.api_server.domain.order.model.StatOrderItemInfo
 import com.ournight.api_server.domain.order.repository.IssueRepository
 import com.ournight.api_server.domain.order.repository.OrderItemChangeRepository
 import com.ournight.api_server.domain.order.repository.OrderItemRepository
 import com.ournight.api_server.domain.order.repository.OrderRepository
+import com.ournight.api_server.domain.store.repository.StoreTimeSlotRepository
+import com.ournight.api_server.domain.store.service.StoreTimeSlotService
 import com.ournight.api_server.global.error.ErrorCode
 import com.ournight.api_server.global.error.exception.BusinessException
 import org.springframework.context.ApplicationEventPublisher
@@ -42,6 +48,7 @@ class OrderCommandService(
     private val issueRepository: IssueRepository,
     private val eventPublisher: ApplicationEventPublisher,
     private val tableSummaryEventFactory: TableSummaryEventFactory,
+    private val storeTimeSlotRepository: StoreTimeSlotRepository,
 ) {
 
     fun notifyPaymentComplete(orderId: UUID) {
@@ -71,7 +78,7 @@ class OrderCommandService(
         )
     }
 
-    fun confirmOrder(orderId: UUID) {
+    fun confirmOrder(storeId: UUID, orderId: UUID) {
         val order = orderRepository.findByIdForUpdate(orderId)
             ?: throw BusinessException(ErrorCode.ORDER_NOT_FOUND)
 
@@ -90,6 +97,22 @@ class OrderCommandService(
         val items = orderItemRepository.findAllByOrderIdWithMenu(orderId)
 
         order.confirm()
+
+        val originalSlot = storeTimeSlotRepository.findSlotAt(storeId, order.orderedAt)
+            ?: throw BusinessException(ErrorCode.TIMESLOT_INVALID, "주문의 영업 슬롯을 찾을 수 없습니다.")
+
+        eventPublisher.publishEvent(
+            OrderConfirmedForStatEvent(
+                storeId = order.store.id!!,
+                timeSlotId = originalSlot.id!!,
+                orderId = order.id!!,
+                totalAmount = order.totalAmount,
+                orderedAt = order.orderedAt,
+                items = items.map {
+                    StatOrderItemInfo(it.menu.id!!, it.menu.name, it.quantity, it.price)
+                }
+            )
+        )
 
         eventPublisher.publishEvent(
             HallPaymentResolvedEvent(
@@ -201,7 +224,9 @@ class OrderCommandService(
         if (requiresIssue(previousStatus)) {
             createIssueForDecrease(
                 item = item,
+                beforeQty = beforeQty,
                 decreaseQty = request.quantity,
+                afterQty = afterQty,
                 reasonType = request.reasonType,
                 clientRequestId = request.clientRequestId,
             )
@@ -333,9 +358,9 @@ class OrderCommandService(
         order.checkAndCompleteOrder()
 
         if (requiresIssue(previousStatus)) {
-            createIssueForCancelItem(
+            createIssueForCancelOrderItem(
                 item = item,
-                canceledQty = beforeQty,
+                beforeQty = beforeQty,
                 reasonType = request.reasonType,
                 clientRequestId = request.clientRequestId,
             )
@@ -404,7 +429,7 @@ class OrderCommandService(
             )
         }
 
-        val refundableItems = mutableListOf<OrderItem>()
+        val refundableItems = mutableListOf<RefundableItemSnapshot>()
 
         items.forEach { item ->
             if (item.status == OrderItemStatus.CANCELED) return@forEach
@@ -424,7 +449,11 @@ class OrderCommandService(
             )
 
             if (requiresIssue(previousStatus)) {
-                refundableItems += item
+                refundableItems += RefundableItemSnapshot(
+                    menuName = item.name,
+                    quantity = beforeQty,
+                    unitPrice = item.price
+                )
             }
 
             item.cancelAll()
@@ -553,13 +582,16 @@ class OrderCommandService(
     private fun publishTableSummary(tableId: UUID) {
         eventPublisher.publishEvent(tableSummaryEventFactory.create(tableId))
     }
+
     private fun createIssueForDecrease(
         item: OrderItem,
+        beforeQty: Int,
         decreaseQty: Int,
+        afterQty: Int,
         reasonType: AdjustmentReasonType,
         clientRequestId: UUID,
     ) {
-        val unitPrice = item.price
+        val unitPrice = item.menu.salePrice
         val originalAmount = unitPrice.multiply(BigDecimal.valueOf(decreaseQty.toLong()))
 
         issueRepository.save(
@@ -567,10 +599,12 @@ class OrderCommandService(
                 storeId = item.order.store.id!!,
                 orderId = item.order.id!!,
                 orderItemId = item.id!!,
-                targetType = com.ournight.api_server.domain.order.model.IssueTargetType.ORDER_ITEM,
-                kind = com.ournight.api_server.domain.order.model.IssueKind.DECREASE,
+                targetType = IssueTargetType.ORDER_ITEM,
+                kind = IssueKind.DECREASE,
                 originalAmount = originalAmount,
-                afterAmount = BigDecimal.ZERO,
+                afterAmount = unitPrice.multiply(afterQty.toBigDecimal()),
+                originalQuantity = beforeQty,
+                afterQuantity = afterQty,
                 reasonType = reasonType,
                 clientRequestId = clientRequestId,
                 tableNumberSnapshot = item.order.table.tableNumber,
@@ -579,39 +613,47 @@ class OrderCommandService(
         )
     }
 
-    private fun createIssueForCancelItem(
+    private fun createIssueForCancelOrderItem(
         item: OrderItem,
-        canceledQty: Int,
+        beforeQty: Int,
         reasonType: AdjustmentReasonType,
         clientRequestId: UUID,
     ) {
-        val refundAmount = item.price.multiply(BigDecimal.valueOf(canceledQty.toLong()))
+        val refundAmount = item.menu.salePrice.multiply(BigDecimal.valueOf(beforeQty.toLong()))
 
         issueRepository.save(
             Issue(
                 storeId = item.order.store.id!!,
                 orderId = item.order.id!!,
                 orderItemId = item.id!!,
-                targetType = com.ournight.api_server.domain.order.model.IssueTargetType.ORDER_ITEM,
-                kind = com.ournight.api_server.domain.order.model.IssueKind.REFUND,
+                targetType = IssueTargetType.ORDER_ITEM,
+                kind = IssueKind.REFUND,
                 originalAmount = refundAmount,
                 afterAmount = BigDecimal.ZERO,
+                originalQuantity = beforeQty,
+                afterQuantity = 0,
                 reasonType = reasonType,
                 clientRequestId = clientRequestId,
                 tableNumberSnapshot = item.order.table.tableNumber,
-                menuSummarySnapshot = buildSingleMenuSummary(item.name, canceledQty),
+                menuSummarySnapshot = buildSingleMenuSummary(item.name, beforeQty),
             )
         )
     }
 
+    data class RefundableItemSnapshot(
+        val menuName: String,
+        val quantity: Int,
+        val unitPrice: BigDecimal,
+    )
+
     private fun createIssueForCancelOrder(
         order: Order,
-        refundableItems: List<OrderItem>,
+        refundableItems: List<RefundableItemSnapshot>,
         reasonType: AdjustmentReasonType,
         clientRequestId: UUID,
     ) {
         val refundAmount = refundableItems.fold(BigDecimal.ZERO) { acc, item ->
-            acc + item.price.multiply(BigDecimal.valueOf(item.quantity.toLong()))
+            acc + item.unitPrice.multiply(BigDecimal.valueOf(item.quantity.toLong()))
         }
 
         issueRepository.save(
@@ -619,8 +661,8 @@ class OrderCommandService(
                 storeId = order.store.id!!,
                 orderId = order.id!!,
                 orderItemId = null,
-                targetType = com.ournight.api_server.domain.order.model.IssueTargetType.ORDER,
-                kind = com.ournight.api_server.domain.order.model.IssueKind.REFUND,
+                targetType = IssueTargetType.ORDER,
+                kind = IssueKind.REFUND,
                 originalAmount = refundAmount,
                 afterAmount = BigDecimal.ZERO,
                 reasonType = reasonType,
@@ -635,12 +677,9 @@ class OrderCommandService(
         return if (qty <= 1) menuName else "$menuName ${qty}개"
     }
 
-    private fun buildOrderMenuSummary(items: List<OrderItem>): String {
-        val validItems = items.filter { it.quantity > 0 }
-        if (validItems.isEmpty()) return "메뉴 없음"
-
-        val first = validItems.first().name
-        val remain = validItems.size - 1
+    private fun buildOrderMenuSummary(items: List<RefundableItemSnapshot>): String {
+        val first = items.first().menuName
+        val remain = items.size - 1
 
         return if (remain <= 0) first else "$first 외 ${remain}개"
     }
