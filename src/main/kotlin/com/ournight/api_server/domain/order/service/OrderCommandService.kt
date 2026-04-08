@@ -444,7 +444,7 @@ class OrderCommandService(
                     delta = beforeQty,
                     beforeQty = beforeQty,
                     afterQty = 0,
-                    reasonType = AdjustmentReasonType.STORE_ISSUE,
+                    reasonType = AdjustmentReasonType.VOID,
                 )
             )
 
@@ -463,7 +463,7 @@ class OrderCommandService(
             createIssueForCancelOrder(
                 order = order,
                 refundableItems = refundableItems,
-                reasonType = AdjustmentReasonType.STORE_ISSUE,
+                reasonType = AdjustmentReasonType.VOID,
                 clientRequestId = clientRequestId,
             )
         }
@@ -593,10 +593,12 @@ class OrderCommandService(
     ) {
         val unitPrice = item.menu.salePrice
         val originalAmount = unitPrice.multiply(BigDecimal.valueOf(decreaseQty.toLong()))
+        val timeSlotId = resolveTimeSlotId(item.order)
 
         issueRepository.save(
             Issue(
                 storeId = item.order.store.id!!,
+                timeSlotId = timeSlotId,
                 orderId = item.order.id!!,
                 orderItemId = item.id!!,
                 targetType = IssueTargetType.ORDER_ITEM,
@@ -620,10 +622,12 @@ class OrderCommandService(
         clientRequestId: UUID,
     ) {
         val refundAmount = item.menu.salePrice.multiply(BigDecimal.valueOf(beforeQty.toLong()))
+        val timeSlotId = resolveTimeSlotId(item.order)
 
         issueRepository.save(
             Issue(
                 storeId = item.order.store.id!!,
+                timeSlotId = timeSlotId,
                 orderId = item.order.id!!,
                 orderItemId = item.id!!,
                 targetType = IssueTargetType.ORDER_ITEM,
@@ -655,10 +659,12 @@ class OrderCommandService(
         val refundAmount = refundableItems.fold(BigDecimal.ZERO) { acc, item ->
             acc + item.unitPrice.multiply(BigDecimal.valueOf(item.quantity.toLong()))
         }
+        val timeSlotId = resolveTimeSlotId(order)
 
         issueRepository.save(
             Issue(
                 storeId = order.store.id!!,
+                timeSlotId = timeSlotId,
                 orderId = order.id!!,
                 orderItemId = null,
                 targetType = IssueTargetType.ORDER,
@@ -682,5 +688,10 @@ class OrderCommandService(
         val remain = items.size - 1
 
         return if (remain <= 0) first else "$first 외 ${remain}개"
+    }
+
+    private fun resolveTimeSlotId(order: Order): UUID {
+        return storeTimeSlotRepository.findSlotAt(order.store.id!!, order.orderedAt)?.id
+            ?: throw BusinessException(ErrorCode.TIMESLOT_INVALID, "주문의 영업 슬롯을 찾을 수 없습니다.")
     }
 }

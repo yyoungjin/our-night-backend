@@ -27,8 +27,6 @@ class StoreTimeSlotService(
     private val storeRepository: StoreRepository,
 ) {
 
-
-
     fun getActiveSlot(storeId: UUID, now: LocalDateTime = LocalDateTime.now()): StoreTimeSlot {
         val slots = storeTimeSlotRepository
             .findAllByStore_IdAndStartTimeLessThanEqualAndEndTimeGreaterThan(storeId, now, now)
