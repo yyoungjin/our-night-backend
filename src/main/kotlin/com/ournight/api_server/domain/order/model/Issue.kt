@@ -58,6 +58,9 @@ class Issue(
     @Column(name = "store_id", nullable = false, columnDefinition = "UUID")
     val storeId: UUID,
 
+    @Column(name = "time_slot_id", nullable = false, columnDefinition = "UUID")
+    val timeSlotId: UUID,
+
     @Enumerated(EnumType.STRING)
     @Column(name = "target_type", nullable = false)
     val targetType: IssueTargetType,
@@ -124,7 +127,6 @@ class Issue(
         }
         return originalQuantity!! - afterQuantity!!
     }
-
 
     fun execute() {
         check(status == IssueStatus.OPEN) { "Only OPEN issue can be executed." }

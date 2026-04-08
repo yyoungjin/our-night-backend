@@ -31,7 +31,17 @@ interface IssueRepository : JpaRepository<Issue, UUID> {
         @Param("orderIds") orderIds: List<UUID>
     ): List<Issue>
 
-    fun findAllByStoreIdAndStatusOrderByOpenedAtDesc(storeId: UUID, status: IssueStatus): List<Issue>
-    fun findAllByStoreIdAndStatusInOrderByOpenedAtDesc(storeId: UUID, statuses: Collection<IssueStatus>): List<Issue>
+    fun findAllByStoreIdAndTimeSlotIdAndStatusOrderByOpenedAtDesc(
+        storeId: UUID,
+        timeSlotId: UUID,
+        status: IssueStatus,
+    ): List<Issue>
+
+    fun findAllByStoreIdAndTimeSlotIdAndStatusInOrderByOpenedAtDesc(
+        storeId: UUID,
+        timeSlotId: UUID,
+        statuses: List<IssueStatus>,
+    ): List<Issue>
+
     fun findByIdAndStoreId(issueId: UUID, storeId: UUID): Issue?
 }

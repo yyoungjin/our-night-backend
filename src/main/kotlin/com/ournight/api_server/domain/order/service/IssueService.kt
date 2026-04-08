@@ -18,6 +18,7 @@ import org.springframework.context.ApplicationEventPublisher
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.time.Duration
+import java.time.LocalDate
 import java.time.LocalDateTime
 import java.util.UUID
 
@@ -28,20 +29,28 @@ class IssueService(
     private val orderRepository: OrderRepository,
     private val orderItemRepository: OrderItemRepository,
     private val eventPublisher: ApplicationEventPublisher,
-    private val storeTimeSlotRepository: StoreTimeSlotRepository
+    private val storeTimeSlotRepository: StoreTimeSlotRepository,
+    private val storeTimeSlotService: StoreTimeSlotService,
 ) {
     @Transactional(readOnly = true)
-    fun getActiveIssues(storeId: UUID): List<IssueSummaryResponse> {
+    fun getActiveIssues(storeId: UUID, startDate: LocalDate): List<IssueSummaryResponse> {
+        val slot = storeTimeSlotService.getSlotStartedOn(storeId, startDate)
         return issueRepository
-            .findAllByStoreIdAndStatusOrderByOpenedAtDesc(storeId, IssueStatus.OPEN)
+            .findAllByStoreIdAndTimeSlotIdAndStatusOrderByOpenedAtDesc(
+                storeId,
+                slot.id!!,
+                IssueStatus.OPEN
+            )
             .map { it.toSummaryResponse() }
     }
 
     @Transactional(readOnly = true)
-    fun getHistoryIssues(storeId: UUID): List<IssueSummaryResponse> {
+    fun getHistoryIssues(storeId: UUID, startDate: LocalDate): List<IssueSummaryResponse> {
+        val slot = storeTimeSlotService.getSlotStartedOn(storeId, startDate)
         return issueRepository
-            .findAllByStoreIdAndStatusInOrderByOpenedAtDesc(
+            .findAllByStoreIdAndTimeSlotIdAndStatusInOrderByOpenedAtDesc(
                 storeId,
+                slot.id!!,
                 listOf(IssueStatus.EXECUTED, IssueStatus.REJECTED)
             )
             .map { it.toSummaryResponse() }

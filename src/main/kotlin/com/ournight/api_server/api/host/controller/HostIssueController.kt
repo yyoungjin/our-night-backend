@@ -4,7 +4,9 @@ import com.ournight.api_server.api.host.dto.IssueActionRequest
 import com.ournight.api_server.api.host.dto.IssueSummaryResponse
 import com.ournight.api_server.domain.order.service.IssueService
 import jakarta.validation.Valid
+import org.springframework.format.annotation.DateTimeFormat
 import org.springframework.web.bind.annotation.*
+import java.time.LocalDate
 import java.util.UUID
 
 @RestController
@@ -15,15 +17,17 @@ class HostIssueController(
     @GetMapping("/active")
     fun getActiveIssues(
         @PathVariable storeId: UUID,
+        @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) startDate: LocalDate,
     ): List<IssueSummaryResponse> {
-        return issueService.getActiveIssues(storeId)
+        return issueService.getActiveIssues(storeId, startDate)
     }
 
     @GetMapping("/history")
     fun getHistoryIssues(
         @PathVariable storeId: UUID,
+        @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) startDate: LocalDate,
     ): List<IssueSummaryResponse> {
-        return issueService.getHistoryIssues(storeId)
+        return issueService.getHistoryIssues(storeId, startDate)
     }
 
     @PostMapping("/{issueId}/actions")

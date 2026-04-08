@@ -4,5 +4,6 @@ enum class AdjustmentReasonType {
     CUSTOMER_REQUEST,
     STORE_ISSUE,
     OUT_OF_STOCK,
-    OTHER,
+    VOID,
+    OTHER
 }
