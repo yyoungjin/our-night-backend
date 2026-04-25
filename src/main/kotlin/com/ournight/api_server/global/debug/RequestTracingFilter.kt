@@ -5,13 +5,11 @@ import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
 import org.slf4j.LoggerFactory
 import org.slf4j.MDC
-import org.springframework.context.annotation.Profile
 import org.springframework.stereotype.Component
 import org.springframework.web.filter.OncePerRequestFilter
 import java.util.UUID
 
 @Component
-@Profile("debug")
 class RequestTracingFilter : OncePerRequestFilter() {
 
     private val log = LoggerFactory.getLogger(javaClass)
@@ -28,25 +26,27 @@ class RequestTracingFilter : OncePerRequestFilter() {
         response: HttpServletResponse,
         filterChain: FilterChain
     ) {
-        val traceId = UUID.randomUUID().toString().take(8)
+        val requestId = request.getHeader(REQUEST_ID_HEADER)
+            ?.takeIf { it.isNotBlank() }
+            ?.take(REQUEST_ID_MAX_LENGTH)
+            ?: UUID.randomUUID().toString()
         val start = System.currentTimeMillis()
 
         val method = request.method
         val uri = request.requestURI
-        val query = request.queryString?.let { "?$it" } ?: ""
 
-        MDC.put("traceId", traceId)
+        MDC.put("requestId", requestId)
+        response.setHeader(REQUEST_ID_HEADER, requestId)
 
-        log.info("[HTTP-IN] {} {}{}", method, uri, query)
+        log.info("[HTTP-IN] {} {}", method, uri)
 
         try {
             filterChain.doFilter(request, response)
         } catch (e: Exception) {
             log.error(
-                "[HTTP-ERR] {} {}{} ex={}",
+                "[HTTP-ERR] {} {} ex={}",
                 method,
                 uri,
-                query,
                 e.javaClass.simpleName,
                 e
             )
@@ -56,25 +56,28 @@ class RequestTracingFilter : OncePerRequestFilter() {
 
             if (elapsed >= 3000) {
                 log.warn(
-                    "[HTTP-OUT] {} {}{} status={} {}ms SLOW",
+                    "[HTTP-OUT] {} {} status={} {}ms SLOW",
                     method,
                     uri,
-                    query,
                     response.status,
                     elapsed
                 )
             } else {
                 log.info(
-                    "[HTTP-OUT] {} {}{} status={} {}ms",
+                    "[HTTP-OUT] {} {} status={} {}ms",
                     method,
                     uri,
-                    query,
                     response.status,
                     elapsed
                 )
             }
 
-            MDC.clear()
+            MDC.remove("requestId")
         }
+    }
+
+    companion object {
+        private const val REQUEST_ID_HEADER = "X-Request-Id"
+        private const val REQUEST_ID_MAX_LENGTH = 128
     }
 }

@@ -43,6 +43,7 @@ class SseNotificationService(
     private val replayQueues = ConcurrentHashMap<SseEmitter, ArrayBlockingQueue<SseMsg>>()
     private fun replayQueueOf(emitter: SseEmitter) =
         replayQueues.computeIfAbsent(emitter) { ArrayBlockingQueue(500) }
+    private val connectionIds = ConcurrentHashMap<SseEmitter, String>()
 
     private val senderWorkers = 16
     private val senderExec = Executors.newFixedThreadPool(senderWorkers)
@@ -61,6 +62,7 @@ class SseNotificationService(
     fun subscribe(
         expectedStoreId: UUID,
         ticket: String,
+        connectionId: String?,
         lastEventId: String?
     ): SseEmitter {
         val storeIdStr = redisTemplate.opsForValue().getAndDelete("ticket:$ticket")
@@ -73,9 +75,11 @@ class SseNotificationService(
         val emitter = SseEmitter(60 * 60 * 1000L)
         val chanKey = channelKey(storeIdStr)
         val sKey = streamKey(storeIdStr)
+        val safeConnectionId = connectionId?.takeIf { it.isNotBlank() }?.take(128) ?: UUID.randomUUID().toString()
 
-        registerEmitter(chanKey, emitter, sKey)
+        registerEmitter(chanKey, emitter, sKey, safeConnectionId)
         markActive(chanKey)
+        logger.info("[SSE-CONNECT] storeId={} connectionId={} lastEventId={}", storeIdStr, safeConnectionId, lastEventId)
 
         sendToEmitter(emitter, "connect", "connected", "0-0")
 
@@ -223,10 +227,14 @@ class SseNotificationService(
         }
     }
 
-    private fun registerEmitter(chanKey: String, emitter: SseEmitter, streamKey: String) {
-        emitter.onCompletion { unregisterEmitter(chanKey, emitter) }
-        emitter.onTimeout { emitter.complete(); unregisterEmitter(chanKey, emitter) }
-        emitter.onError { unregisterEmitter(chanKey, emitter) }
+    private fun registerEmitter(chanKey: String, emitter: SseEmitter, streamKey: String, connectionId: String) {
+        connectionIds[emitter] = connectionId
+        emitter.onCompletion { unregisterEmitter(chanKey, emitter, "completion") }
+        emitter.onTimeout { emitter.complete(); unregisterEmitter(chanKey, emitter, "timeout") }
+        emitter.onError {
+            logger.warn("[SSE-ERROR] storeId={} connectionId={}", chanKey, connectionId)
+            unregisterEmitter(chanKey, emitter, "error")
+        }
 
         emitters.compute(chanKey) { _, list ->
             val newList = list ?: CopyOnWriteArrayList()
@@ -237,8 +245,10 @@ class SseNotificationService(
         startRedisSubscription(chanKey, streamKey)
     }
 
-    private fun unregisterEmitter(chanKey: String, emitter: SseEmitter) {
+    private fun unregisterEmitter(chanKey: String, emitter: SseEmitter, reason: String) {
+        val connectionId = connectionIds.remove(emitter)
         replayQueues.remove(emitter)?.clear()
+        logger.info("[SSE-DISCONNECT] storeId={} connectionId={} reason={}", chanKey, connectionId, reason)
 
         emitters.computeIfPresent(chanKey) { _, list ->
             list.remove(emitter)
