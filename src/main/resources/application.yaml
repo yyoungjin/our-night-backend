@@ -34,6 +34,8 @@ spring:
 
 # 로깅 설정 (선택사항)
 logging:
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss.SSS} [%X{requestId:-}] %-5level %logger{36} - %msg%n"
   level:
     org.hibernate.SQL: debug
 

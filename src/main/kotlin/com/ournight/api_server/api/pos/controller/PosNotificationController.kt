@@ -34,11 +34,13 @@ class PosNotificationController(
     fun subscribe(
         @PathVariable storeId: UUID,
         @RequestParam ticket: String,
+        @RequestParam(required = false) connectionId: String?,
         @RequestHeader(value = "Last-Event-ID", required = false) lastEventId: String?
     ): SseEmitter {
         return sseNotificationService.subscribe(
             expectedStoreId = storeId,
             ticket = ticket,
+            connectionId = connectionId,
             lastEventId = lastEventId
         )
     }
