@@ -241,16 +241,31 @@ class StoreService(
 
 	fun getMyStores(user: User): List<Store> {
 		return storeRepository.findByHost(user)
+			.onEach { it.initializeListViewFields() }
 	}
 
 	fun getActiveStores(): List<Store> {
 		return storeRepository.findAll() // 활성화 여부와 관계없이 모든 스토어 반환
+			.onEach { it.initializeListViewFields() }
 	}
 
 	fun getStoreById(storeId: UUID): Store? {
 		val store = storeRepository.findById(storeId).orElse(null) ?: return null
-		store.timeSlots.toList() // lazy 초기화 (컨트롤러에서 timeSlots 사용)
+		store.initializeDetailViewFields()
 		return store
+	}
+
+	private fun Store.initializeListViewFields() {
+		venue?.id
+		mainImageUrls.toList()
+		timeSlots.toList()
+	}
+
+	private fun Store.initializeDetailViewFields() {
+		venue?.id
+		mainImageUrls.toList()
+		notices.toList()
+		timeSlots.toList()
 	}
 
 	@Transactional
@@ -276,4 +291,3 @@ class StoreService(
 		}
 	}
 }
-
