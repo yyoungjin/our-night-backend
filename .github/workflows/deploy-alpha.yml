@@ -1,0 +1,128 @@
+name: Deploy Alpha Backend
+
+on:
+  push:
+    branches:
+      - alpha
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-alpha-backend
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: ap-northeast-2
+  AWS_ACCOUNT_ID: "000000000001"
+  ECR_REPO: ournight-api-server
+  EC2_INSTANCE_ID: i-01b61355cd9f05761
+  EC2_USER: ec2-user
+  CONTAINER_NAME: ournight-api
+
+jobs:
+  deploy:
+    name: Build, Push, and Deploy
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Set image metadata
+        run: |
+          echo "IMAGE_TAG=${GITHUB_SHA::7}" >> "$GITHUB_ENV"
+          echo "ECR_REGISTRY=${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com" >> "$GITHUB_ENV"
+
+      - name: Login to Amazon ECR
+        run: |
+          aws ecr get-login-password --region "$AWS_REGION" \
+            | docker login --username AWS --password-stdin "$ECR_REGISTRY"
+
+      - name: Build and push Docker image
+        run: |
+          IMAGE="${ECR_REGISTRY}/${ECR_REPO}:${IMAGE_TAG}"
+          docker buildx create --use
+          docker buildx build \
+            --platform linux/amd64 \
+            --tag "$IMAGE" \
+            --tag "${ECR_REGISTRY}/${ECR_REPO}:alpha" \
+            --push \
+            .
+
+      - name: Resolve EC2 address
+        run: |
+          read -r AVAILABILITY_ZONE PUBLIC_IP < <(
+            aws ec2 describe-instances \
+              --region "$AWS_REGION" \
+              --instance-ids "$EC2_INSTANCE_ID" \
+              --query 'Reservations[0].Instances[0].[Placement.AvailabilityZone,PublicIpAddress]' \
+              --output text
+          )
+
+          if [[ -z "$AVAILABILITY_ZONE" || -z "$PUBLIC_IP" || "$PUBLIC_IP" == "None" ]]; then
+            echo "Could not resolve EC2 availability zone or public IP." >&2
+            exit 1
+          fi
+
+          echo "EC2_AVAILABILITY_ZONE=$AVAILABILITY_ZONE" >> "$GITHUB_ENV"
+          echo "EC2_PUBLIC_IP=$PUBLIC_IP" >> "$GITHUB_ENV"
+
+      - name: Generate SSH key
+        run: |
+          ssh-keygen -t ed25519 -f /tmp/ournight-alpha-eic -N "" -C "github-actions-alpha" >/dev/null
+
+      - name: Trust EC2 host key
+        run: |
+          mkdir -p ~/.ssh
+          ssh-keyscan -H "$EC2_PUBLIC_IP" >> ~/.ssh/known_hosts
+
+      - name: Copy deploy script to EC2
+        run: |
+          aws ec2-instance-connect send-ssh-public-key \
+            --region "$AWS_REGION" \
+            --instance-id "$EC2_INSTANCE_ID" \
+            --availability-zone "$EC2_AVAILABILITY_ZONE" \
+            --instance-os-user "$EC2_USER" \
+            --ssh-public-key file:///tmp/ournight-alpha-eic.pub
+
+          scp -i /tmp/ournight-alpha-eic \
+            scripts/deploy-alpha.sh \
+            "${EC2_USER}@${EC2_PUBLIC_IP}:/tmp/deploy-alpha.sh"
+
+      - name: Login EC2 Docker to ECR
+        run: |
+          aws ec2-instance-connect send-ssh-public-key \
+            --region "$AWS_REGION" \
+            --instance-id "$EC2_INSTANCE_ID" \
+            --availability-zone "$EC2_AVAILABILITY_ZONE" \
+            --instance-os-user "$EC2_USER" \
+            --ssh-public-key file:///tmp/ournight-alpha-eic.pub
+
+          aws ecr get-login-password --region "$AWS_REGION" \
+            | ssh -i /tmp/ournight-alpha-eic "${EC2_USER}@${EC2_PUBLIC_IP}" \
+                "docker login --username AWS --password-stdin ${ECR_REGISTRY}"
+
+      - name: Deploy on EC2
+        run: |
+          aws ec2-instance-connect send-ssh-public-key \
+            --region "$AWS_REGION" \
+            --instance-id "$EC2_INSTANCE_ID" \
+            --availability-zone "$EC2_AVAILABILITY_ZONE" \
+            --instance-os-user "$EC2_USER" \
+            --ssh-public-key file:///tmp/ournight-alpha-eic.pub
+
+          ssh -i /tmp/ournight-alpha-eic "${EC2_USER}@${EC2_PUBLIC_IP}" \
+            "chmod +x /tmp/deploy-alpha.sh && AWS_REGION='${AWS_REGION}' AWS_ACCOUNT_ID='${AWS_ACCOUNT_ID}' ECR_REPO='${ECR_REPO}' CONTAINER_NAME='${CONTAINER_NAME}' SKIP_ECR_LOGIN=true /tmp/deploy-alpha.sh '${IMAGE_TAG}'"
+
+      - name: Public health check
+        run: |
+          curl -fsS https://api.ournight.co.kr/api/health

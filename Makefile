@@ -9,7 +9,7 @@ IMAGE_TAG       ?= amd64
 ECR_REGISTRY := $(AWS_ACCOUNT_ID).dkr.ecr.$(AWS_REGION).amazonaws.com
 ECR_IMAGE    := $(ECR_REGISTRY)/$(ECR_REPO):$(IMAGE_TAG)
 
-.PHONY: ecr-login docker-build docker-tag ecr-push ecr-release docker-buildx-push
+.PHONY: ecr-login docker-build docker-tag ecr-push ecr-release docker-buildx-push deploy-alpha
 
 # 1. ECR 로그인 (AWS CLI 자격 증명 → Docker)
 ecr-login:
@@ -29,3 +29,8 @@ ecr-push:
 
 # 전체: 로그인 → 빌드 → 태그 → 푸시
 ecr-release: ecr-login docker-build docker-tag ecr-push
+
+# EC2에서 실행: IMAGE_TAG=<tag> make deploy-alpha
+deploy-alpha:
+	@test -n "$(IMAGE_TAG)" || (echo "Usage: make deploy-alpha IMAGE_TAG=<tag>" >&2; exit 64)
+	./scripts/deploy-alpha.sh $(IMAGE_TAG)
