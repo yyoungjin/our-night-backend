@@ -40,6 +40,20 @@ class StoreTableService(
 
 	) {
 	// =----------------------------- hall table 관리 ------------------------------
+	private fun guestTableQrLink(storeId: UUID, tableId: UUID): String {
+		return "${clientBaseUrl.trimEnd('/')}/guest/stores/$storeId?tableId=$tableId"
+	}
+
+	private fun syncQrLink(table: StoreTable) {
+		val tableId = table.id ?: return
+		val storeId = table.store.id ?: return
+		val expected = guestTableQrLink(storeId, tableId)
+		if (table.qrLink != expected) {
+			table.qrLink = expected
+			table.qrImageUrl = null
+		}
+	}
+
 	@Transactional
 	fun clearTable(tableId: UUID) {
 		val table = storeTableRepository.findById(tableId)
@@ -152,7 +166,7 @@ class StoreTableService(
 					zone = zone,
 				).also { newTable ->
 					storeTableRepository.save(newTable)
-					newTable.qrLink = "$clientBaseUrl/stores/${store.id}/tables/${newTable.id}"
+					syncQrLink(newTable)
 				}
 			} else {
 				val existing = existingTableMap[item.id]
@@ -164,6 +178,7 @@ class StoreTableService(
 				existing.capacity = item.capacity
 				existing.qrImageUrl = item.qrImageUrl
 				existing.zone = zone
+				syncQrLink(existing)
 				existing
 			}
 
@@ -317,4 +332,3 @@ class StoreTableService(
 		)
 	}
 }
-

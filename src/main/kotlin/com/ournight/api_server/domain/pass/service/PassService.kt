@@ -88,6 +88,25 @@ class PassService(
         return toPassView(pass)
     }
 
+    fun issuePass(userId: UUID, storeId: UUID, slotId: UUID): PassView {
+        val slot = slotRepository.findByIdAndStore_Id(slotId, storeId)
+            ?: throw BusinessException(ErrorCode.TIMESLOT_INVALID, "해당 스토어의 타임슬롯이 아닙니다.")
+
+        val user = userRepository.findById(userId)
+            .orElseThrow { BusinessException(ErrorCode.BAD_REQUEST, message = "유저를 찾을 수 없음") }
+
+        val pass = passRepository.findByUserIdAndTimeSlotId(userId, slotId)
+            ?: passRepository.save(Pass(user = user, timeSlot = slot))
+
+        if (pass.status == PassStatus.EXPIRED || (pass.status == PassStatus.ACTIVATED && !pass.isOrderable())) {
+            pass.status = PassStatus.INACTIVE
+            pass.activatedAt = null
+            pass.expiresAt = null
+        }
+
+        return toPassView(pass)
+    }
+
     private fun toPassView(pass: Pass) = PassView(
         id = pass.id!!,
         status = pass.status.name,

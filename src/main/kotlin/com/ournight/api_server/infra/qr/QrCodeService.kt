@@ -5,10 +5,14 @@ import com.google.zxing.EncodeHintType
 import com.google.zxing.MultiFormatWriter
 import com.google.zxing.client.j2se.MatrixToImageWriter
 import com.ournight.api_server.domain.store.dao.StoreTableRepository
+import com.ournight.api_server.domain.store.domain.StoreTable
 import com.ournight.api_server.infra.s3.S3Service
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.io.ByteArrayOutputStream
+import java.net.URLDecoder
+import java.nio.charset.StandardCharsets
+import java.util.UUID
 
 @Service
 class QrCodeService(
@@ -22,8 +26,13 @@ class QrCodeService(
         val tableMap = tables.associateBy { it.qrLink }
 
         return qrLinks.map { link ->
-            val table = tableMap[link]
+            val table = tableMap[link] ?: findTableByLink(link)
                 ?: throw IllegalArgumentException("해당 qrLink에 매칭되는 테이블이 없습니다: $link")
+
+            if (table.qrLink != link) {
+                table.qrLink = link
+                table.qrImageUrl = null
+            }
 
             val imageUrl = table.qrImageUrl ?: run {
                 val qrBytes = generateQrPng(link)
@@ -34,6 +43,24 @@ class QrCodeService(
 
             QrGenerateResult(qrLink = link, qrImageUrl = imageUrl)
         }
+    }
+
+    private fun findTableByLink(link: String): StoreTable? {
+        val tableId = parseTableId(link) ?: return null
+        return storeTableRepository.findById(tableId).orElse(null)
+    }
+
+    private fun parseTableId(link: String): UUID? {
+        val decoded = URLDecoder.decode(link, StandardCharsets.UTF_8)
+        val queryId = Regex("""(?:[?&])tableId=([0-9a-fA-F-]{36})(?:&|$)""")
+            .find(decoded)
+            ?.groupValues
+            ?.getOrNull(1)
+        val pathId = Regex("""/tables/([0-9a-fA-F-]{36})(?:[/?#]|$)""")
+            .find(decoded)
+            ?.groupValues
+            ?.getOrNull(1)
+        return (queryId ?: pathId)?.let { runCatching { UUID.fromString(it) }.getOrNull() }
     }
 
     private fun generateQrPng(content: String, size: Int = 300): ByteArray {

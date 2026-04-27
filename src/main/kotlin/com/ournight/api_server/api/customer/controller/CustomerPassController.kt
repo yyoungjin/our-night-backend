@@ -34,6 +34,21 @@ class CustomerPassController(
         return passService.getPassStatus(user.id!!, storeId, slotId).toStatusResponse()
     }
 
+    @PostMapping
+    fun issuePass(
+        @LoginUser user: User,
+        @PathVariable storeId: UUID,
+        @PathVariable slotId: UUID,
+    ): CustomerPassResponse {
+        val passView = passService.issuePass(
+            userId = user.id!!,
+            storeId = storeId,
+            slotId = slotId,
+        )
+
+        return passView.toResponse()
+    }
+
     // PIN 입력을 통한 패스 활성화
     @PostMapping("/activate")
     fun activatePass(

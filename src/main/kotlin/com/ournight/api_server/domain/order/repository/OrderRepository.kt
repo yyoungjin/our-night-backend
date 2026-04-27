@@ -27,18 +27,18 @@ import java.time.LocalDateTime
 import java.util.UUID
 
 interface OrderRepository : JpaRepository<Order, UUID>, OrderRepositoryCustom {
-    // 홀 입금 확인 대기 조회용 (PENDING_PAYMENT)
+    // 홀 입금 확인 후보 조회용
     @Query("""
         SELECT o FROM Order o 
         JOIN FETCH o.session s
         JOIN FETCH s.table t
         WHERE t.store.id = :storeId
-          AND o.status = :status
+          AND o.status IN :statuses
         ORDER BY o.orderedAt ASC
     """)
-    fun findAllByStoreIdAndStatus(
+    fun findAllByStoreIdAndStatuses(
         @Param("storeId") storeId: UUID,
-        @Param("status") status: OrderStatus
+        @Param("statuses") statuses: Collection<OrderStatus>
     ): List<Order>
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
