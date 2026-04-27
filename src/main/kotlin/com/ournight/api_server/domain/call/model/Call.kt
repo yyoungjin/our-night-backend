@@ -2,6 +2,7 @@ package com.ournight.api_server.domain.call.model
 
 import com.ournight.api_server.domain.store.domain.Store
 import com.ournight.api_server.domain.store.domain.StoreTable
+import com.ournight.api_server.domain.session.model.TableSession
 import jakarta.persistence.*
 import java.time.LocalDateTime
 import java.util.UUID
@@ -34,7 +35,7 @@ class CallOption(
             "물 주세요",
             "티슈 주세요",
             "수저 주세요",
-            "잔 주세요",
+            "컵 주세요",
             "다른 요청사항이 있어요",
         )
 
@@ -67,6 +68,10 @@ class CallRequest(
     @JoinColumn(name = "call_option_id")
     val callOption: CallOption, // 어떤 옵션을 선택했는지 연결
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "table_session_id")
+    val tableSession: TableSession? = null,
+
     @Enumerated(EnumType.STRING)
     var status: CallStatus = CallStatus.PENDING, // 대기중, 처리완료 등
 
@@ -81,4 +86,3 @@ class CallRequest(
     }
 
 }
-

@@ -11,6 +11,7 @@ data class IssueSummaryResponse(
     val orderId: UUID,
     val orderItemId: UUID?,
     val refundAmount: BigDecimal,
+    val refundQuantity: Int?,
     val tableNumber: Int,
     val menuSummary: String,
     val reasonType: String,
@@ -28,15 +29,22 @@ data class IssueActionRequest(
 enum class HostIssueActionType {
     EXECUTE,
     REJECT,
-    // ADJUSTMENT, // 일부 금액만 환불 등 특이케이스
 }
 
 fun Issue.toSummaryResponse(): IssueSummaryResponse {
+    val beforeQuantity = originalQuantity
+    val afterQuantity = afterQuantity
+
     return IssueSummaryResponse(
         issueId = requireNotNull(id),
         orderId = orderId,
         orderItemId = orderItemId,
         refundAmount = refundAmount(),
+        refundQuantity = if (beforeQuantity != null && afterQuantity != null) {
+            beforeQuantity - afterQuantity
+        } else {
+            null
+        },
         tableNumber = tableNumberSnapshot,
         menuSummary = menuSummarySnapshot,
         reasonType = reasonType.name,

@@ -29,9 +29,14 @@ import org.springframework.stereotype.Service
 import java.math.BigDecimal
 import java.time.LocalDateTime
 import java.util.UUID
+import org.springframework.core.env.Environment
+import javax.sql.DataSource
+import java.nio.file.Paths
 
 @Service
 class PosDevSeedService(
+    private val environment: Environment,
+    private val dataSource: DataSource,
     private val storeRepository: StoreRepository,
     private val storeTableRepository: StoreTableRepository,
     private val menuRepository: StoreMenuRepository,
@@ -112,6 +117,17 @@ class PosDevSeedService(
         log.info("[POS DEV SEED]")
         log.info("userId={}", host.id)
         log.info("storeId={}", store.id)
+
+        log.info("[SEED] activeProfiles={}", environment.activeProfiles.joinToString())
+        log.info("[SEED] dbUrl={}", dataSource.connection.metaData.url)
+        log.info("[SEED] cwd={}", Paths.get("").toAbsolutePath())
+        log.info("[SEED] store count before={}", storeRepository.count())
+
+        log.info("[SEED] about to save store")
+        val savedStore = storeRepository.save(store)
+        storeRepository.flush()
+        log.info("[SEED] saved store id={}", savedStore.id)
+        log.info("[SEED] store count after={}", storeRepository.count())
         log.info("====================================================")
 
 //        // 1. [IN_PROGRESS 탭용] 1번 테이블: 1차 주문 (진행중)

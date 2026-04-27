@@ -8,7 +8,7 @@ import java.util.UUID
 data class CustomerCallEvent(
     override val storeId: UUID,
     val requestId: UUID,
-    val sessionId: UUID,
+    val sessionId: UUID?,
     val tableId: UUID?,
     val tableNumber: Int,
     val optionId: UUID,
@@ -23,7 +23,7 @@ data class CustomerCallEvent(
 data class CustomerCallResolvedEvent(
     override val storeId: UUID,
     val requestId: UUID,
-    val sessionId: UUID,
+    val sessionId: UUID?,
     val tableId: UUID?,
     val tableNumber: Int,
     val callStatus: CallStatus = CallStatus.COMPLETED,
