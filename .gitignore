@@ -14,7 +14,7 @@ build/
 .env.*.local
 
 ### load-test results
-/load-test/results
+/load-tests/results/
 
 ### STS ###
 .apt_generated
