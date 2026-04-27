@@ -26,7 +26,13 @@ class MockAuthFilter(
         filterChain: FilterChain
     ) {
         if (SecurityContextHolder.getContext().authentication == null) {
-            val user = userRepository.findAll().firstOrNull()
+            val requestedUserId = request.getHeader("X-Load-Test-User-Id")
+                ?.takeIf { it.isNotBlank() }
+                ?.let { UUID.fromString(it) }
+
+            val user = requestedUserId
+                ?.let { userRepository.findByIdOrNull(it) }
+                ?: userRepository.findAll().firstOrNull()
                 ?: throw IllegalStateException("local dev user가 없습니다.")
 
             val userDetails = CustomUserDetails(user)

@@ -1,0 +1,1151 @@
+{
+  "runId": "lt-1777287615683",
+  "baseUrl": "http://localhost:8080",
+  "startedAt": "2026-04-27T11:00:15.683Z",
+  "environment": {
+    "scenario": "e",
+    "storeCount": 1,
+    "tablesPerStore": 30,
+    "customersPerStore": 500,
+    "stepSeconds": 60,
+    "customerSteps": "50",
+    "burstOrders": "30,60,100",
+    "sameTableCommits": "5,10,20",
+    "metricIntervalMs": 5000,
+    "progressIntervalMs": 5000,
+    "postgresCollector": "docker",
+    "postgresContainer": "postgres",
+    "postgresDb": "ournight_local",
+    "redisCollector": "docker",
+    "redisContainer": "redis"
+  },
+  "notes": [
+    "call request API is currently commented out in the backend, so call RPS is not exercised."
+  ],
+  "scenarios": {
+    "testE": {
+      "customers": 200,
+      "reconnects": 5,
+      "requests": 22081,
+      "status": {
+        "2xx": 15559,
+        "4xx": 6522
+      },
+      "p95Ms": 748,
+      "p99Ms": 908,
+      "byEndpoint": {
+        "sse.ticket": {
+          "count": 10,
+          "p95Ms": 386,
+          "p99Ms": 386
+        },
+        "menu.list": {
+          "count": 6655,
+          "p95Ms": 650,
+          "p99Ms": 794
+        },
+        "table.enter": {
+          "count": 6892,
+          "p95Ms": 856,
+          "p99Ms": 1000
+        },
+        "hall.pendingPayments": {
+          "count": 1211,
+          "p95Ms": 641,
+          "p99Ms": 792
+        },
+        "cart.delta": {
+          "count": 6892,
+          "p95Ms": 375,
+          "p99Ms": 494
+        },
+        "cart.snapshot": {
+          "count": 205,
+          "p95Ms": 333,
+          "p99Ms": 368
+        },
+        "cart.commit": {
+          "count": 205,
+          "p95Ms": 460,
+          "p99Ms": 612
+        },
+        "payment.request": {
+          "count": 11,
+          "p95Ms": 448,
+          "p99Ms": 448
+        }
+      },
+      "sse": {
+        "events": 184,
+        "errors": 0,
+        "delayP95Ms": 1777287616758,
+        "delayP99Ms": 1777287624424
+      },
+      "sampleErrors": [
+        "POST /api/customer/tables/2c5e1f35-16d4-4590-bc7d-bc6508a49918/cart/items/delta failed with HTTP 423: {\"message\":\"다른 요청 처리 중입니다. 잠시 후 다시 시도해주세요.\",\"code\":\"ORDER_003\",\"details\":{\"v\":1,\"locked\":true,\"orderId\":null,\"orderStatus\":null},\"timestamp\":null,\"path\":\"/api/customer/tables/2c5e1f35-16d4-4590-bc7d-bc6508a49918/cart/items/delta\",\"method\":\"",
+        "POST /api/customer/tables/2c5e1f35-16d4-4590-bc7d-bc6508a49918/cart/items/delta failed with HTTP 423: {\"message\":\"다른 요청 처리 중입니다. 잠시 후 다시 시도해주세요.\",\"code\":\"ORDER_003\",\"details\":{\"v\":1,\"locked\":true,\"orderId\":null,\"orderStatus\":null},\"timestamp\":null,\"path\":\"/api/customer/tables/2c5e1f35-16d4-4590-bc7d-bc6508a49918/cart/items/delta\",\"method\":\"",
+        "POST /api/customer/tables/f03c1356-a255-46c0-9755-6042aac07446/cart/items/delta failed with HTTP 423: {\"message\":\"다른 요청 처리 중입니다. 잠시 후 다시 시도해주세요.\",\"code\":\"ORDER_003\",\"details\":{\"v\":1,\"locked\":true,\"orderId\":null,\"orderStatus\":null},\"timestamp\":null,\"path\":\"/api/customer/tables/f03c1356-a255-46c0-9755-6042aac07446/cart/items/delta\",\"method\":\"",
+        "POST /api/customer/tables/f03c1356-a255-46c0-9755-6042aac07446/cart/items/delta failed with HTTP 423: {\"message\":\"다른 요청 처리 중입니다. 잠시 후 다시 시도해주세요.\",\"code\":\"ORDER_003\",\"details\":{\"v\":1,\"locked\":true,\"orderId\":null,\"orderStatus\":null},\"timestamp\":null,\"path\":\"/api/customer/tables/f03c1356-a255-46c0-9755-6042aac07446/cart/items/delta\",\"method\":\"",
+        "POST /api/customer/tables/2c5e1f35-16d4-4590-bc7d-bc6508a49918/cart/items/delta failed with HTTP 409: {\"message\":\"장바구니 버전이 변경되었습니다.\",\"code\":\"ORDER_001\",\"details\":{\"v\":0,\"locked\":false,\"orderId\":\"858ade3a-2279-41b3-aecc-355b5a683d1d\",\"orderStatus\":\"PENDING_PAYMENT\"},\"timestamp\":null,\"path\":\"/api/customer/tables/2c5e1f35-16d4-4590-bc7d-bc6508",
+        "POST /api/customer/tables/2c5e1f35-16d4-4590-bc7d-bc6508a49918/cart/items/delta failed with HTTP 409: {\"message\":\"장바구니 버전이 변경되었습니다.\",\"code\":\"ORDER_001\",\"details\":{\"v\":0,\"locked\":false,\"orderId\":\"858ade3a-2279-41b3-aecc-355b5a683d1d\",\"orderStatus\":\"PENDING_PAYMENT\"},\"timestamp\":null,\"path\":\"/api/customer/tables/2c5e1f35-16d4-4590-bc7d-bc6508",
+        "POST /api/customer/tables/f03c1356-a255-46c0-9755-6042aac07446/cart/items/delta failed with HTTP 423: {\"message\":\"다른 요청 처리 중입니다. 잠시 후 다시 시도해주세요.\",\"code\":\"ORDER_003\",\"details\":{\"v\":1,\"locked\":true,\"orderId\":null,\"orderStatus\":null},\"timestamp\":null,\"path\":\"/api/customer/tables/f03c1356-a255-46c0-9755-6042aac07446/cart/items/delta\",\"method\":\"",
+        "POST /api/customer/tables/f03c1356-a255-46c0-9755-6042aac07446/cart/items/delta failed with HTTP 423: {\"message\":\"다른 요청 처리 중입니다. 잠시 후 다시 시도해주세요.\",\"code\":\"ORDER_003\",\"details\":{\"v\":1,\"locked\":true,\"orderId\":null,\"orderStatus\":null},\"timestamp\":null,\"path\":\"/api/customer/tables/f03c1356-a255-46c0-9755-6042aac07446/cart/items/delta\",\"method\":\"",
+        "POST /api/customer/tables/66eb1e26-8061-4b52-abd7-c07d84a94660/cart/commit failed with HTTP 409: {\"message\":\"장바구니 버전이 변경되었습니다.\",\"code\":\"ORDER_001\",\"details\":{\"v\":3,\"locked\":false,\"orderId\":null,\"orderStatus\":null},\"timestamp\":null,\"path\":\"/api/customer/tables/66eb1e26-8061-4b52-abd7-c07d84a94660/cart/commit\",\"method\":\"POST\"}",
+        "POST /api/customer/tables/66eb1e26-8061-4b52-abd7-c07d84a94660/cart/commit failed with HTTP 409: {\"message\":\"장바구니 버전이 변경되었습니다.\",\"code\":\"ORDER_001\",\"details\":{\"v\":3,\"locked\":false,\"orderId\":null,\"orderStatus\":null},\"timestamp\":null,\"path\":\"/api/customer/tables/66eb1e26-8061-4b52-abd7-c07d84a94660/cart/commit\",\"method\":\"POST\"}",
+        "POST /api/customer/tables/66eb1e26-8061-4b52-abd7-c07d84a94660/cart/commit failed with HTTP 429: {\"message\":\"요청이 너무 많습니다.\",\"code\":\"ORDER_004\",\"details\":\"Please retry after 5 seconds.\",\"timestamp\":\"2026-04-27T20:00:17.793834\",\"path\":\"/api/customer/tables/66eb1e26-8061-4b52-abd7-c07d84a94660/cart/commit\",\"method\":\"POST\"}",
+        "POST /api/customer/tables/66eb1e26-8061-4b52-abd7-c07d84a94660/cart/commit failed with HTTP 429: {\"message\":\"요청이 너무 많습니다.\",\"code\":\"ORDER_004\",\"details\":\"Please retry after 5 seconds.\",\"timestamp\":\"2026-04-27T20:00:17.793834\",\"path\":\"/api/customer/tables/66eb1e26-8061-4b52-abd7-c07d84a94660/cart/commit\",\"method\":\"POST\"}",
+        "POST /api/customer/tables/1874d2db-e18f-45e7-b68e-9d22d70db16b/cart/commit failed with HTTP 429: {\"message\":\"요청이 너무 많습니다.\",\"code\":\"ORDER_004\",\"details\":\"Please retry after 5 seconds.\",\"timestamp\":\"2026-04-27T20:00:17.797012\",\"path\":\"/api/customer/tables/1874d2db-e18f-45e7-b68e-9d22d70db16b/cart/commit\",\"method\":\"POST\"}",
+        "POST /api/customer/tables/1874d2db-e18f-45e7-b68e-9d22d70db16b/cart/commit failed with HTTP 429: {\"message\":\"요청이 너무 많습니다.\",\"code\":\"ORDER_004\",\"details\":\"Please retry after 5 seconds.\",\"timestamp\":\"2026-04-27T20:00:17.797012\",\"path\":\"/api/customer/tables/1874d2db-e18f-45e7-b68e-9d22d70db16b/cart/commit\",\"method\":\"POST\"}",
+        "POST /api/customer/tables/1874d2db-e18f-45e7-b68e-9d22d70db16b/cart/items/delta failed with HTTP 423: {\"message\":\"다른 요청 처리 중입니다. 잠시 후 다시 시도해주세요.\",\"code\":\"ORDER_003\",\"details\":{\"v\":3,\"locked\":true,\"orderId\":null,\"orderStatus\":null},\"timestamp\":null,\"path\":\"/api/customer/tables/1874d2db-e18f-45e7-b68e-9d22d70db16b/cart/items/delta\",\"method\":\"",
+        "POST /api/customer/tables/1874d2db-e18f-45e7-b68e-9d22d70db16b/cart/items/delta failed with HTTP 423: {\"message\":\"다른 요청 처리 중입니다. 잠시 후 다시 시도해주세요.\",\"code\":\"ORDER_003\",\"details\":{\"v\":3,\"locked\":true,\"orderId\":null,\"orderStatus\":null},\"timestamp\":null,\"path\":\"/api/customer/tables/1874d2db-e18f-45e7-b68e-9d22d70db16b/cart/items/delta\",\"method\":\"",
+        "POST /api/customer/tables/8d367539-6be3-4282-8741-029a84b3a240/cart/commit failed with HTTP 409: {\"message\":\"장바구니 버전이 변경되었습니다.\",\"code\":\"ORDER_001\",\"details\":{\"v\":4,\"locked\":false,\"orderId\":null,\"orderStatus\":null},\"timestamp\":null,\"path\":\"/api/customer/tables/8d367539-6be3-4282-8741-029a84b3a240/cart/commit\",\"method\":\"POST\"}",
+        "POST /api/customer/tables/8d367539-6be3-4282-8741-029a84b3a240/cart/commit failed with HTTP 409: {\"message\":\"장바구니 버전이 변경되었습니다.\",\"code\":\"ORDER_001\",\"details\":{\"v\":4,\"locked\":false,\"orderId\":null,\"orderStatus\":null},\"timestamp\":null,\"path\":\"/api/customer/tables/8d367539-6be3-4282-8741-029a84b3a240/cart/commit\",\"method\":\"POST\"}",
+        "POST /api/customer/tables/26cfe57e-0a9b-4f42-badb-8026d2f23ea6/cart/items/delta failed with HTTP 423: {\"message\":\"다른 요청 처리 중입니다. 잠시 후 다시 시도해주세요.\",\"code\":\"ORDER_003\",\"details\":{\"v\":5,\"locked\":true,\"orderId\":null,\"orderStatus\":null},\"timestamp\":null,\"path\":\"/api/customer/tables/26cfe57e-0a9b-4f42-badb-8026d2f23ea6/cart/items/delta\",\"method\":\"",
+        "POST /api/customer/tables/26cfe57e-0a9b-4f42-badb-8026d2f23ea6/cart/items/delta failed with HTTP 423: {\"message\":\"다른 요청 처리 중입니다. 잠시 후 다시 시도해주세요.\",\"code\":\"ORDER_003\",\"details\":{\"v\":5,\"locked\":true,\"orderId\":null,\"orderStatus\":null},\"timestamp\":null,\"path\":\"/api/customer/tables/26cfe57e-0a9b-4f42-badb-8026d2f23ea6/cart/items/delta\",\"method\":\""
+      ]
+    }
+  },
+  "samples": [
+    {
+      "at": "2026-04-27T11:00:15.692Z",
+      "reason": "interval",
+      "metrics": {
+        "jvm.memory.used": {
+          "value": 375478776
+        },
+        "jvm.memory.max": {
+          "value": 5419040765
+        },
+        "jvm.threads.live": {
+          "value": 126
+        },
+        "jvm.gc.pause": {
+          "count": 1074,
+          "total_time": 2.609,
+          "max": 0.012
+        },
+        "process.cpu.usage": {
+          "value": 0.006022313293495721
+        },
+        "system.cpu.usage": {
+          "value": 0.3145667118269858
+        },
+        "hikaricp.connections": {
+          "value": 20
+        },
+        "hikaricp.connections.active": {
+          "value": 8
+        },
+        "hikaricp.connections.idle": {
+          "value": 12
+        },
+        "hikaricp.connections.pending": {
+          "value": 0
+        },
+        "hikaricp.connections.timeout": {
+          "count": 0
+        },
+        "http.server.requests": {
+          "count": 464906,
+          "total_time": 11414.018774742999,
+          "max": 1.139510333
+        }
+      },
+      "process": {
+        "rssBytes": 58327040,
+        "heapUsedBytes": 9663160
+      },
+      "external": {
+        "postgres": {
+          "activity": {
+            "connections": 21,
+            "active": 1,
+            "waiting": 19,
+            "maxActiveSeconds": 0
+          },
+          "locks": {
+            "ungrantedLocks": 0
+          },
+          "slowQueries": []
+        },
+        "redis": {
+          "stats": {
+            "total_commands_processed": 1779952,
+            "instantaneous_ops_per_sec": 52,
+            "total_net_input_bytes": 103417607,
+            "total_net_output_bytes": 29994256,
+            "rejected_connections": 0,
+            "expired_keys": 30014,
+            "evicted_keys": 0,
+            "keyspace_hits": 694358,
+            "keyspace_misses": 401289,
+            "total_error_replies": 8
+          },
+          "latencyLatest": []
+        }
+      }
+    },
+    {
+      "at": "2026-04-27T11:00:20.943Z",
+      "reason": "interval",
+      "metrics": {
+        "jvm.memory.used": {
+          "value": 320059376
+        },
+        "jvm.memory.max": {
+          "value": 5419040765
+        },
+        "jvm.threads.live": {
+          "value": 244
+        },
+        "jvm.gc.pause": {
+          "count": 1080,
+          "total_time": 2.633,
+          "max": 0.012
+        },
+        "process.cpu.usage": {
+          "value": 0.08746006329477063
+        },
+        "system.cpu.usage": {
+          "value": 0.589208286494299
+        },
+        "hikaricp.connections": {
+          "value": 20
+        },
+        "hikaricp.connections.active": {
+          "value": 20
+        },
+        "hikaricp.connections.idle": {
+          "value": 0
+        },
+        "hikaricp.connections.pending": {
+          "value": 126
+        },
+        "hikaricp.connections.timeout": {
+          "count": 0
+        },
+        "http.server.requests": {
+          "count": 466785,
+          "total_time": 11994.758410019,
+          "max": 1.139510333
+        }
+      },
+      "process": {
+        "rssBytes": 122109952,
+        "heapUsedBytes": 24262880
+      },
+      "external": {
+        "postgres": {
+          "activity": {
+            "connections": 21,
+            "active": 19,
+            "waiting": 20,
+            "maxActiveSeconds": 0
+          },
+          "locks": {
+            "ungrantedLocks": 18
+          },
+          "slowQueries": []
+        },
+        "redis": {
+          "stats": {
+            "total_commands_processed": 1787459,
+            "instantaneous_ops_per_sec": 1472,
+            "total_net_input_bytes": 103801105,
+            "total_net_output_bytes": 30074498,
+            "rejected_connections": 0,
+            "expired_keys": 30097,
+            "evicted_keys": 0,
+            "keyspace_hits": 696210,
+            "keyspace_misses": 403344,
+            "total_error_replies": 8
+          },
+          "latencyLatest": []
+        }
+      }
+    },
+    {
+      "at": "2026-04-27T11:00:26.320Z",
+      "reason": "interval",
+      "metrics": {
+        "jvm.memory.used": {
+          "value": 362303352
+        },
+        "jvm.memory.max": {
+          "value": 5419040765
+        },
+        "jvm.threads.live": {
+          "value": 245
+        },
+        "jvm.gc.pause": {
+          "count": 1086,
+          "total_time": 2.651,
+          "max": 0.012
+        },
+        "process.cpu.usage": {
+          "value": 0.08623077941182304
+        },
+        "system.cpu.usage": {
+          "value": 0.6072526121696373
+        },
+        "hikaricp.connections": {
+          "value": 20
+        },
+        "hikaricp.connections.active": {
+          "value": 20
+        },
+        "hikaricp.connections.idle": {
+          "value": 0
+        },
+        "hikaricp.connections.pending": {
+          "value": 165
+        },
+        "hikaricp.connections.timeout": {
+          "count": 0
+        },
+        "http.server.requests": {
+          "count": 468986,
+          "total_time": 12842.661116287,
+          "max": 1.139510333
+        }
+      },
+      "process": {
+        "rssBytes": 108937216,
+        "heapUsedBytes": 18547448
+      },
+      "external": {
+        "postgres": {
+          "activity": {
+            "connections": 22,
+            "active": 18,
+            "waiting": 20,
+            "maxActiveSeconds": 0
+          },
+          "locks": {
+            "ungrantedLocks": 17
+          },
+          "slowQueries": []
+        },
+        "redis": {
+          "stats": {
+            "total_commands_processed": 1795163,
+            "instantaneous_ops_per_sec": 1160,
+            "total_net_input_bytes": 104208992,
+            "total_net_output_bytes": 30159125,
+            "rejected_connections": 0,
+            "expired_keys": 30260,
+            "evicted_keys": 0,
+            "keyspace_hits": 698843,
+            "keyspace_misses": 405177,
+            "total_error_replies": 8
+          },
+          "latencyLatest": []
+        }
+      }
+    },
+    {
+      "at": "2026-04-27T11:00:31.895Z",
+      "reason": "interval",
+      "metrics": {
+        "jvm.memory.used": {
+          "value": 389611152
+        },
+        "jvm.memory.max": {
+          "value": 5419040765
+        },
+        "jvm.threads.live": {
+          "value": 245
+        },
+        "jvm.gc.pause": {
+          "count": 1092,
+          "total_time": 2.665,
+          "max": 0.012
+        },
+        "process.cpu.usage": {
+          "value": 0.08632706814121972
+        },
+        "system.cpu.usage": {
+          "value": 0.616760115168965
+        },
+        "hikaricp.connections": {
+          "value": 20
+        },
+        "hikaricp.connections.active": {
+          "value": 20
+        },
+        "hikaricp.connections.idle": {
+          "value": 0
+        },
+        "hikaricp.connections.pending": {
+          "value": 158
+        },
+        "hikaricp.connections.timeout": {
+          "count": 0
+        },
+        "http.server.requests": {
+          "count": 471153,
+          "total_time": 13735.899862082999,
+          "max": 1.139510333
+        }
+      },
+      "process": {
+        "rssBytes": 100990976,
+        "heapUsedBytes": 20912120
+      },
+      "external": {
+        "postgres": {
+          "activity": {
+            "connections": 21,
+            "active": 17,
+            "waiting": 20,
+            "maxActiveSeconds": 0
+          },
+          "locks": {
+            "ungrantedLocks": 16
+          },
+          "slowQueries": []
+        },
+        "redis": {
+          "stats": {
+            "total_commands_processed": 1802732,
+            "instantaneous_ops_per_sec": 1246,
+            "total_net_input_bytes": 104617437,
+            "total_net_output_bytes": 30244953,
+            "rejected_connections": 0,
+            "expired_keys": 30412,
+            "evicted_keys": 0,
+            "keyspace_hits": 701725,
+            "keyspace_misses": 406862,
+            "total_error_replies": 8
+          },
+          "latencyLatest": []
+        }
+      }
+    },
+    {
+      "at": "2026-04-27T11:00:37.571Z",
+      "reason": "interval",
+      "metrics": {
+        "jvm.memory.used": {
+          "value": 333246600
+        },
+        "jvm.memory.max": {
+          "value": 5419040765
+        },
+        "jvm.threads.live": {
+          "value": 245
+        },
+        "jvm.gc.pause": {
+          "count": 1098,
+          "total_time": 2.69,
+          "max": 0.012
+        },
+        "process.cpu.usage": {
+          "value": 0.0870323869225653
+        },
+        "system.cpu.usage": {
+          "value": 0.6089238845144357
+        },
+        "hikaricp.connections": {
+          "value": 20
+        },
+        "hikaricp.connections.active": {
+          "value": 20
+        },
+        "hikaricp.connections.idle": {
+          "value": 0
+        },
+        "hikaricp.connections.pending": {
+          "value": 128
+        },
+        "hikaricp.connections.timeout": {
+          "count": 0
+        },
+        "http.server.requests": {
+          "count": 473190,
+          "total_time": 14617.882857382001,
+          "max": 1.170711625
+        }
+      },
+      "process": {
+        "rssBytes": 99008512,
+        "heapUsedBytes": 25751576
+      },
+      "external": {
+        "postgres": {
+          "activity": {
+            "connections": 21,
+            "active": 18,
+            "waiting": 19,
+            "maxActiveSeconds": 0
+          },
+          "locks": {
+            "ungrantedLocks": 16
+          },
+          "slowQueries": []
+        },
+        "redis": {
+          "stats": {
+            "total_commands_processed": 1809657,
+            "instantaneous_ops_per_sec": 1217,
+            "total_net_input_bytes": 105001349,
+            "total_net_output_bytes": 30329720,
+            "rejected_connections": 0,
+            "expired_keys": 30557,
+            "evicted_keys": 0,
+            "keyspace_hits": 704635,
+            "keyspace_misses": 408285,
+            "total_error_replies": 8
+          },
+          "latencyLatest": []
+        }
+      }
+    },
+    {
+      "at": "2026-04-27T11:00:43.308Z",
+      "reason": "interval",
+      "metrics": {
+        "jvm.memory.used": {
+          "value": 446248112
+        },
+        "jvm.memory.max": {
+          "value": 5419040765
+        },
+        "jvm.threads.live": {
+          "value": 245
+        },
+        "jvm.gc.pause": {
+          "count": 1104,
+          "total_time": 2.7039999999999997,
+          "max": 0.012
+        },
+        "process.cpu.usage": {
+          "value": 0.08307568339711391
+        },
+        "system.cpu.usage": {
+          "value": 0.5851496657948271
+        },
+        "hikaricp.connections": {
+          "value": 20
+        },
+        "hikaricp.connections.active": {
+          "value": 20
+        },
+        "hikaricp.connections.idle": {
+          "value": 0
+        },
+        "hikaricp.connections.pending": {
+          "value": 160
+        },
+        "hikaricp.connections.timeout": {
+          "count": 0
+        },
+        "http.server.requests": {
+          "count": 475381,
+          "total_time": 15519.159811017998,
+          "max": 1.170711625
+        }
+      },
+      "process": {
+        "rssBytes": 100286464,
+        "heapUsedBytes": 27201128
+      },
+      "external": {
+        "postgres": {
+          "activity": {
+            "connections": 22,
+            "active": 19,
+            "waiting": 20,
+            "maxActiveSeconds": 0
+          },
+          "locks": {
+            "ungrantedLocks": 18
+          },
+          "slowQueries": []
+        },
+        "redis": {
+          "stats": {
+            "total_commands_processed": 1816393,
+            "instantaneous_ops_per_sec": 1256,
+            "total_net_input_bytes": 105379649,
+            "total_net_output_bytes": 30413897,
+            "rejected_connections": 0,
+            "expired_keys": 30690,
+            "evicted_keys": 0,
+            "keyspace_hits": 707601,
+            "keyspace_misses": 409625,
+            "total_error_replies": 8
+          },
+          "latencyLatest": []
+        }
+      }
+    },
+    {
+      "at": "2026-04-27T11:00:48.795Z",
+      "reason": "interval",
+      "metrics": {
+        "jvm.memory.used": {
+          "value": 456640528
+        },
+        "jvm.memory.max": {
+          "value": 5419040765
+        },
+        "jvm.threads.live": {
+          "value": 250
+        },
+        "jvm.gc.pause": {
+          "count": 1109,
+          "total_time": 2.718,
+          "max": 0.012
+        },
+        "process.cpu.usage": {
+          "value": 0.08334471473680295
+        },
+        "system.cpu.usage": {
+          "value": 0.6246947496947497
+        },
+        "hikaricp.connections": {
+          "value": 20
+        },
+        "hikaricp.connections.active": {
+          "value": 20
+        },
+        "hikaricp.connections.idle": {
+          "value": 0
+        },
+        "hikaricp.connections.pending": {
+          "value": 162
+        },
+        "hikaricp.connections.timeout": {
+          "count": 0
+        },
+        "http.server.requests": {
+          "count": 477407,
+          "total_time": 16436.418167673997,
+          "max": 1.170711625
+        }
+      },
+      "process": {
+        "rssBytes": 97091584,
+        "heapUsedBytes": 21921960
+      },
+      "external": {
+        "postgres": {
+          "activity": {
+            "connections": 22,
+            "active": 17,
+            "waiting": 21,
+            "maxActiveSeconds": 1
+          },
+          "locks": {
+            "ungrantedLocks": 16
+          },
+          "slowQueries": []
+        },
+        "redis": {
+          "stats": {
+            "total_commands_processed": 1823189,
+            "instantaneous_ops_per_sec": 885,
+            "total_net_input_bytes": 105760194,
+            "total_net_output_bytes": 30499428,
+            "rejected_connections": 0,
+            "expired_keys": 30841,
+            "evicted_keys": 0,
+            "keyspace_hits": 710587,
+            "keyspace_misses": 410965,
+            "total_error_replies": 8
+          },
+          "latencyLatest": []
+        }
+      }
+    },
+    {
+      "at": "2026-04-27T11:00:55.074Z",
+      "reason": "interval",
+      "metrics": {
+        "jvm.memory.used": {
+          "value": 310835144
+        },
+        "jvm.memory.max": {
+          "value": 5419040765
+        },
+        "jvm.threads.live": {
+          "value": 250
+        },
+        "jvm.gc.pause": {
+          "count": 1113,
+          "total_time": 2.7439999999999998,
+          "max": 0.017
+        },
+        "process.cpu.usage": {
+          "value": 0.08388028760782616
+        },
+        "system.cpu.usage": {
+          "value": 0.6610995128740431
+        },
+        "hikaricp.connections": {
+          "value": 20
+        },
+        "hikaricp.connections.active": {
+          "value": 20
+        },
+        "hikaricp.connections.idle": {
+          "value": 0
+        },
+        "hikaricp.connections.pending": {
+          "value": 155
+        },
+        "hikaricp.connections.timeout": {
+          "count": 0
+        },
+        "http.server.requests": {
+          "count": 479317,
+          "total_time": 17401.562806644,
+          "max": 1.450089667
+        }
+      },
+      "process": {
+        "rssBytes": 98074624,
+        "heapUsedBytes": 25192288
+      },
+      "external": {
+        "postgres": {
+          "activity": {
+            "connections": 21,
+            "active": 19,
+            "waiting": 20,
+            "maxActiveSeconds": 0
+          },
+          "locks": {
+            "ungrantedLocks": 18
+          },
+          "slowQueries": []
+        },
+        "redis": {
+          "stats": {
+            "total_commands_processed": 1829000,
+            "instantaneous_ops_per_sec": 1115,
+            "total_net_input_bytes": 106085772,
+            "total_net_output_bytes": 30573331,
+            "rejected_connections": 0,
+            "expired_keys": 31003,
+            "evicted_keys": 0,
+            "keyspace_hits": 713141,
+            "keyspace_misses": 412107,
+            "total_error_replies": 8
+          },
+          "latencyLatest": []
+        }
+      }
+    },
+    {
+      "at": "2026-04-27T11:01:00.522Z",
+      "reason": "interval",
+      "metrics": {
+        "jvm.memory.used": {
+          "value": 329810240
+        },
+        "jvm.memory.max": {
+          "value": 5419040765
+        },
+        "jvm.threads.live": {
+          "value": 252
+        },
+        "jvm.gc.pause": {
+          "count": 1117,
+          "total_time": 2.758,
+          "max": 0.017
+        },
+        "process.cpu.usage": {
+          "value": 0.08393419725428612
+        },
+        "system.cpu.usage": {
+          "value": 0.609978035770317
+        },
+        "hikaricp.connections": {
+          "value": 20
+        },
+        "hikaricp.connections.active": {
+          "value": 20
+        },
+        "hikaricp.connections.idle": {
+          "value": 0
+        },
+        "hikaricp.connections.pending": {
+          "value": 134
+        },
+        "hikaricp.connections.timeout": {
+          "count": 0
+        },
+        "http.server.requests": {
+          "count": 481329,
+          "total_time": 18251.88090257,
+          "max": 1.450089667
+        }
+      },
+      "process": {
+        "rssBytes": 103317504,
+        "heapUsedBytes": 22811912
+      },
+      "external": {
+        "postgres": {
+          "activity": {
+            "connections": 21,
+            "active": 18,
+            "waiting": 20,
+            "maxActiveSeconds": 0
+          },
+          "locks": {
+            "ungrantedLocks": 17
+          },
+          "slowQueries": []
+        },
+        "redis": {
+          "stats": {
+            "total_commands_processed": 1835399,
+            "instantaneous_ops_per_sec": 1164,
+            "total_net_input_bytes": 106443920,
+            "total_net_output_bytes": 30653264,
+            "rejected_connections": 0,
+            "expired_keys": 31143,
+            "evicted_keys": 0,
+            "keyspace_hits": 715953,
+            "keyspace_misses": 413375,
+            "total_error_replies": 8
+          },
+          "latencyLatest": []
+        }
+      }
+    },
+    {
+      "at": "2026-04-27T11:01:06.077Z",
+      "reason": "interval",
+      "metrics": {
+        "jvm.memory.used": {
+          "value": 458019928
+        },
+        "jvm.memory.max": {
+          "value": 5419040765
+        },
+        "jvm.threads.live": {
+          "value": 252
+        },
+        "jvm.gc.pause": {
+          "count": 1121,
+          "total_time": 2.7729999999999997,
+          "max": 0.017
+        },
+        "process.cpu.usage": {
+          "value": 0.08363650000204872
+        },
+        "system.cpu.usage": {
+          "value": 0.6597422289613344
+        },
+        "hikaricp.connections": {
+          "value": 20
+        },
+        "hikaricp.connections.active": {
+          "value": 20
+        },
+        "hikaricp.connections.idle": {
+          "value": 0
+        },
+        "hikaricp.connections.pending": {
+          "value": 151
+        },
+        "hikaricp.connections.timeout": {
+          "count": 0
+        },
+        "http.server.requests": {
+          "count": 483256,
+          "total_time": 19193.127923373002,
+          "max": 1.450089667
+        }
+      },
+      "process": {
+        "rssBytes": 101957632,
+        "heapUsedBytes": 27980568
+      },
+      "external": {
+        "postgres": {
+          "activity": {
+            "connections": 21,
+            "active": 19,
+            "waiting": 20,
+            "maxActiveSeconds": 0
+          },
+          "locks": {
+            "ungrantedLocks": 18
+          },
+          "slowQueries": []
+        },
+        "redis": {
+          "stats": {
+            "total_commands_processed": 1841450,
+            "instantaneous_ops_per_sec": 1088,
+            "total_net_input_bytes": 106783149,
+            "total_net_output_bytes": 30730561,
+            "rejected_connections": 0,
+            "expired_keys": 31280,
+            "evicted_keys": 0,
+            "keyspace_hits": 718613,
+            "keyspace_misses": 414561,
+            "total_error_replies": 8
+          },
+          "latencyLatest": []
+        }
+      }
+    },
+    {
+      "at": "2026-04-27T11:01:11.871Z",
+      "reason": "interval",
+      "metrics": {
+        "jvm.memory.used": {
+          "value": 359461648
+        },
+        "jvm.memory.max": {
+          "value": 5419040765
+        },
+        "jvm.threads.live": {
+          "value": 252
+        },
+        "jvm.gc.pause": {
+          "count": 1125,
+          "total_time": 2.784,
+          "max": 0.017
+        },
+        "process.cpu.usage": {
+          "value": 0.08124636374322781
+        },
+        "system.cpu.usage": {
+          "value": 0.6004260499087036
+        },
+        "hikaricp.connections": {
+          "value": 20
+        },
+        "hikaricp.connections.active": {
+          "value": 20
+        },
+        "hikaricp.connections.idle": {
+          "value": 0
+        },
+        "hikaricp.connections.pending": {
+          "value": 141
+        },
+        "hikaricp.connections.timeout": {
+          "count": 0
+        },
+        "http.server.requests": {
+          "count": 485319,
+          "total_time": 20040.496360878005,
+          "max": 1.450089667
+        }
+      },
+      "process": {
+        "rssBytes": 103677952,
+        "heapUsedBytes": 20081992
+      },
+      "external": {
+        "postgres": {
+          "activity": {
+            "connections": 21,
+            "active": 19,
+            "waiting": 19,
+            "maxActiveSeconds": 0
+          },
+          "locks": {
+            "ungrantedLocks": 18
+          },
+          "slowQueries": []
+        },
+        "redis": {
+          "stats": {
+            "total_commands_processed": 1847973,
+            "instantaneous_ops_per_sec": 1107,
+            "total_net_input_bytes": 107148493,
+            "total_net_output_bytes": 30811416,
+            "rejected_connections": 0,
+            "expired_keys": 31417,
+            "evicted_keys": 0,
+            "keyspace_hits": 721483,
+            "keyspace_misses": 415861,
+            "total_error_replies": 8
+          },
+          "latencyLatest": []
+        }
+      }
+    },
+    {
+      "at": "2026-04-27T11:01:17.257Z",
+      "reason": "interval",
+      "metrics": {
+        "jvm.memory.used": {
+          "value": 306723376
+        },
+        "jvm.memory.max": {
+          "value": 5419040765
+        },
+        "jvm.threads.live": {
+          "value": 252
+        },
+        "jvm.gc.pause": {
+          "count": 1129,
+          "total_time": 2.8009999999999997,
+          "max": 0.017
+        },
+        "process.cpu.usage": {
+          "value": 0.08488634453340058
+        },
+        "system.cpu.usage": {
+          "value": 0.659190031152648
+        },
+        "hikaricp.connections": {
+          "value": 20
+        },
+        "hikaricp.connections.active": {
+          "value": 20
+        },
+        "hikaricp.connections.idle": {
+          "value": 0
+        },
+        "hikaricp.connections.pending": {
+          "value": 20
+        },
+        "hikaricp.connections.timeout": {
+          "count": 0
+        },
+        "http.server.requests": {
+          "count": 487078,
+          "total_time": 20921.45501446,
+          "max": 1.450089667
+        }
+      },
+      "process": {
+        "rssBytes": 103006208,
+        "heapUsedBytes": 27898080
+      },
+      "external": {
+        "postgres": {
+          "activity": {
+            "connections": 21,
+            "active": 2,
+            "waiting": 19,
+            "maxActiveSeconds": 0
+          },
+          "locks": {
+            "ungrantedLocks": 0
+          },
+          "slowQueries": []
+        },
+        "redis": {
+          "stats": {
+            "total_commands_processed": 1853996,
+            "instantaneous_ops_per_sec": 1238,
+            "total_net_input_bytes": 107485893,
+            "total_net_output_bytes": 30888051,
+            "rejected_connections": 0,
+            "expired_keys": 31547,
+            "evicted_keys": 0,
+            "keyspace_hits": 724129,
+            "keyspace_misses": 417043,
+            "total_error_replies": 8
+          },
+          "latencyLatest": []
+        }
+      }
+    },
+    {
+      "at": "2026-04-27T11:01:17.870Z",
+      "reason": "stop",
+      "metrics": {
+        "jvm.memory.used": {
+          "value": 350763568
+        },
+        "jvm.memory.max": {
+          "value": 5419040765
+        },
+        "jvm.threads.live": {
+          "value": 252
+        },
+        "jvm.gc.pause": {
+          "count": 1129,
+          "total_time": 2.8009999999999997,
+          "max": 0.017
+        },
+        "process.cpu.usage": {
+          "value": 0.05209970102305016
+        },
+        "system.cpu.usage": {
+          "value": 0.5929549902152642
+        },
+        "hikaricp.connections": {
+          "value": 20
+        },
+        "hikaricp.connections.active": {
+          "value": 20
+        },
+        "hikaricp.connections.idle": {
+          "value": 0
+        },
+        "hikaricp.connections.pending": {
+          "value": 20
+        },
+        "hikaricp.connections.timeout": {
+          "count": 0
+        },
+        "http.server.requests": {
+          "count": 487130,
+          "total_time": 20933.073479625,
+          "max": 1.450089667
+        }
+      },
+      "process": {
+        "rssBytes": 107970560,
+        "heapUsedBytes": 11828504
+      },
+      "external": {
+        "postgres": {
+          "activity": {
+            "connections": 22,
+            "active": 2,
+            "waiting": 20,
+            "maxActiveSeconds": 0
+          },
+          "locks": {
+            "ungrantedLocks": 0
+          },
+          "slowQueries": []
+        },
+        "redis": {
+          "stats": {
+            "total_commands_processed": 1854012,
+            "instantaneous_ops_per_sec": 1184,
+            "total_net_input_bytes": 107486770,
+            "total_net_output_bytes": 30890331,
+            "rejected_connections": 0,
+            "expired_keys": 31552,
+            "evicted_keys": 0,
+            "keyspace_hits": 724135,
+            "keyspace_misses": 417043,
+            "total_error_replies": 8
+          },
+          "latencyLatest": []
+        }
+      }
+    }
+  ],
+  "fixture": {
+    "stores": 1,
+    "tables": 30,
+    "customers": 500
+  },
+  "finishedAt": "2026-04-27T11:01:18.039Z",
+  "assessment": {
+    "passedMinimumGate": false,
+    "failures": [
+      "testE: SSE p95 delay 1777287616758ms > 2000ms"
+    ],
+    "firstLikelyBoundary": null,
+    "sampleCount": 13
+  }
+}

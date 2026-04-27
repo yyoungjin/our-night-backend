@@ -1,0 +1,740 @@
+{
+  "runId": "lt-1777287522977",
+  "baseUrl": "http://localhost:8080",
+  "startedAt": "2026-04-27T10:58:42.977Z",
+  "environment": {
+    "scenario": "b",
+    "storeCount": 1,
+    "tablesPerStore": 30,
+    "customersPerStore": 500,
+    "stepSeconds": 60,
+    "customerSteps": "50",
+    "burstOrders": "30,60,100",
+    "sameTableCommits": "5,10,20",
+    "metricIntervalMs": 5000,
+    "progressIntervalMs": 5000,
+    "postgresCollector": "docker",
+    "postgresContainer": "postgres",
+    "postgresDb": "ournight_local",
+    "redisCollector": "docker",
+    "redisContainer": "redis"
+  },
+  "notes": [
+    "call request API is currently commented out in the backend, so call RPS is not exercised."
+  ],
+  "scenarios": {
+    "testB": [
+      {
+        "attemptedOrders": 30,
+        "fulfilled": 30,
+        "rejected": 0,
+        "requests": 120,
+        "status": {
+          "2xx": 120
+        },
+        "p95Ms": 24,
+        "p99Ms": 39,
+        "byEndpoint": {
+          "table.enter": {
+            "count": 30,
+            "p95Ms": 31,
+            "p99Ms": 34
+          },
+          "cart.delta": {
+            "count": 30,
+            "p95Ms": 7,
+            "p99Ms": 9
+          },
+          "cart.snapshot": {
+            "count": 30,
+            "p95Ms": 7,
+            "p99Ms": 9
+          },
+          "cart.commit": {
+            "count": 30,
+            "p95Ms": 39,
+            "p99Ms": 42
+          }
+        },
+        "sse": {
+          "events": 0,
+          "errors": 0,
+          "delayP95Ms": null,
+          "delayP99Ms": null
+        },
+        "sampleErrors": []
+      },
+      {
+        "attemptedOrders": 60,
+        "fulfilled": 0,
+        "rejected": 60,
+        "requests": 120,
+        "status": {
+          "2xx": 60,
+          "4xx": 60
+        },
+        "p95Ms": 27,
+        "p99Ms": 39,
+        "byEndpoint": {
+          "table.enter": {
+            "count": 60,
+            "p95Ms": 30,
+            "p99Ms": 65
+          },
+          "cart.delta": {
+            "count": 60,
+            "p95Ms": 7,
+            "p99Ms": 23
+          }
+        },
+        "sse": {
+          "events": 0,
+          "errors": 0,
+          "delayP95Ms": null,
+          "delayP99Ms": null
+        },
+        "sampleErrors": [
+          "POST /api/customer/tables/584ed607-f414-4963-be86-bfb6cefbecc0/cart/items/delta failed with HTTP 409: {\"message\":\"장바구니 버전이 변경되었습니다.\",\"code\":\"ORDER_001\",\"details\":{\"v\":0,\"locked\":false,\"orderId\":\"0147bd70-26e6-482f-a7a1-1bd985d881e9\",\"orderStatus\":\"PENDING_PAYMENT\"},\"timestamp\":null,\"path\":\"/api/customer/tables/584ed607-f414-4963-be86-bfb6ce",
+          "POST /api/customer/tables/a64f878a-528b-4b9c-93f1-21653a329386/cart/items/delta failed with HTTP 409: {\"message\":\"장바구니 버전이 변경되었습니다.\",\"code\":\"ORDER_001\",\"details\":{\"v\":0,\"locked\":false,\"orderId\":\"bd944d3d-a6e8-41ab-8806-4541f10b98d6\",\"orderStatus\":\"PENDING_PAYMENT\"},\"timestamp\":null,\"path\":\"/api/customer/tables/a64f878a-528b-4b9c-93f1-21653a",
+          "POST /api/customer/tables/bd349057-e053-41db-bb88-0586aee3c31d/cart/items/delta failed with HTTP 409: {\"message\":\"장바구니 버전이 변경되었습니다.\",\"code\":\"ORDER_001\",\"details\":{\"v\":0,\"locked\":false,\"orderId\":\"f10107a9-4220-46e8-961e-83047c385d89\",\"orderStatus\":\"PENDING_PAYMENT\"},\"timestamp\":null,\"path\":\"/api/customer/tables/bd349057-e053-41db-bb88-0586ae",
+          "POST /api/customer/tables/2979f06d-2e05-43d3-9956-91c9151d6e32/cart/items/delta failed with HTTP 409: {\"message\":\"장바구니 버전이 변경되었습니다.\",\"code\":\"ORDER_001\",\"details\":{\"v\":0,\"locked\":false,\"orderId\":\"8da32dae-3fb9-4933-bc52-6cd415c6f16f\",\"orderStatus\":\"PENDING_PAYMENT\"},\"timestamp\":null,\"path\":\"/api/customer/tables/2979f06d-2e05-43d3-9956-91c915",
+          "POST /api/customer/tables/e2f5558d-a9b6-43f4-a51a-e73b13bc22d5/cart/items/delta failed with HTTP 409: {\"message\":\"장바구니 버전이 변경되었습니다.\",\"code\":\"ORDER_001\",\"details\":{\"v\":0,\"locked\":false,\"orderId\":\"95124ef6-db41-481a-8465-d87049377826\",\"orderStatus\":\"PENDING_PAYMENT\"},\"timestamp\":null,\"path\":\"/api/customer/tables/e2f5558d-a9b6-43f4-a51a-e73b13",
+          "POST /api/customer/tables/9d47a167-ebdc-4adf-8cf9-5654701c24de/cart/items/delta failed with HTTP 409: {\"message\":\"장바구니 버전이 변경되었습니다.\",\"code\":\"ORDER_001\",\"details\":{\"v\":0,\"locked\":false,\"orderId\":\"ab2f0ee7-b8f0-4a07-a348-eb00a46c653b\",\"orderStatus\":\"PENDING_PAYMENT\"},\"timestamp\":null,\"path\":\"/api/customer/tables/9d47a167-ebdc-4adf-8cf9-565470",
+          "POST /api/customer/tables/cce1cd6b-df0e-4464-be60-68a2a4826da1/cart/items/delta failed with HTTP 409: {\"message\":\"장바구니 버전이 변경되었습니다.\",\"code\":\"ORDER_001\",\"details\":{\"v\":0,\"locked\":false,\"orderId\":\"48e9bd8e-7dc9-4bb0-99a5-3f3c3caae2be\",\"orderStatus\":\"PENDING_PAYMENT\"},\"timestamp\":null,\"path\":\"/api/customer/tables/cce1cd6b-df0e-4464-be60-68a2a4",
+          "POST /api/customer/tables/153594ec-2fa2-430f-9678-700df39daa68/cart/items/delta failed with HTTP 409: {\"message\":\"장바구니 버전이 변경되었습니다.\",\"code\":\"ORDER_001\",\"details\":{\"v\":0,\"locked\":false,\"orderId\":\"11ce720e-6146-4414-9604-5ca16a8aaa9f\",\"orderStatus\":\"PENDING_PAYMENT\"},\"timestamp\":null,\"path\":\"/api/customer/tables/153594ec-2fa2-430f-9678-700df3",
+          "POST /api/customer/tables/149c3f17-8072-4bea-bb6e-d7445adc9e53/cart/items/delta failed with HTTP 409: {\"message\":\"장바구니 버전이 변경되었습니다.\",\"code\":\"ORDER_001\",\"details\":{\"v\":0,\"locked\":false,\"orderId\":\"babef567-c334-4fa1-9d63-616f93c5aae5\",\"orderStatus\":\"PENDING_PAYMENT\"},\"timestamp\":null,\"path\":\"/api/customer/tables/149c3f17-8072-4bea-bb6e-d7445a",
+          "POST /api/customer/tables/13fc1ed0-9903-414c-9bc8-eaad487566be/cart/items/delta failed with HTTP 409: {\"message\":\"장바구니 버전이 변경되었습니다.\",\"code\":\"ORDER_001\",\"details\":{\"v\":0,\"locked\":false,\"orderId\":\"2fc5ad8e-eda1-4779-a566-72e835e3cc13\",\"orderStatus\":\"PENDING_PAYMENT\"},\"timestamp\":null,\"path\":\"/api/customer/tables/13fc1ed0-9903-414c-9bc8-eaad48",
+          "POST /api/customer/tables/bc6c1ab1-bfa0-400b-b178-a46807425375/cart/items/delta failed with HTTP 409: {\"message\":\"장바구니 버전이 변경되었습니다.\",\"code\":\"ORDER_001\",\"details\":{\"v\":0,\"locked\":false,\"orderId\":\"7b8dfa79-1bc9-4804-b491-5a82366a288f\",\"orderStatus\":\"PENDING_PAYMENT\"},\"timestamp\":null,\"path\":\"/api/customer/tables/bc6c1ab1-bfa0-400b-b178-a46807",
+          "POST /api/customer/tables/faccf462-a892-4dfd-b008-52a6fbdb291c/cart/items/delta failed with HTTP 409: {\"message\":\"장바구니 버전이 변경되었습니다.\",\"code\":\"ORDER_001\",\"details\":{\"v\":0,\"locked\":false,\"orderId\":\"784e6473-9f3e-438f-9115-39437ecf4956\",\"orderStatus\":\"PENDING_PAYMENT\"},\"timestamp\":null,\"path\":\"/api/customer/tables/faccf462-a892-4dfd-b008-52a6fb",
+          "POST /api/customer/tables/d94a65f1-7b57-476d-b133-7f2de5e90b90/cart/items/delta failed with HTTP 409: {\"message\":\"장바구니 버전이 변경되었습니다.\",\"code\":\"ORDER_001\",\"details\":{\"v\":0,\"locked\":false,\"orderId\":\"93850b1c-8b89-406e-b61f-286a22260dfa\",\"orderStatus\":\"PENDING_PAYMENT\"},\"timestamp\":null,\"path\":\"/api/customer/tables/d94a65f1-7b57-476d-b133-7f2de5",
+          "POST /api/customer/tables/dbcf3d80-d812-48c7-ab89-ba7ea98ccc7c/cart/items/delta failed with HTTP 409: {\"message\":\"장바구니 버전이 변경되었습니다.\",\"code\":\"ORDER_001\",\"details\":{\"v\":0,\"locked\":false,\"orderId\":\"31ab461f-7c53-490a-a095-ec68b655709f\",\"orderStatus\":\"PENDING_PAYMENT\"},\"timestamp\":null,\"path\":\"/api/customer/tables/dbcf3d80-d812-48c7-ab89-ba7ea9",
+          "POST /api/customer/tables/ea416d9f-2570-4239-95ac-cc22cf794061/cart/items/delta failed with HTTP 409: {\"message\":\"장바구니 버전이 변경되었습니다.\",\"code\":\"ORDER_001\",\"details\":{\"v\":0,\"locked\":false,\"orderId\":\"461971de-ed36-484f-9d75-245e43dc4430\",\"orderStatus\":\"PENDING_PAYMENT\"},\"timestamp\":null,\"path\":\"/api/customer/tables/ea416d9f-2570-4239-95ac-cc22cf",
+          "POST /api/customer/tables/549cb7c9-18f9-4095-8d32-bda02a82daa2/cart/items/delta failed with HTTP 409: {\"message\":\"장바구니 버전이 변경되었습니다.\",\"code\":\"ORDER_001\",\"details\":{\"v\":0,\"locked\":false,\"orderId\":\"1a1b5f9a-71f1-416d-a0ea-03937c22f1a0\",\"orderStatus\":\"PENDING_PAYMENT\"},\"timestamp\":null,\"path\":\"/api/customer/tables/549cb7c9-18f9-4095-8d32-bda02a",
+          "POST /api/customer/tables/83b82dad-f5bc-4c43-9cbf-ed277303bc6c/cart/items/delta failed with HTTP 409: {\"message\":\"장바구니 버전이 변경되었습니다.\",\"code\":\"ORDER_001\",\"details\":{\"v\":0,\"locked\":false,\"orderId\":\"a61c6baa-292a-4d16-8d96-190f8403e029\",\"orderStatus\":\"PENDING_PAYMENT\"},\"timestamp\":null,\"path\":\"/api/customer/tables/83b82dad-f5bc-4c43-9cbf-ed2773",
+          "POST /api/customer/tables/cea2b518-41aa-457f-9608-13aff80effa4/cart/items/delta failed with HTTP 409: {\"message\":\"장바구니 버전이 변경되었습니다.\",\"code\":\"ORDER_001\",\"details\":{\"v\":0,\"locked\":false,\"orderId\":\"a25174e4-1417-4efd-a995-a46e3eba1212\",\"orderStatus\":\"PENDING_PAYMENT\"},\"timestamp\":null,\"path\":\"/api/customer/tables/cea2b518-41aa-457f-9608-13aff8",
+          "POST /api/customer/tables/5a9d7ab2-5909-4bd2-8446-d28ed02a4bab/cart/items/delta failed with HTTP 409: {\"message\":\"장바구니 버전이 변경되었습니다.\",\"code\":\"ORDER_001\",\"details\":{\"v\":0,\"locked\":false,\"orderId\":\"8a69d361-2659-4141-9528-2a2c7b43aac1\",\"orderStatus\":\"PENDING_PAYMENT\"},\"timestamp\":null,\"path\":\"/api/customer/tables/5a9d7ab2-5909-4bd2-8446-d28ed0",
+          "POST /api/customer/tables/179a90eb-3efa-4060-b883-0b8d4ba9aa97/cart/items/delta failed with HTTP 409: {\"message\":\"장바구니 버전이 변경되었습니다.\",\"code\":\"ORDER_001\",\"details\":{\"v\":0,\"locked\":false,\"orderId\":\"00dfcd82-aa76-483b-82ab-54fbb0cc4aa7\",\"orderStatus\":\"PENDING_PAYMENT\"},\"timestamp\":null,\"path\":\"/api/customer/tables/179a90eb-3efa-4060-b883-0b8d4b"
+        ]
+      },
+      {
+        "attemptedOrders": 100,
+        "fulfilled": 0,
+        "rejected": 100,
+        "requests": 200,
+        "status": {
+          "2xx": 100,
+          "4xx": 100
+        },
+        "p95Ms": 26,
+        "p99Ms": 32,
+        "byEndpoint": {
+          "table.enter": {
+            "count": 100,
+            "p95Ms": 29,
+            "p99Ms": 33
+          },
+          "cart.delta": {
+            "count": 100,
+            "p95Ms": 8,
+            "p99Ms": 13
+          }
+        },
+        "sse": {
+          "events": 0,
+          "errors": 0,
+          "delayP95Ms": null,
+          "delayP99Ms": null
+        },
+        "sampleErrors": [
+          "POST /api/customer/tables/584ed607-f414-4963-be86-bfb6cefbecc0/cart/items/delta failed with HTTP 409: {\"message\":\"장바구니 버전이 변경되었습니다.\",\"code\":\"ORDER_001\",\"details\":{\"v\":0,\"locked\":false,\"orderId\":\"0147bd70-26e6-482f-a7a1-1bd985d881e9\",\"orderStatus\":\"PENDING_PAYMENT\"},\"timestamp\":null,\"path\":\"/api/customer/tables/584ed607-f414-4963-be86-bfb6ce",
+          "POST /api/customer/tables/a64f878a-528b-4b9c-93f1-21653a329386/cart/items/delta failed with HTTP 409: {\"message\":\"장바구니 버전이 변경되었습니다.\",\"code\":\"ORDER_001\",\"details\":{\"v\":0,\"locked\":false,\"orderId\":\"bd944d3d-a6e8-41ab-8806-4541f10b98d6\",\"orderStatus\":\"PENDING_PAYMENT\"},\"timestamp\":null,\"path\":\"/api/customer/tables/a64f878a-528b-4b9c-93f1-21653a",
+          "POST /api/customer/tables/bd349057-e053-41db-bb88-0586aee3c31d/cart/items/delta failed with HTTP 409: {\"message\":\"장바구니 버전이 변경되었습니다.\",\"code\":\"ORDER_001\",\"details\":{\"v\":0,\"locked\":false,\"orderId\":\"f10107a9-4220-46e8-961e-83047c385d89\",\"orderStatus\":\"PENDING_PAYMENT\"},\"timestamp\":null,\"path\":\"/api/customer/tables/bd349057-e053-41db-bb88-0586ae",
+          "POST /api/customer/tables/2979f06d-2e05-43d3-9956-91c9151d6e32/cart/items/delta failed with HTTP 409: {\"message\":\"장바구니 버전이 변경되었습니다.\",\"code\":\"ORDER_001\",\"details\":{\"v\":0,\"locked\":false,\"orderId\":\"8da32dae-3fb9-4933-bc52-6cd415c6f16f\",\"orderStatus\":\"PENDING_PAYMENT\"},\"timestamp\":null,\"path\":\"/api/customer/tables/2979f06d-2e05-43d3-9956-91c915",
+          "POST /api/customer/tables/e2f5558d-a9b6-43f4-a51a-e73b13bc22d5/cart/items/delta failed with HTTP 409: {\"message\":\"장바구니 버전이 변경되었습니다.\",\"code\":\"ORDER_001\",\"details\":{\"v\":0,\"locked\":false,\"orderId\":\"95124ef6-db41-481a-8465-d87049377826\",\"orderStatus\":\"PENDING_PAYMENT\"},\"timestamp\":null,\"path\":\"/api/customer/tables/e2f5558d-a9b6-43f4-a51a-e73b13",
+          "POST /api/customer/tables/9d47a167-ebdc-4adf-8cf9-5654701c24de/cart/items/delta failed with HTTP 409: {\"message\":\"장바구니 버전이 변경되었습니다.\",\"code\":\"ORDER_001\",\"details\":{\"v\":0,\"locked\":false,\"orderId\":\"ab2f0ee7-b8f0-4a07-a348-eb00a46c653b\",\"orderStatus\":\"PENDING_PAYMENT\"},\"timestamp\":null,\"path\":\"/api/customer/tables/9d47a167-ebdc-4adf-8cf9-565470",
+          "POST /api/customer/tables/cce1cd6b-df0e-4464-be60-68a2a4826da1/cart/items/delta failed with HTTP 409: {\"message\":\"장바구니 버전이 변경되었습니다.\",\"code\":\"ORDER_001\",\"details\":{\"v\":0,\"locked\":false,\"orderId\":\"48e9bd8e-7dc9-4bb0-99a5-3f3c3caae2be\",\"orderStatus\":\"PENDING_PAYMENT\"},\"timestamp\":null,\"path\":\"/api/customer/tables/cce1cd6b-df0e-4464-be60-68a2a4",
+          "POST /api/customer/tables/153594ec-2fa2-430f-9678-700df39daa68/cart/items/delta failed with HTTP 409: {\"message\":\"장바구니 버전이 변경되었습니다.\",\"code\":\"ORDER_001\",\"details\":{\"v\":0,\"locked\":false,\"orderId\":\"11ce720e-6146-4414-9604-5ca16a8aaa9f\",\"orderStatus\":\"PENDING_PAYMENT\"},\"timestamp\":null,\"path\":\"/api/customer/tables/153594ec-2fa2-430f-9678-700df3",
+          "POST /api/customer/tables/149c3f17-8072-4bea-bb6e-d7445adc9e53/cart/items/delta failed with HTTP 409: {\"message\":\"장바구니 버전이 변경되었습니다.\",\"code\":\"ORDER_001\",\"details\":{\"v\":0,\"locked\":false,\"orderId\":\"babef567-c334-4fa1-9d63-616f93c5aae5\",\"orderStatus\":\"PENDING_PAYMENT\"},\"timestamp\":null,\"path\":\"/api/customer/tables/149c3f17-8072-4bea-bb6e-d7445a",
+          "POST /api/customer/tables/13fc1ed0-9903-414c-9bc8-eaad487566be/cart/items/delta failed with HTTP 409: {\"message\":\"장바구니 버전이 변경되었습니다.\",\"code\":\"ORDER_001\",\"details\":{\"v\":0,\"locked\":false,\"orderId\":\"2fc5ad8e-eda1-4779-a566-72e835e3cc13\",\"orderStatus\":\"PENDING_PAYMENT\"},\"timestamp\":null,\"path\":\"/api/customer/tables/13fc1ed0-9903-414c-9bc8-eaad48",
+          "POST /api/customer/tables/bc6c1ab1-bfa0-400b-b178-a46807425375/cart/items/delta failed with HTTP 409: {\"message\":\"장바구니 버전이 변경되었습니다.\",\"code\":\"ORDER_001\",\"details\":{\"v\":0,\"locked\":false,\"orderId\":\"7b8dfa79-1bc9-4804-b491-5a82366a288f\",\"orderStatus\":\"PENDING_PAYMENT\"},\"timestamp\":null,\"path\":\"/api/customer/tables/bc6c1ab1-bfa0-400b-b178-a46807",
+          "POST /api/customer/tables/faccf462-a892-4dfd-b008-52a6fbdb291c/cart/items/delta failed with HTTP 409: {\"message\":\"장바구니 버전이 변경되었습니다.\",\"code\":\"ORDER_001\",\"details\":{\"v\":0,\"locked\":false,\"orderId\":\"784e6473-9f3e-438f-9115-39437ecf4956\",\"orderStatus\":\"PENDING_PAYMENT\"},\"timestamp\":null,\"path\":\"/api/customer/tables/faccf462-a892-4dfd-b008-52a6fb",
+          "POST /api/customer/tables/d94a65f1-7b57-476d-b133-7f2de5e90b90/cart/items/delta failed with HTTP 409: {\"message\":\"장바구니 버전이 변경되었습니다.\",\"code\":\"ORDER_001\",\"details\":{\"v\":0,\"locked\":false,\"orderId\":\"93850b1c-8b89-406e-b61f-286a22260dfa\",\"orderStatus\":\"PENDING_PAYMENT\"},\"timestamp\":null,\"path\":\"/api/customer/tables/d94a65f1-7b57-476d-b133-7f2de5",
+          "POST /api/customer/tables/dbcf3d80-d812-48c7-ab89-ba7ea98ccc7c/cart/items/delta failed with HTTP 409: {\"message\":\"장바구니 버전이 변경되었습니다.\",\"code\":\"ORDER_001\",\"details\":{\"v\":0,\"locked\":false,\"orderId\":\"31ab461f-7c53-490a-a095-ec68b655709f\",\"orderStatus\":\"PENDING_PAYMENT\"},\"timestamp\":null,\"path\":\"/api/customer/tables/dbcf3d80-d812-48c7-ab89-ba7ea9",
+          "POST /api/customer/tables/ea416d9f-2570-4239-95ac-cc22cf794061/cart/items/delta failed with HTTP 409: {\"message\":\"장바구니 버전이 변경되었습니다.\",\"code\":\"ORDER_001\",\"details\":{\"v\":0,\"locked\":false,\"orderId\":\"461971de-ed36-484f-9d75-245e43dc4430\",\"orderStatus\":\"PENDING_PAYMENT\"},\"timestamp\":null,\"path\":\"/api/customer/tables/ea416d9f-2570-4239-95ac-cc22cf",
+          "POST /api/customer/tables/549cb7c9-18f9-4095-8d32-bda02a82daa2/cart/items/delta failed with HTTP 409: {\"message\":\"장바구니 버전이 변경되었습니다.\",\"code\":\"ORDER_001\",\"details\":{\"v\":0,\"locked\":false,\"orderId\":\"1a1b5f9a-71f1-416d-a0ea-03937c22f1a0\",\"orderStatus\":\"PENDING_PAYMENT\"},\"timestamp\":null,\"path\":\"/api/customer/tables/549cb7c9-18f9-4095-8d32-bda02a",
+          "POST /api/customer/tables/83b82dad-f5bc-4c43-9cbf-ed277303bc6c/cart/items/delta failed with HTTP 409: {\"message\":\"장바구니 버전이 변경되었습니다.\",\"code\":\"ORDER_001\",\"details\":{\"v\":0,\"locked\":false,\"orderId\":\"a61c6baa-292a-4d16-8d96-190f8403e029\",\"orderStatus\":\"PENDING_PAYMENT\"},\"timestamp\":null,\"path\":\"/api/customer/tables/83b82dad-f5bc-4c43-9cbf-ed2773",
+          "POST /api/customer/tables/cea2b518-41aa-457f-9608-13aff80effa4/cart/items/delta failed with HTTP 409: {\"message\":\"장바구니 버전이 변경되었습니다.\",\"code\":\"ORDER_001\",\"details\":{\"v\":0,\"locked\":false,\"orderId\":\"a25174e4-1417-4efd-a995-a46e3eba1212\",\"orderStatus\":\"PENDING_PAYMENT\"},\"timestamp\":null,\"path\":\"/api/customer/tables/cea2b518-41aa-457f-9608-13aff8",
+          "POST /api/customer/tables/5a9d7ab2-5909-4bd2-8446-d28ed02a4bab/cart/items/delta failed with HTTP 409: {\"message\":\"장바구니 버전이 변경되었습니다.\",\"code\":\"ORDER_001\",\"details\":{\"v\":0,\"locked\":false,\"orderId\":\"8a69d361-2659-4141-9528-2a2c7b43aac1\",\"orderStatus\":\"PENDING_PAYMENT\"},\"timestamp\":null,\"path\":\"/api/customer/tables/5a9d7ab2-5909-4bd2-8446-d28ed0",
+          "POST /api/customer/tables/179a90eb-3efa-4060-b883-0b8d4ba9aa97/cart/items/delta failed with HTTP 409: {\"message\":\"장바구니 버전이 변경되었습니다.\",\"code\":\"ORDER_001\",\"details\":{\"v\":0,\"locked\":false,\"orderId\":\"00dfcd82-aa76-483b-82ab-54fbb0cc4aa7\",\"orderStatus\":\"PENDING_PAYMENT\"},\"timestamp\":null,\"path\":\"/api/customer/tables/179a90eb-3efa-4060-b883-0b8d4b"
+        ]
+      }
+    ]
+  },
+  "samples": [
+    {
+      "at": "2026-04-27T10:58:42.984Z",
+      "reason": "interval",
+      "metrics": {
+        "jvm.memory.used": {
+          "value": 345290048
+        },
+        "jvm.memory.max": {
+          "value": 5419040765
+        },
+        "jvm.threads.live": {
+          "value": 142
+        },
+        "jvm.gc.pause": {
+          "count": 1070,
+          "total_time": 2.576,
+          "max": 0.01
+        },
+        "process.cpu.usage": {
+          "value": 0.022113290414238818
+        },
+        "system.cpu.usage": {
+          "value": 0.3794427710843373
+        },
+        "hikaricp.connections": {
+          "value": 20
+        },
+        "hikaricp.connections.active": {
+          "value": 10
+        },
+        "hikaricp.connections.idle": {
+          "value": 10
+        },
+        "hikaricp.connections.pending": {
+          "value": 0
+        },
+        "hikaricp.connections.timeout": {
+          "count": 0
+        },
+        "http.server.requests": {
+          "count": 464287,
+          "total_time": 11402.726706419999,
+          "max": 0.680883625
+        }
+      },
+      "process": {
+        "rssBytes": 60358656,
+        "heapUsedBytes": 9653736
+      },
+      "external": {
+        "postgres": {
+          "activity": {
+            "connections": 21,
+            "active": 1,
+            "waiting": 20,
+            "maxActiveSeconds": 0
+          },
+          "locks": {
+            "ungrantedLocks": 0
+          },
+          "slowQueries": []
+        },
+        "redis": {
+          "stats": {
+            "total_commands_processed": 1771818,
+            "instantaneous_ops_per_sec": 47,
+            "total_net_input_bytes": 102891881,
+            "total_net_output_bytes": 29747016,
+            "rejected_connections": 0,
+            "expired_keys": 29762,
+            "evicted_keys": 0,
+            "keyspace_hits": 690986,
+            "keyspace_misses": 400571,
+            "total_error_replies": 8
+          },
+          "latencyLatest": []
+        }
+      }
+    },
+    {
+      "at": "2026-04-27T10:58:48.330Z",
+      "reason": "interval",
+      "metrics": {
+        "jvm.memory.used": {
+          "value": 312408944
+        },
+        "jvm.memory.max": {
+          "value": 5419040765
+        },
+        "jvm.threads.live": {
+          "value": 143
+        },
+        "jvm.gc.pause": {
+          "count": 1071,
+          "total_time": 2.586,
+          "max": 0.01
+        },
+        "process.cpu.usage": {
+          "value": 0.02369970872596544
+        },
+        "system.cpu.usage": {
+          "value": 0.3465881978686178
+        },
+        "hikaricp.connections": {
+          "value": 20
+        },
+        "hikaricp.connections.active": {
+          "value": 9
+        },
+        "hikaricp.connections.idle": {
+          "value": 11
+        },
+        "hikaricp.connections.pending": {
+          "value": 0
+        },
+        "hikaricp.connections.timeout": {
+          "count": 0
+        },
+        "http.server.requests": {
+          "count": 464353,
+          "total_time": 11404.621740544999,
+          "max": 1.139510333
+        }
+      },
+      "process": {
+        "rssBytes": 66469888,
+        "heapUsedBytes": 12957256
+      },
+      "external": {
+        "postgres": {
+          "activity": {
+            "connections": 21,
+            "active": 1,
+            "waiting": 20,
+            "maxActiveSeconds": 0
+          },
+          "locks": {
+            "ungrantedLocks": 0
+          },
+          "slowQueries": []
+        },
+        "redis": {
+          "stats": {
+            "total_commands_processed": 1772655,
+            "instantaneous_ops_per_sec": 181,
+            "total_net_input_bytes": 102944875,
+            "total_net_output_bytes": 29763349,
+            "rejected_connections": 0,
+            "expired_keys": 29772,
+            "evicted_keys": 0,
+            "keyspace_hits": 691195,
+            "keyspace_misses": 400727,
+            "total_error_replies": 8
+          },
+          "latencyLatest": []
+        }
+      }
+    },
+    {
+      "at": "2026-04-27T10:58:53.525Z",
+      "reason": "interval",
+      "metrics": {
+        "jvm.memory.used": {
+          "value": 339950704
+        },
+        "jvm.memory.max": {
+          "value": 5419040765
+        },
+        "jvm.threads.live": {
+          "value": 142
+        },
+        "jvm.gc.pause": {
+          "count": 1071,
+          "total_time": 2.586,
+          "max": 0.01
+        },
+        "process.cpu.usage": {
+          "value": 0.01049861970293909
+        },
+        "system.cpu.usage": {
+          "value": 0.30149782573683365
+        },
+        "hikaricp.connections": {
+          "value": 20
+        },
+        "hikaricp.connections.active": {
+          "value": 8
+        },
+        "hikaricp.connections.idle": {
+          "value": 12
+        },
+        "hikaricp.connections.pending": {
+          "value": 0
+        },
+        "hikaricp.connections.timeout": {
+          "count": 0
+        },
+        "http.server.requests": {
+          "count": 464430,
+          "total_time": 11405.411969797,
+          "max": 1.139510333
+        }
+      },
+      "process": {
+        "rssBytes": 64585728,
+        "heapUsedBytes": 9406560
+      },
+      "external": {
+        "postgres": {
+          "activity": {
+            "connections": 21,
+            "active": 1,
+            "waiting": 20,
+            "maxActiveSeconds": 0
+          },
+          "locks": {
+            "ungrantedLocks": 0
+          },
+          "slowQueries": []
+        },
+        "redis": {
+          "stats": {
+            "total_commands_processed": 1773634,
+            "instantaneous_ops_per_sec": 183,
+            "total_net_input_bytes": 103006580,
+            "total_net_output_bytes": 29781000,
+            "rejected_connections": 0,
+            "expired_keys": 29801,
+            "evicted_keys": 0,
+            "keyspace_hits": 691427,
+            "keyspace_misses": 400919,
+            "total_error_replies": 8
+          },
+          "latencyLatest": []
+        }
+      }
+    },
+    {
+      "at": "2026-04-27T10:58:58.703Z",
+      "reason": "interval",
+      "metrics": {
+        "jvm.memory.used": {
+          "value": 384285328
+        },
+        "jvm.memory.max": {
+          "value": 5419040765
+        },
+        "jvm.threads.live": {
+          "value": 143
+        },
+        "jvm.gc.pause": {
+          "count": 1071,
+          "total_time": 2.586,
+          "max": 0.01
+        },
+        "process.cpu.usage": {
+          "value": 0.010889341502302472
+        },
+        "system.cpu.usage": {
+          "value": 0.30261236410838876
+        },
+        "hikaricp.connections": {
+          "value": 20
+        },
+        "hikaricp.connections.active": {
+          "value": 7
+        },
+        "hikaricp.connections.idle": {
+          "value": 13
+        },
+        "hikaricp.connections.pending": {
+          "value": 0
+        },
+        "hikaricp.connections.timeout": {
+          "count": 0
+        },
+        "http.server.requests": {
+          "count": 464503,
+          "total_time": 11406.304621968,
+          "max": 1.139510333
+        }
+      },
+      "process": {
+        "rssBytes": 66043904,
+        "heapUsedBytes": 11926400
+      },
+      "external": {
+        "postgres": {
+          "activity": {
+            "connections": 21,
+            "active": 1,
+            "waiting": 20,
+            "maxActiveSeconds": 0
+          },
+          "locks": {
+            "ungrantedLocks": 0
+          },
+          "slowQueries": []
+        },
+        "redis": {
+          "stats": {
+            "total_commands_processed": 1774273,
+            "instantaneous_ops_per_sec": 117,
+            "total_net_input_bytes": 103045213,
+            "total_net_output_bytes": 29797629,
+            "rejected_connections": 0,
+            "expired_keys": 29842,
+            "evicted_keys": 0,
+            "keyspace_hits": 691700,
+            "keyspace_misses": 400991,
+            "total_error_replies": 8
+          },
+          "latencyLatest": []
+        }
+      }
+    },
+    {
+      "at": "2026-04-27T10:59:03.868Z",
+      "reason": "interval",
+      "metrics": {
+        "jvm.memory.used": {
+          "value": 280742824
+        },
+        "jvm.memory.max": {
+          "value": 5419040765
+        },
+        "jvm.threads.live": {
+          "value": 142
+        },
+        "jvm.gc.pause": {
+          "count": 1072,
+          "total_time": 2.589,
+          "max": 0.01
+        },
+        "process.cpu.usage": {
+          "value": 0.009576941507350322
+        },
+        "system.cpu.usage": {
+          "value": 0.30725531569550396
+        },
+        "hikaricp.connections": {
+          "value": 20
+        },
+        "hikaricp.connections.active": {
+          "value": 8
+        },
+        "hikaricp.connections.idle": {
+          "value": 12
+        },
+        "hikaricp.connections.pending": {
+          "value": 0
+        },
+        "hikaricp.connections.timeout": {
+          "count": 0
+        },
+        "http.server.requests": {
+          "count": 464586,
+          "total_time": 11407.118522133,
+          "max": 1.139510333
+        }
+      },
+      "process": {
+        "rssBytes": 71024640,
+        "heapUsedBytes": 14694968
+      },
+      "external": {
+        "postgres": {
+          "activity": {
+            "connections": 21,
+            "active": 1,
+            "waiting": 20,
+            "maxActiveSeconds": 0
+          },
+          "locks": {
+            "ungrantedLocks": 0
+          },
+          "slowQueries": []
+        },
+        "redis": {
+          "stats": {
+            "total_commands_processed": 1774891,
+            "instantaneous_ops_per_sec": 114,
+            "total_net_input_bytes": 103082314,
+            "total_net_output_bytes": 29813973,
+            "rejected_connections": 0,
+            "expired_keys": 29876,
+            "evicted_keys": 0,
+            "keyspace_hits": 691976,
+            "keyspace_misses": 401057,
+            "total_error_replies": 8
+          },
+          "latencyLatest": []
+        }
+      }
+    },
+    {
+      "at": "2026-04-27T10:59:09.046Z",
+      "reason": "interval",
+      "metrics": {
+        "jvm.memory.used": {
+          "value": 339484712
+        },
+        "jvm.memory.max": {
+          "value": 5419040765
+        },
+        "jvm.threads.live": {
+          "value": 142
+        },
+        "jvm.gc.pause": {
+          "count": 1072,
+          "total_time": 2.589,
+          "max": 0.01
+        },
+        "process.cpu.usage": {
+          "value": 0.012568453043885226
+        },
+        "system.cpu.usage": {
+          "value": 0.2991896272285251
+        },
+        "hikaricp.connections": {
+          "value": 20
+        },
+        "hikaricp.connections.active": {
+          "value": 11
+        },
+        "hikaricp.connections.idle": {
+          "value": 9
+        },
+        "hikaricp.connections.pending": {
+          "value": 0
+        },
+        "hikaricp.connections.timeout": {
+          "count": 0
+        },
+        "http.server.requests": {
+          "count": 464699,
+          "total_time": 11408.238881878002,
+          "max": 1.139510333
+        }
+      },
+      "process": {
+        "rssBytes": 76365824,
+        "heapUsedBytes": 15460936
+      },
+      "external": {
+        "postgres": {
+          "activity": {
+            "connections": 21,
+            "active": 1,
+            "waiting": 20,
+            "maxActiveSeconds": 0
+          },
+          "locks": {
+            "ungrantedLocks": 0
+          },
+          "slowQueries": []
+        },
+        "redis": {
+          "stats": {
+            "total_commands_processed": 1775718,
+            "instantaneous_ops_per_sec": 161,
+            "total_net_input_bytes": 103130137,
+            "total_net_output_bytes": 29832643,
+            "rejected_connections": 0,
+            "expired_keys": 29925,
+            "evicted_keys": 0,
+            "keyspace_hits": 692336,
+            "keyspace_misses": 401161,
+            "total_error_replies": 8
+          },
+          "latencyLatest": []
+        }
+      }
+    },
+    {
+      "at": "2026-04-27T10:59:13.667Z",
+      "reason": "stop",
+      "metrics": {
+        "jvm.memory.used": {
+          "value": 381427752
+        },
+        "jvm.memory.max": {
+          "value": 5419040765
+        },
+        "jvm.threads.live": {
+          "value": 142
+        },
+        "jvm.gc.pause": {
+          "count": 1072,
+          "total_time": 2.589,
+          "max": 0.01
+        },
+        "process.cpu.usage": {
+          "value": 0.012509960809032711
+        },
+        "system.cpu.usage": {
+          "value": 0.3183799491463858
+        },
+        "hikaricp.connections": {
+          "value": 20
+        },
+        "hikaricp.connections.active": {
+          "value": 9
+        },
+        "hikaricp.connections.idle": {
+          "value": 11
+        },
+        "hikaricp.connections.pending": {
+          "value": 0
+        },
+        "hikaricp.connections.timeout": {
+          "count": 0
+        },
+        "http.server.requests": {
+          "count": 464806,
+          "total_time": 11409.266916579001,
+          "max": 1.139510333
+        }
+      },
+      "process": {
+        "rssBytes": 79970304,
+        "heapUsedBytes": 15424784
+      },
+      "external": {
+        "postgres": {
+          "activity": {
+            "connections": 21,
+            "active": 1,
+            "waiting": 20,
+            "maxActiveSeconds": 0
+          },
+          "locks": {
+            "ungrantedLocks": 0
+          },
+          "slowQueries": []
+        },
+        "redis": {
+          "stats": {
+            "total_commands_processed": 1776426,
+            "instantaneous_ops_per_sec": 154,
+            "total_net_input_bytes": 103171002,
+            "total_net_output_bytes": 29848753,
+            "rejected_connections": 0,
+            "expired_keys": 29971,
+            "evicted_keys": 0,
+            "keyspace_hits": 692644,
+            "keyspace_misses": 401251,
+            "total_error_replies": 8
+          },
+          "latencyLatest": []
+        }
+      }
+    }
+  ],
+  "fixture": {
+    "stores": 1,
+    "tables": 30,
+    "customers": 500
+  },
+  "finishedAt": "2026-04-27T10:59:13.818Z",
+  "assessment": {
+    "passedMinimumGate": true,
+    "failures": [],
+    "firstLikelyBoundary": null,
+    "sampleCount": 7
+  }
+}

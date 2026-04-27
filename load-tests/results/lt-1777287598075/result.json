@@ -1,0 +1,198 @@
+{
+  "runId": "lt-1777287598075",
+  "baseUrl": "http://localhost:8080",
+  "startedAt": "2026-04-27T10:59:58.075Z",
+  "environment": {
+    "scenario": "d",
+    "storeCount": 1,
+    "tablesPerStore": 30,
+    "customersPerStore": 500,
+    "stepSeconds": 60,
+    "customerSteps": "50",
+    "burstOrders": "30,60,100",
+    "sameTableCommits": "5,10,20",
+    "metricIntervalMs": 5000,
+    "progressIntervalMs": 5000,
+    "postgresCollector": "docker",
+    "postgresContainer": "postgres",
+    "postgresDb": "ournight_local",
+    "redisCollector": "docker",
+    "redisContainer": "redis"
+  },
+  "notes": [
+    "call request API is currently commented out in the backend, so call RPS is not exercised."
+  ],
+  "scenarios": {},
+  "samples": [
+    {
+      "at": "2026-04-27T10:59:58.081Z",
+      "reason": "interval",
+      "metrics": {
+        "jvm.memory.used": {
+          "value": 397614872
+        },
+        "jvm.memory.max": {
+          "value": 5419040765
+        },
+        "jvm.threads.live": {
+          "value": 142
+        },
+        "jvm.gc.pause": {
+          "count": 1073,
+          "total_time": 2.601,
+          "max": 0.012
+        },
+        "process.cpu.usage": {
+          "value": 0.006003517140673035
+        },
+        "system.cpu.usage": {
+          "value": 0.29956644989161246
+        },
+        "hikaricp.connections": {
+          "value": 20
+        },
+        "hikaricp.connections.active": {
+          "value": 11
+        },
+        "hikaricp.connections.idle": {
+          "value": 9
+        },
+        "hikaricp.connections.pending": {
+          "value": 0
+        },
+        "hikaricp.connections.timeout": {
+          "count": 0
+        },
+        "http.server.requests": {
+          "count": 464873,
+          "total_time": 11412.296807620001,
+          "max": 1.139510333
+        }
+      },
+      "process": {
+        "rssBytes": 59965440,
+        "heapUsedBytes": 9659040
+      },
+      "external": {
+        "postgres": {
+          "activity": {
+            "connections": 21,
+            "active": 1,
+            "waiting": 20,
+            "maxActiveSeconds": 0
+          },
+          "locks": {
+            "ungrantedLocks": 0
+          },
+          "slowQueries": []
+        },
+        "redis": {
+          "stats": {
+            "total_commands_processed": 1779009,
+            "instantaneous_ops_per_sec": 61,
+            "total_net_input_bytes": 103351014,
+            "total_net_output_bytes": 29952776,
+            "rejected_connections": 0,
+            "expired_keys": 30014,
+            "evicted_keys": 0,
+            "keyspace_hits": 693890,
+            "keyspace_misses": 401289,
+            "total_error_replies": 8
+          },
+          "latencyLatest": []
+        }
+      }
+    },
+    {
+      "at": "2026-04-27T10:59:59.048Z",
+      "reason": "stop",
+      "metrics": {
+        "jvm.memory.used": {
+          "value": 341918200
+        },
+        "jvm.memory.max": {
+          "value": 5419040765
+        },
+        "jvm.threads.live": {
+          "value": 142
+        },
+        "jvm.gc.pause": {
+          "count": 1074,
+          "total_time": 2.609,
+          "max": 0.012
+        },
+        "process.cpu.usage": {
+          "value": 0.059420168551258375
+        },
+        "system.cpu.usage": {
+          "value": 0.45128676470588236
+        },
+        "hikaricp.connections": {
+          "value": 20
+        },
+        "hikaricp.connections.active": {
+          "value": 11
+        },
+        "hikaricp.connections.idle": {
+          "value": 9
+        },
+        "hikaricp.connections.pending": {
+          "value": 0
+        },
+        "hikaricp.connections.timeout": {
+          "count": 0
+        },
+        "http.server.requests": {
+          "count": 464889,
+          "total_time": 11413.586582661,
+          "max": 1.139510333
+        }
+      },
+      "process": {
+        "rssBytes": 73203712,
+        "heapUsedBytes": 10283184
+      },
+      "external": {
+        "postgres": {
+          "activity": {
+            "connections": 21,
+            "active": 1,
+            "waiting": 20,
+            "maxActiveSeconds": 0
+          },
+          "locks": {
+            "ungrantedLocks": 0
+          },
+          "slowQueries": []
+        },
+        "redis": {
+          "stats": {
+            "total_commands_processed": 1779045,
+            "instantaneous_ops_per_sec": 49,
+            "total_net_input_bytes": 103353340,
+            "total_net_output_bytes": 29955859,
+            "rejected_connections": 0,
+            "expired_keys": 30014,
+            "evicted_keys": 0,
+            "keyspace_hits": 693906,
+            "keyspace_misses": 401289,
+            "total_error_replies": 8
+          },
+          "latencyLatest": []
+        }
+      }
+    }
+  ],
+  "fixture": {
+    "stores": 1,
+    "tables": 30,
+    "customers": 500
+  },
+  "finishedAt": "2026-04-27T10:59:59.224Z",
+  "assessment": {
+    "passedMinimumGate": true,
+    "failures": [],
+    "firstLikelyBoundary": null,
+    "sampleCount": 2
+  }
+}
