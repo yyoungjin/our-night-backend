@@ -6,6 +6,7 @@ import jakarta.persistence.LockModeType
 import org.springframework.data.jpa.repository.EntityGraph
 import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Lock
+import org.springframework.data.jpa.repository.Modifying
 import org.springframework.data.jpa.repository.Query
 import org.springframework.data.repository.query.Param
 import org.springframework.stereotype.Repository
@@ -29,5 +30,7 @@ interface StoreTableRepository : JpaRepository<StoreTable, UUID> {
 	fun findByStoreIdAndZoneIdOrderByTableNumberAsc(storeId: UUID, zoneId: UUID): List<StoreTable>
 
 	fun findByQrLinkIn(qrLinks: List<String>): List<StoreTable>
-}
 
+	@Modifying(clearAutomatically = true, flushAutomatically = true)
+	fun deleteAllByStoreId(storeId: UUID): Int
+}

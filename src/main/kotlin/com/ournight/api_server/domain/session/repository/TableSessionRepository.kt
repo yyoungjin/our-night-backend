@@ -3,7 +3,9 @@ package com.ournight.api_server.domain.session.repository
 import com.ournight.api_server.domain.session.model.SessionStatus
 import com.ournight.api_server.domain.session.model.TableSession
 import org.springframework.data.jpa.repository.JpaRepository
+import org.springframework.data.jpa.repository.Modifying
 import org.springframework.data.jpa.repository.Query
+import org.springframework.data.repository.query.Param
 import java.util.UUID
 
 interface TableSessionRepository : JpaRepository<TableSession, UUID> {
@@ -95,4 +97,17 @@ interface TableSessionRepository : JpaRepository<TableSession, UUID> {
           and ts.status = 'ACTIVE'
     """)
     fun findActiveSessionsByTableIds(tableIds: List<UUID>): List<TableSession>
+
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query(
+        """
+        delete from TableSession ts
+        where ts.id in (
+            select ts2.id
+            from TableSession ts2
+            where ts2.table.store.id = :storeId
+        )
+        """
+    )
+    fun deleteAllByStoreId(@Param("storeId") storeId: UUID): Int
 }

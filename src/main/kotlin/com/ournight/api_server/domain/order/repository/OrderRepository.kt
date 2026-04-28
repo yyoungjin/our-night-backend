@@ -20,6 +20,7 @@ import org.springframework.data.domain.Page
 import org.springframework.data.domain.Pageable
 import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Lock
+import org.springframework.data.jpa.repository.Modifying
 import org.springframework.data.jpa.repository.Query
 import org.springframework.data.repository.query.Param
 import org.springframework.stereotype.Repository
@@ -117,6 +118,19 @@ interface OrderRepository : JpaRepository<Order, UUID>, OrderRepositoryCustom {
     fun findWithItemsBySessionId(sessionId: UUID): List<Order>
 
     fun existsOpenOrderBySessionId(sessionId: UUID): Boolean
+
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query(
+        """
+        delete from Order o
+        where o.id in (
+            select o2.id
+            from Order o2
+            where o2.session.table.store.id = :storeId
+        )
+        """
+    )
+    fun deleteAllByStoreId(@Param("storeId") storeId: UUID): Int
 
     @Query(
         """

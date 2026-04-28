@@ -19,7 +19,6 @@ import com.ournight.api_server.domain.user.model.User
 import com.ournight.api_server.global.annotation.LoginUser
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
-import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
@@ -153,18 +152,6 @@ class HostStoreController(
         }
         val updatedId = storeService.replaceTimeSlots(user, storeId, commands)
         return ResponseEntity.ok(StoreOnboardingCreateResponse(storeId = updatedId))
-    }
-
-    @DeleteMapping("/{storeId}")
-    fun deleteStore(
-        @LoginUser user: User,
-        @PathVariable storeId: UUID
-    ): ResponseEntity<Void> {
-        return if (storeService.deleteStore(storeId)) {
-            ResponseEntity.noContent().build()
-        } else {
-            ResponseEntity.notFound().build()
-        }
     }
 
     //todo: [gui 완성 후 추가하기]  베뉴가 정의된 경우, 후보 베뉴들을 정보 표시

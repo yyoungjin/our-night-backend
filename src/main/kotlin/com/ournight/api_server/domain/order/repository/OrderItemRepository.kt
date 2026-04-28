@@ -6,6 +6,7 @@ import com.ournight.api_server.domain.order.model.OrderStatus
 import jakarta.persistence.LockModeType
 import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Lock
+import org.springframework.data.jpa.repository.Modifying
 import org.springframework.data.jpa.repository.Query
 import org.springframework.data.repository.query.Param
 import java.util.UUID
@@ -109,4 +110,17 @@ interface OrderItemRepository : JpaRepository<OrderItem, UUID> {
         @Param("orderStatus") orderStatus: OrderStatus,
         @Param("itemStatuses") itemStatuses: Collection<OrderItemStatus>
     ): List<OrderItem>
+
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query(
+        """
+        delete from OrderItem oi
+        where oi.id in (
+            select oi2.id
+            from OrderItem oi2
+            where oi2.order.session.table.store.id = :storeId
+        )
+        """
+    )
+    fun deleteAllByStoreId(@Param("storeId") storeId: UUID): Int
 }
