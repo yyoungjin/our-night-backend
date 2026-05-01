@@ -51,7 +51,7 @@ kakao:
 
 app:
   client:
-    base-url: ${APP_CLIENT_BASE_URL:http://localhost:3000}
+    base-url: ${APP_CLIENT_BASE_URL:https://ournight.co.kr}
 
 aws:
   s3:

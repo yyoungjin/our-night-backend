@@ -51,3 +51,6 @@ management:
   endpoint:
     health:
       show-details: always
+app:
+  client:
+    base-url: ${APP_CLIENT_BASE_URL:https://ournight.co.kr}

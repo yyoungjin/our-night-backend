@@ -175,6 +175,8 @@ class OrderCommandService(
                 )
             }
         }
+
+        publishTableSummary(order.table.id!!)
     }
 
     fun decreaseOrderItem(orderItemId: UUID, request: OrderItemDecreaseRequest) {

@@ -66,10 +66,73 @@ Useful suite knobs:
 
 - `MULTI_STORE_COUNTS=3,5,10,20`
 - `MULTI_CUSTOMERS_PER_STORE=250`
+- `TABLES_PER_STORE=30`
+- `ACTIVE_CUSTOMERS_PER_STORE=120`
+- `POS_CONNECTIONS_PER_STORE=4`
 - `CUSTOMER_STEPS=50,100,200,300,500`
 - `CONTINUE_ON_FAILURE=true`
 - `METRIC_INTERVAL_MS=5000`
 - `PROGRESS_INTERVAL_MS=5000`
+
+## Cloud Boundary Run
+
+Run the backend with the dedicated `loadtest` profile, not the normal production
+profile. This profile enables only the fixture API, mock load-test auth, and
+Actuator health/metrics needed by the runner.
+
+```bash
+SPRING_PROFILES_ACTIVE=loadtest \
+DB_URL=jdbc:postgresql://<rds-endpoint>:5432/ournight \
+DB_USERNAME=<user> \
+DB_PASSWORD=<password> \
+REDIS_HOST=<elasticache-endpoint> \
+REDIS_PORT=6379 \
+DB_POOL_MAX=30 \
+java -jar app.jar
+```
+
+From a separate load-generator machine, first run a small cloud smoke test:
+
+```bash
+BASE_URL=https://api.ournight.co.kr \
+POSTGRES_COLLECTOR=off \
+REDIS_COLLECTOR=off \
+STORE_COUNT=1 \
+TABLES_PER_STORE=30 \
+CUSTOMERS_PER_STORE=120 \
+ACTIVE_CUSTOMERS_PER_STORE=40 \
+POS_CONNECTIONS_PER_STORE=4 \
+STEP_SECONDS=60 \
+SCENARIO=multi \
+node load-tests/ournight-boundary-load.mjs
+```
+
+Then walk up to the festival target instead of jumping straight to 50 stores:
+
+```bash
+BASE_URL=https://api.ournight.co.kr \
+POSTGRES_COLLECTOR=off \
+REDIS_COLLECTOR=off \
+INCLUDE_SINGLE_STORE_RUNS=false \
+MULTI_STORE_COUNTS=5,10,20,30,50 \
+TABLES_PER_STORE=30 \
+MULTI_CUSTOMERS_PER_STORE=120 \
+ACTIVE_CUSTOMERS_PER_STORE=120 \
+POS_CONNECTIONS_PER_STORE=4 \
+MULTI_STEP_SECONDS=600 \
+node load-tests/run-boundary-suite.mjs
+```
+
+For the festival sizing question, treat the target as:
+
+- 50 stores.
+- 30 tables per store unless the real floor plan differs.
+- 4 active customers per table, so `120` active customers per store.
+- 3-4 POS devices per store; use `POS_CONNECTIONS_PER_STORE=4`, then repeat at `5` for headroom.
+
+Do not use a pass here as proof of production capacity unless CloudWatch/RDS and
+ElastiCache metrics are also clean. At minimum, confirm app CPU, RDS CPU,
+database connections, slow queries, Redis CPU/latency, and ALB target errors.
 
 ## External Metrics
 

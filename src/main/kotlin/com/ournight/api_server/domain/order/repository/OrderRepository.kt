@@ -20,6 +20,7 @@ import org.springframework.data.domain.Page
 import org.springframework.data.domain.Pageable
 import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Lock
+import org.springframework.data.jpa.repository.Modifying
 import org.springframework.data.jpa.repository.Query
 import org.springframework.data.repository.query.Param
 import org.springframework.stereotype.Repository
@@ -27,18 +28,18 @@ import java.time.LocalDateTime
 import java.util.UUID
 
 interface OrderRepository : JpaRepository<Order, UUID>, OrderRepositoryCustom {
-    // 홀 입금 확인 대기 조회용 (PENDING_PAYMENT)
+    // 홀 입금 확인 후보 조회용
     @Query("""
         SELECT o FROM Order o 
         JOIN FETCH o.session s
         JOIN FETCH s.table t
         WHERE t.store.id = :storeId
-          AND o.status = :status
+          AND o.status IN :statuses
         ORDER BY o.orderedAt ASC
     """)
-    fun findAllByStoreIdAndStatus(
+    fun findAllByStoreIdAndStatuses(
         @Param("storeId") storeId: UUID,
-        @Param("status") status: OrderStatus
+        @Param("statuses") statuses: Collection<OrderStatus>
     ): List<Order>
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
@@ -117,6 +118,19 @@ interface OrderRepository : JpaRepository<Order, UUID>, OrderRepositoryCustom {
     fun findWithItemsBySessionId(sessionId: UUID): List<Order>
 
     fun existsOpenOrderBySessionId(sessionId: UUID): Boolean
+
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query(
+        """
+        delete from Order o
+        where o.id in (
+            select o2.id
+            from Order o2
+            where o2.session.table.store.id = :storeId
+        )
+        """
+    )
+    fun deleteAllByStoreId(@Param("storeId") storeId: UUID): Int
 
     @Query(
         """

@@ -147,7 +147,10 @@ class OrderQueryService(
     }
 
     fun getPendingPaymentOrders(storeId: UUID): List<HallPaymentResponse> {
-        val orders = orderRepository.findAllByStoreIdAndStatus(storeId, OrderStatus.PAYMENT_REQUESTED)
+        val orders = orderRepository.findAllByStoreIdAndStatuses(
+            storeId,
+            listOf(OrderStatus.PENDING_PAYMENT, OrderStatus.PAYMENT_REQUESTED)
+        )
         return orders.map { order ->
             HallPaymentResponse(
                 orderId = order.id!!,
@@ -162,7 +165,8 @@ class OrderQueryService(
     fun getServingPendingItems(storeId: UUID): List<HallServingResponse> {
         val items = orderItemRepository.findAllServingPending(
             storeId = storeId,
-            status = OrderItemStatus.COOKED
+            orderStatus = OrderStatus.CONFIRMED,
+            itemStatuses = listOf(OrderItemStatus.READY, OrderItemStatus.COOKED)
         )
         return items.map { item ->
             HallServingResponse(

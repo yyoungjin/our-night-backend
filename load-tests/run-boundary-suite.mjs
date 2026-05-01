@@ -8,14 +8,20 @@ const SUITE_ID = process.env.SUITE_ID || `suite-${Date.now()}`;
 const BASE_OUTPUT_DIR = process.env.OUTPUT_DIR || join("load-tests", "results", SUITE_ID);
 const BASE_URL = process.env.BASE_URL || "http://localhost:8080";
 const STEP_SECONDS = process.env.STEP_SECONDS || "600";
+const TABLES_PER_STORE = process.env.TABLES_PER_STORE || "30";
+const POS_CONNECTIONS_PER_STORE = process.env.POS_CONNECTIONS_PER_STORE || "5";
+const ACTIVE_CUSTOMERS_PER_STORE = process.env.ACTIVE_CUSTOMERS_PER_STORE || "120";
+const INCLUDE_SINGLE_STORE_RUNS = process.env.INCLUDE_SINGLE_STORE_RUNS !== "false";
 
-const runs = [
+const singleStoreRuns = [
   {
     name: "single-store-a",
     env: {
       SCENARIO: "a",
       STORE_COUNT: "1",
       CUSTOMERS_PER_STORE: "500",
+      TABLES_PER_STORE,
+      POS_CONNECTIONS_PER_STORE,
       CUSTOMER_STEPS: process.env.CUSTOMER_STEPS || "50,100,200,300,500",
       STEP_SECONDS,
     },
@@ -26,6 +32,7 @@ const runs = [
       SCENARIO: "b",
       STORE_COUNT: "1",
       CUSTOMERS_PER_STORE: "200",
+      TABLES_PER_STORE,
       BURST_ORDERS: process.env.BURST_ORDERS || "30,60,100",
       STEP_SECONDS: "60",
     },
@@ -36,6 +43,7 @@ const runs = [
       SCENARIO: "c",
       STORE_COUNT: "1",
       CUSTOMERS_PER_STORE: "50",
+      TABLES_PER_STORE,
       SAME_TABLE_COMMITS: process.env.SAME_TABLE_COMMITS || "5,10,20",
       STEP_SECONDS: "30",
     },
@@ -46,18 +54,30 @@ const runs = [
       SCENARIO: "e",
       STORE_COUNT: "1",
       CUSTOMERS_PER_STORE: "250",
+      ACTIVE_CUSTOMERS_PER_STORE,
+      TABLES_PER_STORE,
+      POS_CONNECTIONS_PER_STORE,
       STEP_SECONDS: process.env.RECONNECT_STEP_SECONDS || "120",
     },
   },
-  ...parseStoreCounts(process.env.MULTI_STORE_COUNTS || "3,5,10,20").map((count) => ({
+];
+
+const multiStoreRuns = parseStoreCounts(process.env.MULTI_STORE_COUNTS || "3,5,10,20").map((count) => ({
     name: `multi-store-${count}`,
     env: {
       SCENARIO: "multi",
       STORE_COUNT: String(count),
-      CUSTOMERS_PER_STORE: process.env.MULTI_CUSTOMERS_PER_STORE || "250",
+      CUSTOMERS_PER_STORE: process.env.MULTI_CUSTOMERS_PER_STORE || ACTIVE_CUSTOMERS_PER_STORE,
+      ACTIVE_CUSTOMERS_PER_STORE,
+      TABLES_PER_STORE,
+      POS_CONNECTIONS_PER_STORE,
       STEP_SECONDS: process.env.MULTI_STEP_SECONDS || STEP_SECONDS,
     },
-  })),
+  }));
+
+const runs = [
+  ...(INCLUDE_SINGLE_STORE_RUNS ? singleStoreRuns : []),
+  ...multiStoreRuns,
 ];
 
 await mkdir(BASE_OUTPUT_DIR, { recursive: true });

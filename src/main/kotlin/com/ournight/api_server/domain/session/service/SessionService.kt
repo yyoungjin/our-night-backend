@@ -57,7 +57,12 @@ class SessionService(
             ?: throw BusinessException(ErrorCode.TABLE_STORE_MISMATCH)
 
         val existing = tableSessionRepository.findSimpleActiveSessionByTableId(tableId)
-        if (existing != null) return existing
+        if (existing != null) {
+            if (table.status != StoreTableStatus.OCCUPIED) {
+                table.status = StoreTableStatus.OCCUPIED
+            }
+            return existing
+        }
 
         table.status = StoreTableStatus.OCCUPIED
 
@@ -171,10 +176,6 @@ class SessionService(
         if (!pass.isOrderable()) {
             throw BusinessException(ErrorCode.PASS_NOT_ORDERABLE)
         }
-
-//        if (table.status == StoreTableStatus.VACANT) {
-//            table.occupy()
-//        }
 
         leaveCurrentSession(pass)
         val session = getOrCreateActiveSession(table.id!!)

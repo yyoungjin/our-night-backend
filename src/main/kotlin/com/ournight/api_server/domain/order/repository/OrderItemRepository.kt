@@ -2,9 +2,11 @@ package com.ournight.api_server.domain.order.repository
 
 import com.ournight.api_server.domain.order.domain.OrderItem
 import com.ournight.api_server.domain.order.model.OrderItemStatus
+import com.ournight.api_server.domain.order.model.OrderStatus
 import jakarta.persistence.LockModeType
 import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Lock
+import org.springframework.data.jpa.repository.Modifying
 import org.springframework.data.jpa.repository.Query
 import org.springframework.data.repository.query.Param
 import java.util.UUID
@@ -100,13 +102,25 @@ interface OrderItemRepository : JpaRepository<OrderItem, UUID> {
         join fetch s.table t
         join fetch oi.menu m
         where t.store.id = :storeId
-          and (
-                m.requiresCooking = false
-                or (m.requiresCooking = true and oi.status = :status)
-          )
+          and o.status = :orderStatus
+          and oi.status in :itemStatuses
     """)
     fun findAllServingPending(
         @Param("storeId") storeId: UUID,
-        @Param("status") status: OrderItemStatus
+        @Param("orderStatus") orderStatus: OrderStatus,
+        @Param("itemStatuses") itemStatuses: Collection<OrderItemStatus>
     ): List<OrderItem>
+
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query(
+        """
+        delete from OrderItem oi
+        where oi.id in (
+            select oi2.id
+            from OrderItem oi2
+            where oi2.order.session.table.store.id = :storeId
+        )
+        """
+    )
+    fun deleteAllByStoreId(@Param("storeId") storeId: UUID): Int
 }
