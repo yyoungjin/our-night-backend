@@ -15,6 +15,7 @@ import com.ournight.api_server.global.error.exception.BusinessException
 import org.springframework.data.repository.findByIdOrNull
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
+import java.time.Clock
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.util.UUID
@@ -25,9 +26,14 @@ class StoreTimeSlotService(
     private val storeTimeSlotRepository: StoreTimeSlotRepository,
     private val storeTableRepository: StoreTableRepository,
     private val storeRepository: StoreRepository,
+    private val clock: Clock,
 ) {
 
-    fun getActiveSlot(storeId: UUID, now: LocalDateTime = LocalDateTime.now()): StoreTimeSlot {
+    fun getActiveSlot(storeId: UUID): StoreTimeSlot {
+        return getActiveSlot(storeId, LocalDateTime.now(clock))
+    }
+
+    fun getActiveSlot(storeId: UUID, now: LocalDateTime): StoreTimeSlot {
         val slots = storeTimeSlotRepository
             .findAllByStore_IdAndStartTimeLessThanEqualAndEndTimeGreaterThan(storeId, now, now)
 
