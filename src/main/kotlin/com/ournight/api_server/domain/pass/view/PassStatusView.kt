@@ -4,6 +4,7 @@ import java.time.LocalDateTime
 import java.util.UUID
 
 data class PassStatusView(
+    val slotId: UUID,
     val hasPass: Boolean,
     /** INACTIVE / ACTIVATED / EXPIRED, pass 행이 없으면 null */
     val status: String?,

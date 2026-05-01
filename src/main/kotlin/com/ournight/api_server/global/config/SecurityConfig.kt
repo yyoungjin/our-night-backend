@@ -14,7 +14,7 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 
 @Configuration
 @EnableWebSecurity
-@Profile("!local")
+@Profile("!local & !loadtest")
 class SecurityConfig(
     private val jwtFilter: JwtFilter,
     private val mockAuthFilter: MockAuthFilter?

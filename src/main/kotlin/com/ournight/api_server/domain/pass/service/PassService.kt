@@ -30,6 +30,7 @@ class PassService(
 
         val pass = passRepository.findByUserIdAndTimeSlotId(userId, slotId)
             ?: return PassStatusView(
+                slotId = slotId,
                 hasPass = false,
                 status = null,
                 orderable = false,
@@ -39,6 +40,7 @@ class PassService(
             )
 
         return PassStatusView(
+            slotId = slotId,
             hasPass = true,
             status = pass.status.name,
             orderable = pass.isOrderable(),
@@ -109,6 +111,7 @@ class PassService(
 
     private fun toPassView(pass: Pass) = PassView(
         id = pass.id!!,
+        slotId = pass.timeSlot.id!!,
         status = pass.status.name,
         activatedAt = pass.activatedAt,
         expiredAt = pass.expiresAt

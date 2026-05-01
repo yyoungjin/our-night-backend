@@ -31,7 +31,7 @@ import java.util.UUID
 import kotlin.math.ceil
 
 @RestController
-@Profile("local")
+@Profile("local", "loadtest")
 @RequestMapping("/__load-test")
 class LoadTestFixtureController(
     private val userRepository: UserRepository,

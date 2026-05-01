@@ -5,6 +5,7 @@ import java.util.UUID
 
 data class PassView(
     val id: UUID,
+    val slotId: UUID,
     val status: String,
     val activatedAt: LocalDateTime?,
     val expiredAt: LocalDateTime?

@@ -12,6 +12,8 @@ const RUN_ID = env("RUN_ID", `lt-${Date.now()}`);
 const STORE_COUNT = intEnv("STORE_COUNT", 1);
 const TABLES_PER_STORE = intEnv("TABLES_PER_STORE", 30);
 const CUSTOMERS_PER_STORE = intEnv("CUSTOMERS_PER_STORE", 500);
+const ACTIVE_CUSTOMERS_PER_STORE = intEnv("ACTIVE_CUSTOMERS_PER_STORE", Math.min(200, CUSTOMERS_PER_STORE));
+const POS_CONNECTIONS_PER_STORE = intEnv("POS_CONNECTIONS_PER_STORE", 5);
 const STEP_SECONDS = intEnv("STEP_SECONDS", 600);
 const SCENARIO = env("SCENARIO", "all");
 const OUTPUT_DIR = env("OUTPUT_DIR", join("load-tests", "results", RUN_ID));
@@ -35,6 +37,8 @@ const results = {
     storeCount: STORE_COUNT,
     tablesPerStore: TABLES_PER_STORE,
     customersPerStore: CUSTOMERS_PER_STORE,
+    activeCustomersPerStore: ACTIVE_CUSTOMERS_PER_STORE,
+    posConnectionsPerStore: POS_CONNECTIONS_PER_STORE,
     stepSeconds: STEP_SECONDS,
     customerSteps: env("CUSTOMER_STEPS", "50,100,200,300,500"),
     burstOrders: env("BURST_ORDERS", "30,60,100"),
@@ -104,17 +108,17 @@ async function testA(store, hostUserId) {
   const steps = parseList(env("CUSTOMER_STEPS", "50,100,200,300,500"));
   const summary = [];
   for (const customers of steps) {
-    console.log(`[testA] customers=${customers} sse=5 duration=${STEP_SECONDS}s`);
+    console.log(`[testA] customers=${customers} sse=${POS_CONNECTIONS_PER_STORE} duration=${STEP_SECONDS}s`);
     const metrics = new Metrics(`testA-${customers}`);
     progress.phase(`testA customers=${customers}`, STEP_SECONDS, metrics);
-    const sse = await openSseGroup(store.storeId, hostUserId, 5, metrics);
+    const sse = await openSseGroup(store.storeId, hostUserId, POS_CONNECTIONS_PER_STORE, metrics);
     const stop = deadline(STEP_SECONDS);
     const workers = Array.from({ length: customers }, (_, i) =>
       customerLoop(store, i, stop, metrics)
     );
     await Promise.all(workers);
     await closeSseGroup(sse);
-    summary.push(metrics.snapshot({ customers, sseConnections: 5 }));
+    summary.push(metrics.snapshot({ customers, sseConnections: POS_CONNECTIONS_PER_STORE }));
     progress.phaseDone();
     await sleep(1000);
   }
@@ -183,34 +187,39 @@ async function testC(store) {
 }
 
 async function testE(store, hostUserId) {
-  console.log("[testE] reconnect storm with 200 customer loops");
+  const activeCustomers = Math.min(ACTIVE_CUSTOMERS_PER_STORE, store.customers.length);
+  console.log(`[testE] reconnect storm with ${activeCustomers} customer loops`);
   const metrics = new Metrics("testE-reconnect");
   progress.phase("testE reconnect storm", Math.min(STEP_SECONDS, 120), metrics);
-  let sse = await openSseGroup(store.storeId, hostUserId, 5, metrics);
+  let sse = await openSseGroup(store.storeId, hostUserId, POS_CONNECTIONS_PER_STORE, metrics);
   const stop = deadline(Math.min(STEP_SECONDS, 120));
-  const workers = Array.from({ length: 200 }, (_, i) => customerLoop(store, i, stop, metrics));
+  const workers = Array.from({ length: activeCustomers }, (_, i) => customerLoop(store, i, stop, metrics));
   await sleep(5000);
   await closeSseGroup(sse);
   await sleep(1000);
-  sse = await openSseGroup(store.storeId, hostUserId, 5, metrics);
+  sse = await openSseGroup(store.storeId, hostUserId, POS_CONNECTIONS_PER_STORE, metrics);
   await Promise.all(workers);
   await closeSseGroup(sse);
   progress.phaseDone();
-  return metrics.snapshot({ customers: 200, reconnects: 5 });
+  return metrics.snapshot({ customers: activeCustomers, reconnects: POS_CONNECTIONS_PER_STORE });
 }
 
 async function multiStore(fixture) {
   const metrics = new Metrics("multi-store");
-  console.log(`[multi] stores=${fixture.stores.length}, customersPerStore=200`);
+  const activeCustomers = Math.min(ACTIVE_CUSTOMERS_PER_STORE, CUSTOMERS_PER_STORE);
+  console.log(
+    `[multi] stores=${fixture.stores.length}, activeCustomersPerStore=${activeCustomers}, ` +
+    `posConnectionsPerStore=${POS_CONNECTIONS_PER_STORE}`
+  );
   progress.phase(`multi stores=${fixture.stores.length}`, Math.min(STEP_SECONDS, 180), metrics);
   const sseGroups = [];
   for (const store of fixture.stores) {
-    sseGroups.push(...await openSseGroup(store.storeId, fixture.hostUserId, 5, metrics));
+    sseGroups.push(...await openSseGroup(store.storeId, fixture.hostUserId, POS_CONNECTIONS_PER_STORE, metrics));
   }
   const stop = deadline(Math.min(STEP_SECONDS, 180));
   await Promise.all(
     fixture.stores.flatMap((store) =>
-      Array.from({ length: Math.min(200, store.customers.length) }, (_, i) =>
+      Array.from({ length: Math.min(activeCustomers, store.customers.length) }, (_, i) =>
         customerLoop(store, i, stop, metrics)
       )
     )
@@ -219,8 +228,8 @@ async function multiStore(fixture) {
   progress.phaseDone();
   return metrics.snapshot({
     stores: fixture.stores.length,
-    customers: fixture.stores.length * Math.min(200, CUSTOMERS_PER_STORE),
-    sseConnections: fixture.stores.length * 5,
+    customers: fixture.stores.length * Math.min(activeCustomers, CUSTOMERS_PER_STORE),
+    sseConnections: fixture.stores.length * POS_CONNECTIONS_PER_STORE,
   });
 }
 

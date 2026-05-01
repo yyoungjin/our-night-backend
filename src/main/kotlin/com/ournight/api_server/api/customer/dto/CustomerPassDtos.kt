@@ -15,6 +15,7 @@ data class ActivatePassRequest(
 
 /** GET .../pass — 현재 유저의 해당 슬롯 패스 상태 */
 data class CustomerPassStatusResponse(
+    val slotId: UUID,
     val hasPass: Boolean,
     val status: String?,
     val orderable: Boolean,
@@ -24,6 +25,7 @@ data class CustomerPassStatusResponse(
 )
 
 fun PassStatusView.toStatusResponse() = CustomerPassStatusResponse(
+    slotId = slotId,
     hasPass = hasPass,
     status = status,
     orderable = orderable,
@@ -35,6 +37,7 @@ fun PassStatusView.toStatusResponse() = CustomerPassStatusResponse(
 // 응답 DTO
 data class CustomerPassResponse(
     val passId: UUID,
+    val slotId: UUID,
     val status: String,
     val activatedAt: LocalDateTime?,
     val expiredAt: LocalDateTime?
@@ -43,6 +46,7 @@ data class CustomerPassResponse(
 // Mapper
 fun PassView.toResponse() = CustomerPassResponse(
     passId = this.id,
+    slotId = this.slotId,
     status = this.status,
     activatedAt = this.activatedAt,
     expiredAt = this.expiredAt
