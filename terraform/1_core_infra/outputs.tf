@@ -26,12 +26,7 @@ output "rds_endpoint" {
 output "private_subnet_a_id" { value = aws_subnet.private_a.id }
 output "private_subnet_c_id" { value = aws_subnet.private_c.id }
 
-output "test_images_cloudfront_domain" {
-  description = "테스트 이미지 CloudFront 배포 도메인 (*.cloudfront.net)"
-  value       = aws_cloudfront_distribution.test_images.domain_name
-}
-
 output "local_image_cdn_host" {
-  description = "로컬·테스트용 — API AWS_S3_BUCKET=ournight-s3-test, AWS_S3_DOMAIN=local.ournight.co.kr"
-  value       = "local.ournight.co.kr"
+  description = "로컬 이미지용 S3 호스트 — AWS_S3_DOMAIN 기본값과 동일(직접 S3, CloudFront 없음)"
+  value       = aws_s3_bucket.image_bucket_local_runtime.bucket_regional_domain_name
 }

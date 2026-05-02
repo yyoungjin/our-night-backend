@@ -16,10 +16,10 @@ class Venue (
     @Column(name = "id", columnDefinition = "UUID")
     val id: UUID? = null,
 
-    @Column(name = "latitude", nullable = false, columnDefinition = "DECIMAL(10,8)")
+    @Column(name = "latitude", nullable = false)
     var latitude: Double = 0.0,
 
-    @Column(name = "longitude", nullable = false, columnDefinition = "DECIMAL(11,8)")
+    @Column(name = "longitude", nullable = false)
     var longitude: Double = 0.0,
 
     @Column(nullable = false, length = 200)

@@ -42,6 +42,7 @@ dependencies {
 	implementation("org.jetbrains.kotlin:kotlin-reflect")
 	implementation("com.fasterxml.jackson.module:jackson-module-kotlin")
 	implementation("org.springframework.cloud:spring-cloud-starter-openfeign")
+	implementation("org.flywaydb:flyway-core")
 	implementation("io.jsonwebtoken:jjwt-api:${jjwtVersion}")
 	implementation("org.springframework.retry:spring-retry")
 	implementation("org.springframework:spring-aspects")

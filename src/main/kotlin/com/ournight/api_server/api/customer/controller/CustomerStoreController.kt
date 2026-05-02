@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.RequestHeader
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
+import org.springframework.transaction.annotation.Transactional
 import java.time.Instant
 import java.util.UUID
 
@@ -28,6 +29,7 @@ class CustomerStoreController(
 
     // 1. 주점 목록 조회 (지도나 리스트용 - 가벼운 정보)
     @GetMapping
+    @Transactional(readOnly = true)
     fun getActiveStores(): ResponseEntity<List<CustomerStoreSummaryResponse>> {
         val stores = storeService.getActiveStores() // 모든 스토어
 

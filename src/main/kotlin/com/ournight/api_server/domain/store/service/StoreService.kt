@@ -264,7 +264,7 @@ class StoreService(
 	}
 
 	fun getMyStores(user: User): List<Store> {
-		return storeRepository.findByHost(user)
+		return storeRepository.findByHostOrderByNewestFirst(user)
 			.onEach { it.initializeListViewFields() }
 	}
 

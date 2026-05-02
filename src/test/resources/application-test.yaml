@@ -17,6 +17,9 @@ spring:
         show_sql: false
     database-platform: org.hibernate.dialect.PostgreSQLDialect
 
+  flyway:
+    enabled: false
+
   data:
     redis:
       host: localhost
@@ -41,3 +44,9 @@ kakao:
 app:
   client:
     base-url: http://localhost:3000
+
+# 통합 테스트 시 실 S3 를 쓰면 로컬과 동일 버킷 권장 (Mock 이 없을 때)
+aws:
+  s3:
+    bucket: ${AWS_S3_BUCKET:ournight-s3-local-runtime}
+    domain: ${AWS_S3_DOMAIN:ournight-s3-local-runtime.s3.ap-northeast-2.amazonaws.com}
