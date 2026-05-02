@@ -6,7 +6,8 @@
 #   terraform import 'aws_s3_bucket.image_bucket_test' ournight-s3-test
 
 resource "aws_s3_bucket" "image_bucket" {
-  bucket = "ournight-s3-alpha"
+  bucket        = "ournight-s3-alpha"
+  force_destroy = true
 
   tags = {
     Project = "OurNight"
@@ -14,7 +15,8 @@ resource "aws_s3_bucket" "image_bucket" {
 }
 
 resource "aws_s3_bucket" "image_bucket_test" {
-  bucket = "ournight-s3-test"
+  bucket        = "ournight-s3-test"
+  force_destroy = true
 
   tags = {
     Project = "OurNight"
@@ -23,7 +25,8 @@ resource "aws_s3_bucket" "image_bucket_test" {
 }
 
 resource "aws_s3_bucket" "image_bucket_alpha_runtime" {
-  bucket = "ournight-s3-alpha-runtime"
+  bucket        = "ournight-s3-alpha-runtime"
+  force_destroy = true
 
   tags = {
     Project = "OurNight"
