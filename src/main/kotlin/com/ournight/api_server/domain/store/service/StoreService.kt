@@ -280,13 +280,20 @@ class StoreService(
 	}
 
 	private fun Store.initializeListViewFields() {
-		venue?.id
+		venue?.let { v ->
+			v.latitude
+			v.longitude
+		}
 		mainImageUrls.toList()
 		timeSlots.toList()
 	}
 
 	private fun Store.initializeDetailViewFields() {
-		venue?.id
+		venue?.let { v ->
+			v.address
+			v.latitude
+			v.longitude
+		}
 		mainImageUrls.toList()
 		notices.toList()
 		timeSlots.toList()

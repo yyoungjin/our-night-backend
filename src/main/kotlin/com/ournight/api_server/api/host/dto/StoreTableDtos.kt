@@ -72,7 +72,6 @@ data class StoreTableZoneUpdateRequest(
 
 data class HostStoreTableZoneResponse(
 	val id: UUID,
-	val code: String,
 	val name: String,
 	val displayOrder: Int,
 	val isActive: Boolean,
@@ -81,7 +80,6 @@ data class HostStoreTableZoneResponse(
 data class HostStoreTableZoneWithTablesResponse(
 	val zoneId: UUID?,
 	val zoneName: String,
-	val zoneCode: String?,
 	val displayOrder: Int,
 	val tables: List<HostStoreTableResponse>,
 )

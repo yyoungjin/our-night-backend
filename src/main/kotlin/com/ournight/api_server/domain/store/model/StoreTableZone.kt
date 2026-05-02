@@ -34,10 +34,6 @@ class StoreTableZone(
     @JoinColumn(name = "store_id", nullable = false, columnDefinition = "UUID")
     val store: Store,
 
-    /** 상점 내 식별용 코드(영숫자·하이픈 권장). DB NOT NULL 제약과 동기화 */
-    @Column(name = "code", nullable = false, length = 64)
-    var code: String,
-
     @Column(nullable = false, length = 100)
     var name: String,
 

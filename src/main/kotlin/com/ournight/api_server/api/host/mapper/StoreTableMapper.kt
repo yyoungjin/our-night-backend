@@ -70,7 +70,6 @@ object HostStoreTableMapper {
     fun toZoneResponse(view: StoreTableZoneView): HostStoreTableZoneResponse =
         HostStoreTableZoneResponse(
             id = view.id,
-            code = view.code,
             name = view.name,
             displayOrder = view.displayOrder,
             isActive = view.isActive,
@@ -80,7 +79,6 @@ object HostStoreTableMapper {
         HostStoreTableZoneWithTablesResponse(
             zoneId = view.zoneId,
             zoneName = view.zoneName,
-            zoneCode = view.zoneCode,
             displayOrder = view.displayOrder,
             tables = view.tables.map(::toResponse),
         )
