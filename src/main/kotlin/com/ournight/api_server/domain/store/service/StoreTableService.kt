@@ -268,6 +268,7 @@ class StoreTableService(
 			HostStoreTableZoneWithTablesResponse(
 				zoneId = zone.id,
 				zoneName = zone.name,
+				zoneCode = zone.code,
 				displayOrder = zone.displayOrder,
 				tables = zoneTables
 			)

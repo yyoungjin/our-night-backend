@@ -11,6 +11,7 @@ import com.ournight.api_server.domain.store.view.StoreTableZoneWithTablesView
 import com.ournight.api_server.domain.store.view.UpdateStoreTableZoneCommand
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
+import java.util.Locale
 import java.util.UUID
 
 @Service
@@ -36,6 +37,7 @@ class StoreTableZoneService(
             StoreTableZoneWithTablesView(
                 zoneId = zone.id,
                 zoneName = zone.name,
+                zoneCode = zone.code,
                 displayOrder = zone.displayOrder,
                 tables = grouped[zone.id].orEmpty().map {
                     StoreTableView(
@@ -61,6 +63,7 @@ class StoreTableZoneService(
             zoneViews + StoreTableZoneWithTablesView(
                 zoneId = null,
                 zoneName = "미배정",
+                zoneCode = null,
                 displayOrder = Int.MAX_VALUE,
                 tables = unassignedTables.map {
                     StoreTableView(
@@ -88,9 +91,11 @@ class StoreTableZoneService(
         val exists = storeTableZoneRepository.existsByStoreIdAndName(command.storeId, command.name)
         require(!exists) { "이미 같은 이름의 구역이 있습니다." }
 
+        val code = allocateUniqueZoneCode(command.storeId, command.name)
         val zone = storeTableZoneRepository.save(
             StoreTableZone(
                 store = store,
+                code = code,
                 name = command.name,
                 displayOrder = command.displayOrder,
                 isActive = true,
@@ -128,8 +133,30 @@ class StoreTableZoneService(
     private fun StoreTableZone.toView(): StoreTableZoneView =
         StoreTableZoneView(
             id = this.id!!,
+            code = this.code,
             name = this.name,
             displayOrder = this.displayOrder,
             isActive = this.isActive,
         )
+
+    private fun allocateUniqueZoneCode(storeId: UUID, name: String): String {
+        val base = buildZoneCodeBase(name)
+        var candidate = base
+        var n = 2
+        while (storeTableZoneRepository.existsByStoreIdAndCode(storeId, candidate)) {
+            candidate = "$base-$n"
+            n++
+        }
+        return candidate
+    }
+
+    private fun buildZoneCodeBase(name: String): String {
+        val trimmed = name.trim().ifEmpty { return "zone" }
+        val slug = trimmed.lowercase(Locale.ROOT)
+            .replace(Regex("[^a-z0-9]+"), "-")
+            .replace(Regex("-+"), "-")
+            .trim('-')
+            .take(48)
+        return slug.ifEmpty { "zone" }
+    }
 }

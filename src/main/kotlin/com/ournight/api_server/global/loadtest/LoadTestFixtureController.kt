@@ -85,6 +85,7 @@ class LoadTestFixtureController(
             val zone = tableZoneRepository.save(
                 StoreTableZone(
                     store = store,
+                    code = "hall", // TODO: 이거 뭘까요?
                     name = "홀",
                     displayOrder = 1,
                     isActive = true,
