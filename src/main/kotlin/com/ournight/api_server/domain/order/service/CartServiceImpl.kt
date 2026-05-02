@@ -7,9 +7,9 @@ import com.ournight.api_server.domain.order.model.CartSnapshot
 import com.ournight.api_server.domain.order.model.CartVersionMismatchException
 import com.ournight.api_server.domain.order.model.CommitStartResult
 import com.ournight.api_server.domain.order.model.OrderAlreadyExistsException
+import com.ournight.api_server.domain.order.model.OrderStatus
 import com.ournight.api_server.domain.order.repository.CartRedisRepository
 import com.ournight.api_server.domain.order.repository.OrderRepository
-import com.ournight.api_server.domain.store.dao.StoreTableRepository
 import org.springframework.stereotype.Service
 import java.util.UUID
 
@@ -19,6 +19,31 @@ class CartServiceImpl(
     private val orderService: OrderService,
     private val orderRepository: OrderRepository,
 ): CartService {
+    private val reorderBlockingStatuses = setOf(
+        OrderStatus.PENDING_PAYMENT,
+        OrderStatus.PAYMENT_REQUESTED,
+    )
+
+    private fun ensureReorderAllowed(tableId: UUID) {
+        val blockingOrder = orderRepository.findLatestActiveSessionOrderByTableIdAndStatuses(
+            tableId = tableId,
+            statuses = reorderBlockingStatuses,
+        )
+
+        if (blockingOrder != null) {
+            val redisMeta = cartRedisRepository.getMeta(tableId)
+            throw OrderAlreadyExistsException(
+                CartMeta(
+                    v = redisMeta.v,
+                    locked = redisMeta.locked,
+                    orderId = blockingOrder.id,
+                    orderStatus = blockingOrder.status.name,
+                ).toResponse()
+            )
+        }
+
+        cartRedisRepository.clearOrderPointer(tableId)
+    }
 
     override fun getMeta(tableId: UUID): CartMeta {
         // 현재 redis에 있는 meta정보 가져오기
@@ -35,8 +60,8 @@ class CartServiceImpl(
         menuId: UUID,
         delta: Int
     ): CartMeta {
+        ensureReorderAllowed(tableId)
         // cart 정보 redis에 쓰기 + meta 업뎃
-        println("시발시발시발 "+ delta)
         cartRedisRepository.checkRateLimit(tableId, "delta")
         return cartRedisRepository.applyDeltaAtomic(tableId, menuId, delta)
     }
@@ -47,6 +72,7 @@ class CartServiceImpl(
         seenVersion: Int,
         userId: UUID
     ): UUID {
+        ensureReorderAllowed(tableId)
         cartRedisRepository.checkRateLimit(tableId, "commit")
         val result = cartRedisRepository.commitStart(tableId, commitId, seenVersion)
 
