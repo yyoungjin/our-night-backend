@@ -30,7 +30,7 @@ spring:
   flyway:
     enabled: true
     locations: classpath:db/migration
-    baseline-on-migrate: true
+    baseline-on-migrate: false
   # 3. Redis 설정 — REDIS_HOST, REDIS_PORT (.env 등)
   data:
     redis:
