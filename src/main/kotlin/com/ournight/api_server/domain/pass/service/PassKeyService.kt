@@ -4,6 +4,8 @@ import com.ournight.api_server.domain.pass.model.PassKey
 import com.ournight.api_server.domain.pass.model.PassKeyType
 import com.ournight.api_server.domain.pass.repository.PassKeyRepository
 import com.ournight.api_server.domain.pass.view.PassKeyView
+import com.ournight.api_server.global.error.ErrorCode
+import com.ournight.api_server.global.error.exception.BusinessException
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.util.UUID
@@ -13,12 +15,34 @@ import java.util.UUID
 class PassKeyService(
     private val passKeyRepository: PassKeyRepository
 ) {
-    @Transactional
-    fun getOrCreateActivationCode(slotId: UUID): PassKeyView {
+    fun getActivationCode(slotId: UUID): PassKeyView {
         val passKey = passKeyRepository.findBySlotId(slotId)
 
         if (passKey != null) {
-            return PassKeyView(passKey.value, passKey.type.name)
+            return PassKeyView(
+                code = passKey.value,
+                type = passKey.type.name,
+                configured = true
+            )
+        }
+
+        return PassKeyView(
+            code = null,
+            type = null,
+            configured = false
+        )
+    }
+
+    @Transactional
+    fun createActivationCode(slotId: UUID): PassKeyView {
+        val passKey = passKeyRepository.findBySlotId(slotId)
+
+        if (passKey != null) {
+            return PassKeyView(
+                code = passKey.value,
+                type = passKey.type.name,
+                configured = true
+            )
         }
 
         val newKey = PassKey(
@@ -28,18 +52,26 @@ class PassKeyService(
         )
         passKeyRepository.save(newKey)
 
-        return PassKeyView(newKey.value, newKey.type.name)
+        return PassKeyView(
+            code = newKey.value,
+            type = newKey.type.name,
+            configured = true
+        )
     }
 
     @Transactional
     fun resetActivationCode(slotId: UUID): PassKeyView {
         val passKey = passKeyRepository.findBySlotId(slotId)
-            ?: throw IllegalArgumentException("해당 슬롯의 코드가 아직 생성되지 않았음")
+            ?: throw BusinessException(ErrorCode.PASS_KEY_NOT_FOUND)
 
         val newPin = generateRandomPin()
         passKey.refresh(newPin, PassKeyType.PIN)
 
-        return PassKeyView(passKey.value, passKey.type.name)
+        return PassKeyView(
+            code = passKey.value,
+            type = passKey.type.name,
+            configured = true
+        )
     }
 
     private fun generateRandomPin(): String = (1000..9999).random().toString()
