@@ -7,7 +7,9 @@ import com.ournight.api_server.domain.venue.model.Venue
 import jakarta.persistence.*
 import jakarta.persistence.AttributeConverter
 import jakarta.persistence.Converter
+import org.hibernate.annotations.CreationTimestamp
 import java.math.BigDecimal
+import java.time.LocalDateTime
 import java.util.UUID
 
 enum class StoreType(val value: String) {
@@ -92,6 +94,10 @@ class Store(
 	@CollectionTable(name = "store_notices", joinColumns = [JoinColumn(name= "store_id")])
 	@Column(name= "content")
 	var notices: MutableList<String> = mutableListOf(),
+
+	@Column(name = "created_at", nullable = true, updatable = false)
+	@CreationTimestamp
+	var createdAt: LocalDateTime? = null,
 
 //	@Column(name = "use_pos", nullable = false)
 //	var usePos: Boolean = false,

@@ -11,6 +11,7 @@ enum class ErrorCode(
 	INTERNAL_SERVER_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "COMMON_001", "서버 내부 오류가 발생했습니다."),
 	BAD_REQUEST(HttpStatus.BAD_REQUEST, "COMMON_002", ""),
 	UNAUTHORIZED(HttpStatus.UNAUTHORIZED, "COMMON_003", ""),
+	FORBIDDEN(HttpStatus.FORBIDDEN, "COMMON_004", "접근 권한이 없습니다."),
 
 
 	// 무결성

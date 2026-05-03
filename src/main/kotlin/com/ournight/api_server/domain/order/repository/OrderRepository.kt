@@ -190,6 +190,10 @@ interface OrderRepository : JpaRepository<Order, UUID>, OrderRepositoryCustom {
 interface OrderRepositoryCustom {
     fun findOrderWithDetails(orderId: UUID): Order?
     fun findByTableIdAndCommitId(tableId: UUID, commitId: UUID): Order?
+    fun findLatestActiveSessionOrderByTableIdAndStatuses(
+        tableId: UUID,
+        statuses: Collection<OrderStatus>
+    ): Order?
     fun findHallOrdersPage(
         storeId: UUID,
         status: OrderStatus,
@@ -233,6 +237,23 @@ class OrderRepositoryImpl(
                 order.commitId.eq(commitId)
             )
             .fetchOne()
+    }
+
+    override fun findLatestActiveSessionOrderByTableIdAndStatuses(
+        tableId: UUID,
+        statuses: Collection<OrderStatus>
+    ): Order? {
+        if (statuses.isEmpty()) return null
+        return queryFactory
+            .selectFrom(order)
+            .join(order.session, tableSession).fetchJoin()
+            .where(
+                tableSession.table.id.eq(tableId),
+                tableSession.status.eq(SessionStatus.ACTIVE),
+                order.status.`in`(statuses)
+            )
+            .orderBy(order.orderedAt.desc(), order.id.desc())
+            .fetchFirst()
     }
 
     override fun findHallOrdersPage(

@@ -267,6 +267,10 @@ class CartRedisRepository(
         }
     }
 
+    fun clearOrderPointer(tableId: UUID) {
+        redisTemplate.delete(orderPtrKey(tableId))
+    }
+
     private val GET_SNAPSHOT_SCRIPT: DefaultRedisScript<List<Any>> =
         DefaultRedisScript<List<Any>>().apply {
             setResultType(List::class.java as Class<List<Any>>)
@@ -545,4 +549,3 @@ class CartRedisRepository(
         """.trimIndent())
     }
 }
-

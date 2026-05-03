@@ -264,7 +264,7 @@ class StoreService(
 	}
 
 	fun getMyStores(user: User): List<Store> {
-		return storeRepository.findByHost(user)
+		return storeRepository.findByHostOrderByNewestFirst(user)
 			.onEach { it.initializeListViewFields() }
 	}
 
@@ -280,13 +280,20 @@ class StoreService(
 	}
 
 	private fun Store.initializeListViewFields() {
-		venue?.id
+		venue?.let { v ->
+			v.latitude
+			v.longitude
+		}
 		mainImageUrls.toList()
 		timeSlots.toList()
 	}
 
 	private fun Store.initializeDetailViewFields() {
-		venue?.id
+		venue?.let { v ->
+			v.address
+			v.latitude
+			v.longitude
+		}
 		mainImageUrls.toList()
 		notices.toList()
 		timeSlots.toList()

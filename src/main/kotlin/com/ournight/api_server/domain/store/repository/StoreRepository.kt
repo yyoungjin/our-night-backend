@@ -4,13 +4,22 @@ import com.ournight.api_server.domain.store.domain.QStore
 import com.ournight.api_server.domain.store.domain.Store
 import com.ournight.api_server.domain.user.model.User
 import com.querydsl.jpa.impl.JPAQueryFactory
+import org.springframework.data.jpa.repository.EntityGraph
 import org.springframework.data.jpa.repository.JpaRepository
+import org.springframework.data.jpa.repository.Query
+import org.springframework.data.repository.query.Param
 import org.springframework.stereotype.Repository
 import java.util.UUID
 
 interface StoreRepository : JpaRepository<Store, UUID>, StoreRepositoryCustom {
     @org.springframework.data.jpa.repository.EntityGraph(attributePaths = ["timeSlots", "venue"])
     fun findByHost(host: User): List<Store>
+
+    @EntityGraph(attributePaths = ["timeSlots", "venue"])
+    @Query(
+        "SELECT s FROM Store s WHERE s.host = :host ORDER BY s.createdAt DESC NULLS LAST, s.id DESC",
+    )
+    fun findByHostOrderByNewestFirst(@Param("host") host: User): List<Store>
 }
 
 interface StoreRepositoryCustom {
