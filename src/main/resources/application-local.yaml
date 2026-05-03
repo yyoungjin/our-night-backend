@@ -23,6 +23,7 @@ spring:
     properties:
       hibernate:
         format_sql: true
+        show_sql: false
     database-platform: org.hibernate.dialect.PostgreSQLDialect
 
   data:
@@ -37,9 +38,9 @@ spring:
 
 logging:
   level:
-    org.hibernate.SQL: off
-    org.hibernate.orm.jdbc.bind: off
-    com.zaxxer.hikari: off
+    org.hibernate.SQL: WARN
+    org.hibernate.orm.jdbc.bind: WARN
+    com.zaxxer.hikari: WARN
   pattern:
     console: "%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level [%X{traceId}] %logger - %msg%n"
 
