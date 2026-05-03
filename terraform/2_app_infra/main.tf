@@ -358,6 +358,22 @@ resource "aws_appautoscaling_policy" "api_cpu" {
   }
 }
 
+resource "aws_appautoscaling_policy" "api_memory" {
+  name               = "ournight-api-memory-target-tracking"
+  policy_type        = "TargetTrackingScaling"
+  resource_id        = aws_appautoscaling_target.api.resource_id
+  scalable_dimension = aws_appautoscaling_target.api.scalable_dimension
+  service_namespace  = aws_appautoscaling_target.api.service_namespace
+
+  target_tracking_scaling_policy_configuration {
+    target_value = 75
+
+    predefined_metric_specification {
+      predefined_metric_type = "ECSServiceAverageMemoryUtilization"
+    }
+  }
+}
+
 # ---------------------------------------------------
 # 4. Redis (ElastiCache) - 프라이빗에 배치
 # ---------------------------------------------------
