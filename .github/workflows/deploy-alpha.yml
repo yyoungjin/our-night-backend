@@ -86,7 +86,8 @@ jobs:
               .requiresAttributes,
               .compatibilities,
               .registeredAt,
-              .registeredBy
+              .registeredBy,
+              .deregisteredAt
             )
             | .containerDefinitions = (
               .containerDefinitions
