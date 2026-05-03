@@ -14,9 +14,9 @@ env:
   AWS_REGION: ap-northeast-2
   AWS_ACCOUNT_ID: "000000000001"
   ECR_REPO: ournight-api-server
-  EC2_INSTANCE_ID: i-01b61355cd9f05761
-  EC2_USER: ec2-user
-  CONTAINER_NAME: ournight-api
+  ECS_CLUSTER: ournight-api-cluster
+  ECS_SERVICE: ournight-api-service
+  ECS_CONTAINER_NAME: ournight-api
 
 jobs:
   deploy:
@@ -58,70 +58,66 @@ jobs:
             --push \
             .
 
-      - name: Resolve EC2 address
+      - name: Register ECS task definition
         run: |
-          read -r AVAILABILITY_ZONE PUBLIC_IP < <(
-            aws ec2 describe-instances \
+          IMAGE="${ECR_REGISTRY}/${ECR_REPO}:${IMAGE_TAG}"
+          CURRENT_TASK_DEFINITION_ARN="$(
+            aws ecs describe-services \
               --region "$AWS_REGION" \
-              --instance-ids "$EC2_INSTANCE_ID" \
-              --query 'Reservations[0].Instances[0].[Placement.AvailabilityZone,PublicIpAddress]' \
+              --cluster "$ECS_CLUSTER" \
+              --services "$ECS_SERVICE" \
+              --query 'services[0].taskDefinition' \
               --output text
-          )
+          )"
 
-          if [[ -z "$AVAILABILITY_ZONE" || -z "$PUBLIC_IP" || "$PUBLIC_IP" == "None" ]]; then
-            echo "Could not resolve EC2 availability zone or public IP." >&2
-            exit 1
-          fi
-
-          echo "EC2_AVAILABILITY_ZONE=$AVAILABILITY_ZONE" >> "$GITHUB_ENV"
-          echo "EC2_PUBLIC_IP=$PUBLIC_IP" >> "$GITHUB_ENV"
-
-      - name: Generate SSH key
-        run: |
-          ssh-keygen -t ed25519 -f /tmp/ournight-alpha-eic -N "" -C "github-actions-alpha" >/dev/null
-
-      - name: Trust EC2 host key
-        run: |
-          mkdir -p ~/.ssh
-          ssh-keyscan -H "$EC2_PUBLIC_IP" >> ~/.ssh/known_hosts
-
-      - name: Copy deploy script to EC2
-        run: |
-          aws ec2-instance-connect send-ssh-public-key \
+          aws ecs describe-task-definition \
             --region "$AWS_REGION" \
-            --instance-id "$EC2_INSTANCE_ID" \
-            --availability-zone "$EC2_AVAILABILITY_ZONE" \
-            --instance-os-user "$EC2_USER" \
-            --ssh-public-key file:///tmp/ournight-alpha-eic.pub
+            --task-definition "$CURRENT_TASK_DEFINITION_ARN" \
+            --query 'taskDefinition' \
+            > task-definition.json
 
-          scp -i /tmp/ournight-alpha-eic \
-            scripts/deploy-alpha.sh \
-            "${EC2_USER}@${EC2_PUBLIC_IP}:/tmp/deploy-alpha.sh"
+          jq \
+            --arg image "$IMAGE" \
+            --arg container "$ECS_CONTAINER_NAME" \
+            'del(
+              .taskDefinitionArn,
+              .revision,
+              .status,
+              .requiresAttributes,
+              .compatibilities,
+              .registeredAt,
+              .registeredBy
+            )
+            | .containerDefinitions = (
+              .containerDefinitions
+              | map(if .name == $container then .image = $image else . end)
+            )' \
+            task-definition.json > new-task-definition.json
 
-      - name: Login EC2 Docker to ECR
+          NEW_TASK_DEFINITION_ARN="$(
+            aws ecs register-task-definition \
+              --region "$AWS_REGION" \
+              --cli-input-json file://new-task-definition.json \
+              --query 'taskDefinition.taskDefinitionArn' \
+              --output text
+          )"
+
+          echo "NEW_TASK_DEFINITION_ARN=$NEW_TASK_DEFINITION_ARN" >> "$GITHUB_ENV"
+
+      - name: Deploy to ECS
         run: |
-          aws ec2-instance-connect send-ssh-public-key \
+          aws ecs update-service \
             --region "$AWS_REGION" \
-            --instance-id "$EC2_INSTANCE_ID" \
-            --availability-zone "$EC2_AVAILABILITY_ZONE" \
-            --instance-os-user "$EC2_USER" \
-            --ssh-public-key file:///tmp/ournight-alpha-eic.pub
+            --cluster "$ECS_CLUSTER" \
+            --service "$ECS_SERVICE" \
+            --task-definition "$NEW_TASK_DEFINITION_ARN"
 
-          aws ecr get-login-password --region "$AWS_REGION" \
-            | ssh -i /tmp/ournight-alpha-eic "${EC2_USER}@${EC2_PUBLIC_IP}" \
-                "docker login --username AWS --password-stdin ${ECR_REGISTRY}"
-
-      - name: Deploy on EC2
+      - name: Wait for ECS service
         run: |
-          aws ec2-instance-connect send-ssh-public-key \
+          aws ecs wait services-stable \
             --region "$AWS_REGION" \
-            --instance-id "$EC2_INSTANCE_ID" \
-            --availability-zone "$EC2_AVAILABILITY_ZONE" \
-            --instance-os-user "$EC2_USER" \
-            --ssh-public-key file:///tmp/ournight-alpha-eic.pub
-
-          ssh -i /tmp/ournight-alpha-eic "${EC2_USER}@${EC2_PUBLIC_IP}" \
-            "chmod +x /tmp/deploy-alpha.sh && AWS_REGION='${AWS_REGION}' AWS_ACCOUNT_ID='${AWS_ACCOUNT_ID}' ECR_REPO='${ECR_REPO}' CONTAINER_NAME='${CONTAINER_NAME}' SKIP_ECR_LOGIN=true /tmp/deploy-alpha.sh '${IMAGE_TAG}'"
+            --cluster "$ECS_CLUSTER" \
+            --services "$ECS_SERVICE"
 
       - name: Public health check
         run: |

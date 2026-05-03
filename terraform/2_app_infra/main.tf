@@ -328,6 +328,10 @@ resource "aws_ecs_service" "api" {
     aws_lb_listener.https,
     aws_iam_role_policy_attachment.ecs_task_execution_role
   ]
+
+  lifecycle {
+    ignore_changes = [task_definition]
+  }
 }
 
 resource "aws_appautoscaling_target" "api" {
