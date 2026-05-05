@@ -66,6 +66,7 @@ data class StoreDetailResponse(
 
 	val name: String,
 	val description: String,
+	val hostContact: String,
 	val mainImageUrls: List<String>? = null,
 	val venueId: UUID?,
 

@@ -115,6 +115,7 @@ class StoreService(
 			type = store.type,
 			name = store.name,
 			description = store.description,
+			hostContact = store.hostContact,
 			mainImageUrls = store.mainImageUrls.toList(),
 			venueId = store.venue?.id,
 			timeSlots = store.timeSlots

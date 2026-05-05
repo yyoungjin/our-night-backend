@@ -56,6 +56,7 @@ object HostStoreMapper {
             type = result.type,
             name = result.name,
             description = result.description,
+            hostContact = result.hostContact,
             mainImageUrls = result.mainImageUrls,
             venueId = result.venueId,
             timeSlots = result.timeSlots.map {
