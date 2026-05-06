@@ -59,6 +59,18 @@ class SseNotificationService(
         return ticket
     }
 
+    fun currentWatermark(storeId: UUID): String {
+        return try {
+            redisTemplate.opsForStream<String, String>()
+                .info(streamKey(storeId.toString()))
+                .lastGeneratedId()
+                ?.toString()
+                ?: "0-0"
+        } catch (_: Exception) {
+            "0-0"
+        }
+    }
+
     fun subscribe(
         expectedStoreId: UUID,
         ticket: String,

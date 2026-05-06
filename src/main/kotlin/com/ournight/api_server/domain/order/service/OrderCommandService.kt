@@ -472,6 +472,17 @@ class OrderCommandService(
         }
         order.cancel()
 
+        eventPublisher.publishEvent(
+            HallPaymentResolvedEvent(
+                storeId = order.store.id!!,
+                orderId = order.id!!,
+                sessionId = order.session.id!!,
+                tableId = order.table.id,
+                tableNumber = order.table.tableNumber,
+                totalAmount = order.totalAmount,
+                currentOrderStatus = order.status.name,
+            )
+        )
         publishTableSummary(order.table.id!!)
     }
 
