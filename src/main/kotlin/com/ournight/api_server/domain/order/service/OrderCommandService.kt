@@ -1,6 +1,7 @@
 package com.ournight.api_server.domain.order.service
 
 import com.ournight.api_server.api.pos.dto.OrderItemCancelRequest
+import com.ournight.api_server.api.pos.dto.CompleteServingItemResponse
 import com.ournight.api_server.api.pos.dto.OrderItemDecreaseRequest
 import com.ournight.api_server.domain.notification.event.CookingRequestedEvent
 import com.ournight.api_server.domain.notification.event.HallOrderItemCanceledEvent
@@ -531,7 +532,7 @@ class OrderCommandService(
         )
     }
 
-    fun completeServingItem(orderItemId: UUID) {
+    fun completeServingItem(orderItemId: UUID): CompleteServingItemResponse {
         val item = orderItemRepository.findByIdWithOrderAndMenu(orderItemId)
             ?: throw BusinessException(ErrorCode.ORDER_ITEM_NOT_FOUND)
 
@@ -544,7 +545,14 @@ class OrderCommandService(
             throw BusinessException(ErrorCode.INVALID_ORDER_STATUS, "이미 완료된 주문입니다.")
         }
 
-        if (item.status == OrderItemStatus.SERVED) return
+        if (item.status == OrderItemStatus.SERVED) {
+            return CompleteServingItemResponse(
+                orderId = order.id!!,
+                orderItemId = item.id!!,
+                currentItemStatus = item.status,
+                currentOrderStatus = order.status,
+            )
+        }
 
         if (item.menu.requiresCooking) {
             if (item.status != OrderItemStatus.COOKED) {
@@ -571,7 +579,15 @@ class OrderCommandService(
                 menuName = item.name,
                 currentQty = item.quantity,
                 requiresCooking = item.menu.requiresCooking,
+                currentOrderStatus = order.status.name,
             )
+        )
+
+        return CompleteServingItemResponse(
+            orderId = order.id!!,
+            orderItemId = item.id!!,
+            currentItemStatus = item.status,
+            currentOrderStatus = order.status,
         )
     }
 

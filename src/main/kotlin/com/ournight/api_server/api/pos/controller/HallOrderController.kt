@@ -2,6 +2,7 @@ package com.ournight.api_server.api.pos.controller
 
 import com.ournight.api_server.api.pos.dto.CreateHallOrderRequest
 import com.ournight.api_server.api.pos.dto.CreateHallOrderResponse
+import com.ournight.api_server.api.pos.dto.CompleteServingItemResponse
 import com.ournight.api_server.api.pos.dto.HallOrderCardDto
 import com.ournight.api_server.api.pos.dto.HallOrderItemDto
 import com.ournight.api_server.api.pos.dto.HallOrderListResponse
@@ -50,9 +51,9 @@ class HallOrderController(
     @PatchMapping("/{orderId}/items/{itemId}/serve")
     fun completeServingItem(
         @PathVariable itemId: UUID
-    ): ResponseEntity<Void> {
-        orderService.completeServingItem(itemId)
-        return ResponseEntity.ok().build()
+    ): ResponseEntity<CompleteServingItemResponse> {
+        val result = orderService.completeServingItem(itemId)
+        return ResponseEntity.ok(result)
     }
 
     // 3. 주문 취소

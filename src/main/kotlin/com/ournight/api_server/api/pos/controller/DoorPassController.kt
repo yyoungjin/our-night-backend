@@ -25,14 +25,25 @@ class DoorPassController(
     private val storeTimeSlotService: StoreTimeSlotService,
 ) {
 
-    // activation code 조회 (없으면 생성해서 반환)
+    // activation code 조회
     @GetMapping("/activation-code")
     fun getActivationCode(
         @LoginUser user: User,
         @PathVariable storeId: UUID,
         @PathVariable slotId: UUID
     ): ActivationCodeResponse {
-        val view = passKeyService.getOrCreateActivationCode(slotId)
+        val view = passKeyService.getActivationCode(slotId)
+        return view.toResponse() // Mapper 적용
+    }
+
+    // activation code 생성
+    @PostMapping("/activation-code")
+    fun createActivationCode(
+        @LoginUser user: User,
+        @PathVariable storeId: UUID,
+        @PathVariable slotId: UUID
+    ): ActivationCodeResponse {
+        val view = passKeyService.createActivationCode(slotId)
         return view.toResponse() // Mapper 적용
     }
 
