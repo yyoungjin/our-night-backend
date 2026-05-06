@@ -98,6 +98,8 @@ interface TableSessionRepository : JpaRepository<TableSession, UUID> {
     """)
     fun findActiveSessionsByTableIds(tableIds: List<UUID>): List<TableSession>
 
+    fun existsByTableId(tableId: UUID): Boolean
+
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query(
         """

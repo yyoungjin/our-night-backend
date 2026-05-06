@@ -23,6 +23,13 @@ data class CreateHallOrderResponse(
     val orderId: UUID,
 )
 
+data class CompleteServingItemResponse(
+    val orderId: UUID,
+    val orderItemId: UUID,
+    val currentItemStatus: OrderItemStatus,
+    val currentOrderStatus: OrderStatus,
+)
+
 data class OrderCancelRequest(
     val reasonType: AdjustmentReasonType,
     val clientRequestId: UUID
@@ -85,6 +92,5 @@ data class HallOrderItemDto(
     val qty: Int,
     val status: OrderItemStatus,
 )
-
 
 
