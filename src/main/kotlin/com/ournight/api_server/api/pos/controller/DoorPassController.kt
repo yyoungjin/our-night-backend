@@ -43,6 +43,7 @@ class DoorPassController(
         @PathVariable storeId: UUID,
         @PathVariable slotId: UUID
     ): ActivationCodeResponse {
+        storeTimeSlotService.getDoorStatus(user, storeId, slotId)
         val view = passKeyService.createActivationCode(slotId)
         return view.toResponse() // Mapper 적용
     }
@@ -54,6 +55,7 @@ class DoorPassController(
         @PathVariable storeId: UUID,
         @PathVariable slotId: UUID
     ): ActivationCodeResponse {
+        storeTimeSlotService.getDoorStatus(user, storeId, slotId)
         val view = passKeyService.resetActivationCode(slotId)
         return view.toResponse() // Mapper 적용
     }
