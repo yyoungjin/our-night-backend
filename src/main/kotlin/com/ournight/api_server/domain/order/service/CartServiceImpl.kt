@@ -24,18 +24,43 @@ class CartServiceImpl(
         OrderStatus.PAYMENT_REQUESTED,
     )
 
-    private fun ensureReorderAllowed(tableId: UUID) {
-        val blockingOrder = orderRepository.findLatestActiveSessionOrderByTableIdAndStatuses(
+    private fun findBlockingOrder(tableId: UUID) =
+        orderRepository.findLatestActiveSessionOrderByTableIdAndStatuses(
             tableId = tableId,
             statuses = reorderBlockingStatuses,
         )
+
+    private fun isReorderBlockingStatus(status: String?): Boolean =
+        status != null && reorderBlockingStatuses.any { it.name == status }
+
+    private fun overlayBlockingOrder(tableId: UUID, meta: CartMeta): CartMeta {
+        val blockingOrder = findBlockingOrder(tableId)
+
+        if (blockingOrder != null) {
+            return meta.copy(
+                locked = true,
+                orderId = blockingOrder.id,
+                orderStatus = blockingOrder.status.name,
+            )
+        }
+
+        if (isReorderBlockingStatus(meta.orderStatus)) {
+            cartRedisRepository.clearOrderPointer(tableId)
+            return meta.copy(orderId = null, orderStatus = null)
+        }
+
+        return meta
+    }
+
+    private fun ensureReorderAllowed(tableId: UUID) {
+        val blockingOrder = findBlockingOrder(tableId)
 
         if (blockingOrder != null) {
             val redisMeta = cartRedisRepository.getMeta(tableId)
             throw OrderAlreadyExistsException(
                 CartMeta(
                     v = redisMeta.v,
-                    locked = redisMeta.locked,
+                    locked = true,
                     orderId = blockingOrder.id,
                     orderStatus = blockingOrder.status.name,
                 ).toResponse()
@@ -47,12 +72,13 @@ class CartServiceImpl(
 
     override fun getMeta(tableId: UUID): CartMeta {
         // 현재 redis에 있는 meta정보 가져오기
-        return cartRedisRepository.getMeta(tableId)
+        return overlayBlockingOrder(tableId, cartRedisRepository.getMeta(tableId))
     }
 
     override fun getSnapshot(tableId: UUID): CartSnapshot {
         // 현재 redis에 있는 cart snapshot정보 가져오기
-        return cartRedisRepository.getSnapshotAtomic(tableId)
+        val snapshot = cartRedisRepository.getSnapshotAtomic(tableId)
+        return snapshot.copy(meta = overlayBlockingOrder(tableId, snapshot.meta))
     }
 
     override fun addDelta(
