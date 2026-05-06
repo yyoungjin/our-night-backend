@@ -329,9 +329,9 @@ resource "aws_ecs_service" "api" {
     aws_iam_role_policy_attachment.ecs_task_execution_role
   ]
 
-  lifecycle {
-    ignore_changes = [task_definition]
-  }
+  # lifecycle {
+  #   ignore_changes = [task_definition]
+  # }
 }
 
 resource "aws_appautoscaling_target" "api" {
