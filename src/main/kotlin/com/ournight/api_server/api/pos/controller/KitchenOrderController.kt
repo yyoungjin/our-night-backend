@@ -5,6 +5,7 @@ import com.ournight.api_server.api.pos.dto.KitchenOrderItemDto
 import com.ournight.api_server.api.pos.dto.KitchenOrderListResponse
 import com.ournight.api_server.domain.order.model.decodeCursor
 import com.ournight.api_server.domain.order.model.encodeCursor
+import com.ournight.api_server.domain.notification.service.SseNotificationService
 import com.ournight.api_server.domain.order.service.OrderService
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.GetMapping
@@ -22,7 +23,9 @@ import java.util.UUID
 @RequestMapping("/api/pos/{storeId}/kitchen")
 class KitchenOrderController(
     private val orderService: OrderService,
+    private val sseNotificationService: SseNotificationService,
 ) {
+    private val streamWatermarkHeader = "X-Pos-Stream-Watermark"
 
     // 조리 완료
     // 음식이 완성되어 [조리 완료] 버튼 클릭 -> 홀 스태프 서빙 목록으로 이동
@@ -43,6 +46,7 @@ class KitchenOrderController(
         @RequestParam(required = false) cursor: String?,
         @RequestParam(required = false, defaultValue = "10") limit: Int,
     ): ResponseEntity<KitchenOrderListResponse> {
+        val watermark = sseNotificationService.currentWatermark(storeId)
         val safeLimit = limit.coerceIn(1, 50)
 
         val decodedCursor = cursor?.let { decodeCursor(it) }
@@ -77,6 +81,8 @@ class KitchenOrderController(
             hasNext = result.hasNext,
         )
 
-        return ResponseEntity.ok(response)
+        return ResponseEntity.ok()
+            .header(streamWatermarkHeader, watermark)
+            .body(response)
     }
 }
