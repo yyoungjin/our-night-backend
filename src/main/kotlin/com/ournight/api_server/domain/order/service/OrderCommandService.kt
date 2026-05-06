@@ -540,6 +540,7 @@ class OrderCommandService(
                 menuName = item.name,
                 currentQty = item.quantity,
                 requiresCooking = item.menu.requiresCooking,
+                currentItemStatus = item.status.name,
                 tableOrderSequence = order.sessionOrderSequence,
                 orderedAt = order.orderedAt,
                 totalAmount = order.totalAmount,

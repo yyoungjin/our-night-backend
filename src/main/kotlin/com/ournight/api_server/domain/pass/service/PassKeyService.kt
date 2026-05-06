@@ -4,6 +4,8 @@ import com.ournight.api_server.domain.pass.model.PassKey
 import com.ournight.api_server.domain.pass.model.PassKeyType
 import com.ournight.api_server.domain.pass.repository.PassKeyRepository
 import com.ournight.api_server.domain.pass.view.PassKeyView
+import com.ournight.api_server.global.error.ErrorCode
+import com.ournight.api_server.global.error.exception.BusinessException
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.util.UUID
