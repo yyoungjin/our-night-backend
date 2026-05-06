@@ -54,6 +54,9 @@ class Store(
 	@Column(nullable = false, length = 500)
 	var description: String = "",
 
+	@Column(name = "host_contact", nullable = false, length = 50)
+	var hostContact: String = "",
+
 	@Convert(converter = StoreCategoryConverter::class)
 	@Column(name = "type", nullable = false, length = 20)
 	var type: StoreType,

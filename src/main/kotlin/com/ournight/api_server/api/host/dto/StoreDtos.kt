@@ -21,6 +21,7 @@ data class StoreOnboardingCreateRequest(
 	val type: StoreType,                   // RENTAL / FESTIVAL
 	val name: String,
 	val description: String = "",
+	val hostContact: String,
 	val timeSlots: List<StoreOpenSlotDto>, // 1개 이상
 	val mainImageUrls: List<String>? = null,
 )
@@ -65,6 +66,7 @@ data class StoreDetailResponse(
 
 	val name: String,
 	val description: String,
+	val hostContact: String,
 	val mainImageUrls: List<String>? = null,
 	val venueId: UUID?,
 

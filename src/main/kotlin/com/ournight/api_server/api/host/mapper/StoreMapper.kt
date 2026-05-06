@@ -10,6 +10,7 @@ object HostStoreMapper {
             type = dto.type,
             name = dto.name,
             description = dto.description,
+            hostContact = dto.hostContact,
             timeSlots = dto.timeSlots.map {
                 StoreTimeSlotCommand(slotId = it.slotId, startTime = it.startTime, endTime = it.endTime)
             },
@@ -55,6 +56,7 @@ object HostStoreMapper {
             type = result.type,
             name = result.name,
             description = result.description,
+            hostContact = result.hostContact,
             mainImageUrls = result.mainImageUrls,
             venueId = result.venueId,
             timeSlots = result.timeSlots.map {

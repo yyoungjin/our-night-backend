@@ -79,6 +79,7 @@ class StoreService(
 		val store = Store(
 					name = command.name,
 					description = command.description,
+					hostContact = command.hostContact,
 					type = command.type,
 					host = user,
 			mainImageUrls = (command.mainImageUrls ?: emptyList()).toMutableList(),
@@ -114,6 +115,7 @@ class StoreService(
 			type = store.type,
 			name = store.name,
 			description = store.description,
+			hostContact = store.hostContact,
 			mainImageUrls = store.mainImageUrls.toList(),
 			venueId = store.venue?.id,
 			timeSlots = store.timeSlots

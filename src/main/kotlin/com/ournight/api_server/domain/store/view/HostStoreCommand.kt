@@ -16,6 +16,7 @@ data class StoreOnboardingCreateCommand(
     val type: StoreType,
     val name: String,
     val description: String,
+    val hostContact: String,
     val timeSlots: List<StoreTimeSlotCommand>,
     val mainImageUrls: List<String>?,
 )
