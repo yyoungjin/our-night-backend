@@ -2,6 +2,7 @@ package com.ournight.api_server.api.host.controller
 
 import com.ournight.api_server.api.host.dto.*
 import com.ournight.api_server.api.host.mapper.HostStoreTableMapper
+import com.ournight.api_server.domain.notification.service.SseNotificationService
 import com.ournight.api_server.domain.store.application.StoreTableService
 import com.ournight.api_server.domain.store.service.StoreTableZoneService
 import com.ournight.api_server.domain.user.model.User
@@ -16,8 +17,10 @@ import java.util.UUID
 @RequestMapping("/api/host/stores/{storeId}")
 class HostTableController(
     private val storeTableService: StoreTableService,
-    private val storeTableZoneService: StoreTableZoneService
+    private val storeTableZoneService: StoreTableZoneService,
+    private val sseNotificationService: SseNotificationService,
 ) {
+    private val streamWatermarkHeader = "X-Pos-Stream-Watermark"
 
     @PostMapping("/table-zones")
     @CheckStoreOwner
@@ -52,8 +55,11 @@ class HostTableController(
         @LoginUser user: User,
         @PathVariable storeId: UUID
     ): ResponseEntity<List<HostStoreTableZoneWithTablesResponse>> {
+        val watermark = sseNotificationService.currentWatermark(storeId)
         val response = storeTableService.getStoreTableZonesWithTables(storeId)
-        return ResponseEntity.ok(response)
+        return ResponseEntity.ok()
+            .header(streamWatermarkHeader, watermark)
+            .body(response)
     }
 
     @GetMapping("/tables")
@@ -62,10 +68,13 @@ class HostTableController(
         @LoginUser user: User,
         @PathVariable storeId: UUID
     ): ResponseEntity<List<HostStoreTableResponse>> {
+        val watermark = sseNotificationService.currentWatermark(storeId)
         val response = storeTableService.getStoreTables(storeId)
             .map(HostStoreTableMapper::toResponse)
 
-        return ResponseEntity.ok(response)
+        return ResponseEntity.ok()
+            .header(streamWatermarkHeader, watermark)
+            .body(response)
     }
 
     @GetMapping("/table-zones/{zoneId}/tables")
@@ -75,8 +84,11 @@ class HostTableController(
         @PathVariable storeId: UUID,
         @PathVariable zoneId: UUID
     ): ResponseEntity<List<HostStoreTableResponse>> {
+        val watermark = sseNotificationService.currentWatermark(storeId)
         val response = storeTableService.getStoreTablesByZone(storeId, zoneId)
-        return ResponseEntity.ok(response)
+        return ResponseEntity.ok()
+            .header(streamWatermarkHeader, watermark)
+            .body(response)
     }
 
 

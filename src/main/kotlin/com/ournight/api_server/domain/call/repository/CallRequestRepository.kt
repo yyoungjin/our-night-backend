@@ -23,4 +23,6 @@ interface CallRequestRepository : JpaRepository<CallRequest, UUID> {
         @Param("storeId") storeId: UUID,
         @Param("status") status: CallStatus
     ): List<CallRequest>
+
+    fun existsByTableId(tableId: UUID): Boolean
 }

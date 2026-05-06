@@ -95,4 +95,6 @@ interface TableSessionRepository : JpaRepository<TableSession, UUID> {
           and ts.status = 'ACTIVE'
     """)
     fun findActiveSessionsByTableIds(tableIds: List<UUID>): List<TableSession>
+
+    fun existsByTableId(tableId: UUID): Boolean
 }

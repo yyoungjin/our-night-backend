@@ -5,6 +5,7 @@ import com.ournight.api_server.api.host.dto.StoreMenuResponse
 import com.ournight.api_server.api.pos.dto.OrderRoundResponse
 import com.ournight.api_server.api.pos.dto.StoreMenuCategoryWithMenusResult
 import com.ournight.api_server.api.pos.dto.StoreMenuResult
+import com.ournight.api_server.domain.notification.service.SseNotificationService
 import com.ournight.api_server.domain.order.service.OrderService
 import com.ournight.api_server.domain.store.application.StoreMenuService
 import org.springframework.http.ResponseEntity
@@ -19,7 +20,9 @@ import java.util.UUID
 class HallStoreOperationController(
     private val storeMenuService: StoreMenuService,
     private val orderService: OrderService,
+    private val sseNotificationService: SseNotificationService,
 ) {
+    private val streamWatermarkHeader = "X-Pos-Stream-Watermark"
 
     @GetMapping("/categories-with-menus")
     fun getCategoriesWithMenus(
@@ -34,7 +37,10 @@ class HallStoreOperationController(
         @PathVariable storeId: UUID,
         @PathVariable tableId: UUID
     ): ResponseEntity<List<OrderRoundResponse>> {
+        val watermark = sseNotificationService.currentWatermark(storeId)
         val rounds = orderService.findRoundsByTable(storeId, tableId)
-        return ResponseEntity.ok(rounds)
+        return ResponseEntity.ok()
+            .header(streamWatermarkHeader, watermark)
+            .body(rounds)
     }
 }
