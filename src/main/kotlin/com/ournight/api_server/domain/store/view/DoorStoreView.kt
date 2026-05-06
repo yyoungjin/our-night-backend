@@ -7,6 +7,7 @@ data class DoorStatusView(
 )
 
 enum class StoreCongestionLevel {
+    UNCONFIGURED,
     RELAXED,
     NORMAL,
     CROWDED

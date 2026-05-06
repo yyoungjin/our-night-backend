@@ -27,6 +27,7 @@ import com.ournight.api_server.domain.order.model.OrderItemStatus
 import com.ournight.api_server.domain.order.model.OrderStatus
 import com.ournight.api_server.domain.order.model.StatOrderItemInfo
 import com.ournight.api_server.domain.order.repository.IssueRepository
+import com.ournight.api_server.domain.order.repository.CartRedisRepository
 import com.ournight.api_server.domain.order.repository.OrderItemChangeRepository
 import com.ournight.api_server.domain.order.repository.OrderItemRepository
 import com.ournight.api_server.domain.order.repository.OrderRepository
@@ -50,6 +51,7 @@ class OrderCommandService(
     private val eventPublisher: ApplicationEventPublisher,
     private val tableSummaryEventFactory: TableSummaryEventFactory,
     private val storeTimeSlotRepository: StoreTimeSlotRepository,
+    private val cartRedisRepository: CartRedisRepository,
 ) {
 
     fun notifyPaymentComplete(orderId: UUID) {
@@ -98,6 +100,7 @@ class OrderCommandService(
         val items = orderItemRepository.findAllByOrderIdWithMenu(orderId)
 
         order.confirm()
+        cartRedisRepository.clearOrderPointer(order.table.id!!)
 
         val originalSlot = storeTimeSlotRepository.findSlotAt(storeId, order.orderedAt)
             ?: throw BusinessException(ErrorCode.TIMESLOT_INVALID, "주문의 영업 슬롯을 찾을 수 없습니다.")
@@ -471,6 +474,7 @@ class OrderCommandService(
             )
         }
         order.cancel()
+        cartRedisRepository.clearOrderPointer(order.table.id!!)
 
         eventPublisher.publishEvent(
             HallPaymentResolvedEvent(

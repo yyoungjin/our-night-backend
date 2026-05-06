@@ -20,6 +20,7 @@ import org.springframework.data.domain.Page
 import org.springframework.data.domain.Pageable
 import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Lock
+import org.springframework.data.jpa.repository.Modifying
 import org.springframework.data.jpa.repository.Query
 import org.springframework.data.repository.query.Param
 import org.springframework.stereotype.Repository
@@ -118,6 +119,19 @@ interface OrderRepository : JpaRepository<Order, UUID>, OrderRepositoryCustom {
 
     fun existsOpenOrderBySessionId(sessionId: UUID): Boolean
 
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query(
+        """
+        delete from Order o
+        where o.id in (
+            select o2.id
+            from Order o2
+            where o2.session.table.store.id = :storeId
+        )
+        """
+    )
+    fun deleteAllByStoreId(@Param("storeId") storeId: UUID): Int
+
     @Query(
         """
         SELECT new com.ournight.api_server.domain.order.view.AdminOrderSummaryView(
@@ -176,6 +190,10 @@ interface OrderRepository : JpaRepository<Order, UUID>, OrderRepositoryCustom {
 interface OrderRepositoryCustom {
     fun findOrderWithDetails(orderId: UUID): Order?
     fun findByTableIdAndCommitId(tableId: UUID, commitId: UUID): Order?
+    fun findLatestActiveSessionOrderByTableIdAndStatuses(
+        tableId: UUID,
+        statuses: Collection<OrderStatus>
+    ): Order?
     fun findHallOrdersPage(
         storeId: UUID,
         status: OrderStatus,
@@ -219,6 +237,23 @@ class OrderRepositoryImpl(
                 order.commitId.eq(commitId)
             )
             .fetchOne()
+    }
+
+    override fun findLatestActiveSessionOrderByTableIdAndStatuses(
+        tableId: UUID,
+        statuses: Collection<OrderStatus>
+    ): Order? {
+        if (statuses.isEmpty()) return null
+        return queryFactory
+            .selectFrom(order)
+            .join(order.session, tableSession).fetchJoin()
+            .where(
+                tableSession.table.id.eq(tableId),
+                tableSession.status.eq(SessionStatus.ACTIVE),
+                order.status.`in`(statuses)
+            )
+            .orderBy(order.orderedAt.desc(), order.id.desc())
+            .fetchFirst()
     }
 
     override fun findHallOrdersPage(

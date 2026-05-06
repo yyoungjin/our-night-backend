@@ -40,7 +40,7 @@ class PassKeyService(
     @Transactional
     fun resetActivationCode(slotId: UUID): PassKeyView {
         val passKey = passKeyRepository.findBySlotId(slotId)
-            ?: throw IllegalArgumentException("해당 슬롯의 코드가 아직 생성되지 않았음")
+            ?: throw BusinessException(ErrorCode.PASS_KEY_NOT_FOUND)
 
         val newPin = generateRandomPin()
         passKey.refresh(newPin, PassKeyType.PIN)

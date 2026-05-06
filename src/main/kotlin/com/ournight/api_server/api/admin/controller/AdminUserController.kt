@@ -7,11 +7,15 @@ import com.ournight.api_server.domain.user.repository.UserRepository
 import com.ournight.api_server.global.annotation.LoginUser
 import com.ournight.api_server.global.error.ErrorCode
 import com.ournight.api_server.global.error.exception.BusinessException
+import org.springframework.data.repository.findByIdOrNull
 import org.springframework.http.ResponseEntity
 import org.springframework.security.access.prepost.PreAuthorize
 import org.springframework.web.bind.annotation.GetMapping
+import org.springframework.web.bind.annotation.PatchMapping
+import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
+import java.util.UUID
 
 @RestController
 @RequestMapping("/api/admin/users")
@@ -62,5 +66,26 @@ class AdminUserController(
                 )
             }
         return ResponseEntity.ok(list)
+    }
+
+    @PatchMapping("/{userId}/admin")
+    @PreAuthorize("hasRole('ADMIN')")
+    fun promoteToAdmin(
+        @PathVariable userId: UUID,
+    ): ResponseEntity<AdminUserResponse> {
+        val user = userRepository.findByIdOrNull(userId)
+            ?: throw BusinessException(ErrorCode.USER_NOT_FOUND)
+
+        user.role = UserRole.ADMIN
+        val saved = userRepository.save(user)
+
+        return ResponseEntity.ok(
+            AdminUserResponse(
+                userId = saved.id!!,
+                kakaoId = saved.kakaoId,
+                nickname = saved.nickname,
+                role = saved.role.name,
+            ),
+        )
     }
 }

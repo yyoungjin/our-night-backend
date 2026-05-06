@@ -15,10 +15,15 @@ import java.util.UUID
 
 
 @Component
-@Profile("local")
+@Profile("local", "loadtest")
 class MockAuthFilter(
     private val userRepository: UserRepository
 ) : OncePerRequestFilter() {
+
+    override fun shouldNotFilter(request: HttpServletRequest): Boolean {
+        val uri = request.requestURI
+        return uri.startsWith("/__load-test") || uri.startsWith("/actuator")
+    }
 
     override fun doFilterInternal(
         request: HttpServletRequest,

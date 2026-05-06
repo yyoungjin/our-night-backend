@@ -2,11 +2,21 @@ package com.ournight.api_server.domain.store.application
 
 import com.ournight.api_server.domain.call.model.CallOption
 import com.ournight.api_server.domain.call.repository.CallOptionRepository
+import com.ournight.api_server.domain.call.repository.CallRequestRepository
+import com.ournight.api_server.domain.order.repository.IssueRepository
+import com.ournight.api_server.domain.order.repository.MenuSalesSummaryRepository
+import com.ournight.api_server.domain.order.repository.OrderItemChangeRepository
+import com.ournight.api_server.domain.order.repository.OrderItemRepository
+import com.ournight.api_server.domain.order.repository.OrderRepository
+import com.ournight.api_server.domain.order.repository.StoreSalesSummaryRepository
 import com.ournight.api_server.domain.store.dao.StoreRepository
+import com.ournight.api_server.domain.store.dao.StoreMenuRepository
+import com.ournight.api_server.domain.store.dao.StoreTableRepository
 import com.ournight.api_server.domain.store.domain.Store
 import com.ournight.api_server.domain.store.model.StoreTimeSlot
 import com.ournight.api_server.domain.store.model.StoreMenuCategory
 import com.ournight.api_server.domain.store.repository.StoreMenuCategoryRepository
+import com.ournight.api_server.domain.store.repository.StoreTableZoneRepository
 import com.ournight.api_server.domain.store.view.StoreBasicUpdateCommand
 import com.ournight.api_server.domain.store.view.StoreDetailResult
 import com.ournight.api_server.domain.store.view.StoreOnboardingCreateCommand
@@ -17,6 +27,8 @@ import com.ournight.api_server.domain.store.view.StoreTimeSlotCommand
 import com.ournight.api_server.domain.store.view.StoreTimeSlotResult
 import com.ournight.api_server.domain.pass.repository.PassKeyRepository
 import com.ournight.api_server.domain.pass.repository.PassRepository
+import com.ournight.api_server.domain.session.repository.SessionParticipantRepository
+import com.ournight.api_server.domain.session.repository.TableSessionRepository
 import com.ournight.api_server.domain.user.model.User
 import com.ournight.api_server.domain.venue.model.Venue
 import com.ournight.api_server.domain.venue.service.VenueService
@@ -36,6 +48,18 @@ class StoreService(
 	private val passRepository: PassRepository,
 	private val passKeyRepository: PassKeyRepository,
 	private val callOptionRepository: CallOptionRepository,
+	private val callRequestRepository: CallRequestRepository,
+	private val sessionParticipantRepository: SessionParticipantRepository,
+	private val tableSessionRepository: TableSessionRepository,
+	private val orderRepository: OrderRepository,
+	private val orderItemRepository: OrderItemRepository,
+	private val orderItemChangeRepository: OrderItemChangeRepository,
+	private val issueRepository: IssueRepository,
+	private val storeSalesSummaryRepository: StoreSalesSummaryRepository,
+	private val menuSalesSummaryRepository: MenuSalesSummaryRepository,
+	private val storeMenuRepository: StoreMenuRepository,
+	private val storeTableRepository: StoreTableRepository,
+	private val storeTableZoneRepository: StoreTableZoneRepository,
 ) {
 
 	@Transactional
@@ -55,6 +79,7 @@ class StoreService(
 		val store = Store(
 					name = command.name,
 					description = command.description,
+					hostContact = command.hostContact,
 					type = command.type,
 					host = user,
 			mainImageUrls = (command.mainImageUrls ?: emptyList()).toMutableList(),
@@ -90,6 +115,7 @@ class StoreService(
 			type = store.type,
 			name = store.name,
 			description = store.description,
+			hostContact = store.hostContact,
 			mainImageUrls = store.mainImageUrls.toList(),
 			venueId = store.venue?.id,
 			timeSlots = store.timeSlots
@@ -240,7 +266,7 @@ class StoreService(
 	}
 
 	fun getMyStores(user: User): List<Store> {
-		return storeRepository.findByHost(user)
+		return storeRepository.findByHostOrderByNewestFirst(user)
 			.onEach { it.initializeListViewFields() }
 	}
 
@@ -256,26 +282,48 @@ class StoreService(
 	}
 
 	private fun Store.initializeListViewFields() {
-		venue?.id
+		venue?.let { v ->
+			v.latitude
+			v.longitude
+		}
 		mainImageUrls.toList()
 		timeSlots.toList()
 	}
 
 	private fun Store.initializeDetailViewFields() {
-		venue?.id
+		venue?.let { v ->
+			v.address
+			v.latitude
+			v.longitude
+		}
 		mainImageUrls.toList()
 		notices.toList()
 		timeSlots.toList()
 	}
 
 	@Transactional
-	fun deleteStore(storeId: UUID): Boolean {
-		return if (storeRepository.existsById(storeId)) {
-			storeRepository.deleteById(storeId)
-			true
-		} else {
-			false
+	fun hardDeleteStore(storeId: UUID) {
+		val store = storeRepository.findById(storeId).orElseThrow {
+			BusinessException(ErrorCode.STORE_NOT_FOUND)
 		}
+
+		orderItemChangeRepository.deleteAllByStoreId(storeId)
+		issueRepository.deleteAllByStoreId(storeId)
+		storeSalesSummaryRepository.deleteAllByStoreId(storeId)
+		menuSalesSummaryRepository.deleteAllByStoreId(storeId)
+		callRequestRepository.deleteAllByStoreId(storeId)
+		sessionParticipantRepository.deleteAllByStoreId(storeId)
+		orderItemRepository.deleteAllByStoreId(storeId)
+		orderRepository.deleteAllByStoreId(storeId)
+		tableSessionRepository.deleteAllByStoreId(storeId)
+		passRepository.deleteAllByStoreId(storeId)
+		passKeyRepository.deleteAllByStoreId(storeId)
+		storeMenuRepository.deleteAll(storeMenuRepository.findAllByStoreId(storeId))
+		storeMenuCategoryRepository.deleteAll(storeMenuCategoryRepository.findAllByStoreIdOrderBySequenceAsc(storeId))
+		callOptionRepository.deleteAll(callOptionRepository.findAllByStoreId(storeId))
+		storeTableRepository.deleteAllByStoreId(storeId)
+		storeTableZoneRepository.deleteAll(storeTableZoneRepository.findByStoreIdOrderByDisplayOrderAsc(storeId))
+		storeRepository.delete(store)
 	}
 
 	@Transactional

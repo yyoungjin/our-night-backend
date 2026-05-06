@@ -15,6 +15,7 @@ import com.ournight.api_server.global.error.exception.BusinessException
 import org.springframework.data.repository.findByIdOrNull
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
+import java.time.Clock
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.util.UUID
@@ -25,9 +26,14 @@ class StoreTimeSlotService(
     private val storeTimeSlotRepository: StoreTimeSlotRepository,
     private val storeTableRepository: StoreTableRepository,
     private val storeRepository: StoreRepository,
+    private val clock: Clock,
 ) {
 
-    fun getActiveSlot(storeId: UUID, now: LocalDateTime = LocalDateTime.now()): StoreTimeSlot {
+    fun getActiveSlot(storeId: UUID): StoreTimeSlot {
+        return getActiveSlot(storeId, LocalDateTime.now(clock))
+    }
+
+    fun getActiveSlot(storeId: UUID, now: LocalDateTime): StoreTimeSlot {
         val slots = storeTimeSlotRepository
             .findAllByStore_IdAndStartTimeLessThanEqualAndEndTimeGreaterThan(storeId, now, now)
 
@@ -39,32 +45,9 @@ class StoreTimeSlotService(
     }
 
     fun getDoorStatus(user: User, storeId: UUID, slotId: UUID): DoorStatusView {
-        val slot = storeTimeSlotRepository.findByIdAndStore_Id(slotId, storeId)
-            ?: throw BusinessException(ErrorCode.ACTIVE_TIME_SLOT_NOT_FOUND)
+        val slot = validateDoorSlotAccess(user, storeId, slotId)
 
-        if (slot.store.host.id != user.id) {
-            throw BusinessException(ErrorCode.INCORRECT_HOST_FORBIDDEN)
-        }
-
-        val totalTableCount = storeTableRepository.countByStoreId(storeId).toInt()
-        if (totalTableCount == 0) {
-            throw BusinessException(ErrorCode.TABLE_NOT_FOUND)
-        }
-
-        val remainingTableCount = storeTableRepository
-            .countByStoreIdAndStatus(storeId, StoreTableStatus.VACANT)
-            .toInt()
-
-        val congestion = calculateCongestion(
-            totalTableCount = totalTableCount,
-            remainingTableCount = remainingTableCount
-        )
-
-        return DoorStatusView(
-            congestion = congestion,
-            remainingTableCount = remainingTableCount,
-            waitingEnabled = slot.hasWaiting
-        )
+        return buildDoorStatus(storeId, slot)
     }
 
     fun getAllSlots(storeId: UUID): StoreTimeSlotsResponse {
@@ -107,6 +90,14 @@ class StoreTimeSlotService(
     @Transactional
     fun updateWaitingStatus(user: User, storeId: UUID, slotId: UUID, waitingEnabled: Boolean): DoorStatusView {
 
+        val slot = validateDoorSlotAccess(user, storeId, slotId)
+
+        slot.hasWaiting = waitingEnabled
+
+        return buildDoorStatus(storeId, slot)
+    }
+
+    fun validateDoorSlotAccess(user: User, storeId: UUID, slotId: UUID): StoreTimeSlot {
         val slot = storeTimeSlotRepository.findByIdAndStore_Id(slotId, storeId)
             ?: throw BusinessException(ErrorCode.ACTIVE_TIME_SLOT_NOT_FOUND)
 
@@ -114,11 +105,18 @@ class StoreTimeSlotService(
             throw BusinessException(ErrorCode.INCORRECT_HOST_FORBIDDEN)
         }
 
-        slot.hasWaiting = waitingEnabled
+        return slot
+    }
 
+    private fun buildDoorStatus(storeId: UUID, slot: StoreTimeSlot): DoorStatusView {
         val totalTableCount = storeTableRepository.countByStoreId(storeId).toInt()
+
         if (totalTableCount == 0) {
-            throw BusinessException(ErrorCode.TABLE_NOT_FOUND)
+            return DoorStatusView(
+                congestion = StoreCongestionLevel.UNCONFIGURED,
+                remainingTableCount = 0,
+                waitingEnabled = slot.hasWaiting
+            )
         }
 
         val remainingTableCount = storeTableRepository
@@ -141,10 +139,6 @@ class StoreTimeSlotService(
         totalTableCount: Int,
         remainingTableCount: Int
     ): StoreCongestionLevel {
-        if (totalTableCount <= 0) {
-            throw BusinessException(ErrorCode.TABLE_NOT_FOUND)
-        }
-
         val vacantRatio = remainingTableCount.toDouble() / totalTableCount.toDouble()
 
         return when {

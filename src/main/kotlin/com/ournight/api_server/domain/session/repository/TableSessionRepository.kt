@@ -97,4 +97,17 @@ interface TableSessionRepository : JpaRepository<TableSession, UUID> {
     fun findActiveSessionsByTableIds(tableIds: List<UUID>): List<TableSession>
 
     fun existsByTableId(tableId: UUID): Boolean
+
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query(
+        """
+        delete from TableSession ts
+        where ts.id in (
+            select ts2.id
+            from TableSession ts2
+            where ts2.table.store.id = :storeId
+        )
+        """
+    )
+    fun deleteAllByStoreId(@Param("storeId") storeId: UUID): Int
 }

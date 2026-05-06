@@ -15,6 +15,7 @@ data class StoreDetailResult(
 
     val name: String,
     val description: String,
+    val hostContact: String,
     val mainImageUrls: List<String>,
     val venueId: UUID?,
 

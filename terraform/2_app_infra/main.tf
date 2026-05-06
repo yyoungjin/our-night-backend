@@ -4,7 +4,10 @@ provider "aws" {
   region = "ap-northeast-2"
 }
 
-# ⭐️ 1_core_infra에서 만든 땅(VPC)과 방(Subnet) 정보 가져오기
+data "aws_caller_identity" "current" {}
+data "aws_region" "current" {}
+
+# 1_core_infra에서 만든 VPC, Subnet, RDS 정보를 가져온다.
 data "terraform_remote_state" "core" {
   backend = "local"
   config = {
@@ -18,12 +21,41 @@ locals {
   public_c  = data.terraform_remote_state.core.outputs.public_subnet_c_id
   private_a = data.terraform_remote_state.core.outputs.private_subnet_a_id
   private_c = data.terraform_remote_state.core.outputs.private_subnet_c_id
+
+  api_container_name = "ournight-api"
+  ecr_image          = "${data.aws_caller_identity.current.account_id}.dkr.ecr.${data.aws_region.current.region}.amazonaws.com/ournight-api-server:${var.ecr_image_tag}"
+
+  app_environment = [
+    { name = "SPRING_PROFILES_ACTIVE", value = var.spring_profile },
+    { name = "APP_CLIENT_BASE_URL", value = var.app_client_base_url },
+    { name = "AWS_REGION", value = data.aws_region.current.region },
+    { name = "AWS_S3_BUCKET", value = var.aws_s3_bucket },
+    { name = "AWS_S3_DOMAIN", value = var.aws_s3_domain },
+    { name = "REDIS_HOST", value = aws_elasticache_cluster.redis.cache_nodes[0].address },
+    { name = "REDIS_PORT", value = tostring(aws_elasticache_cluster.redis.port) }
+  ]
+
+  app_secret_names = [
+    "DB_URL",
+    "DB_USERNAME",
+    "DB_PASSWORD",
+    "JWT_SECRET",
+    "KAKAO_CLIENT_ID",
+    "KAKAO_CLIENT_SECRET",
+    "KAKAO_REDIRECT_URI"
+  ]
+
+  app_secrets = [
+    for name in local.app_secret_names : {
+      name      = name
+      valueFrom = "arn:aws:ssm:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:parameter${var.ssm_parameter_prefix}/${name}"
+    }
+  ]
 }
 
 # ---------------------------------------------------
-# 1. 보안 그룹 (Security Groups)
+# 1. 보안 그룹
 # ---------------------------------------------------
-# ALB: 전 세계 누구나 80, 443 포트로 접근 가능
 resource "aws_security_group" "alb_sg" {
   name   = "ournight-alb-sg"
   vpc_id = local.vpc_id
@@ -34,12 +66,14 @@ resource "aws_security_group" "alb_sg" {
     protocol    = "tcp"
     cidr_blocks = ["0.0.0.0/0"]
   }
+
   ingress {
     from_port   = 443
     to_port     = 443
     protocol    = "tcp"
     cidr_blocks = ["0.0.0.0/0"]
   }
+
   egress {
     from_port   = 0
     to_port     = 0
@@ -48,9 +82,8 @@ resource "aws_security_group" "alb_sg" {
   }
 }
 
-# EC2: 오직 ALB를 통해서만 8080 포트 접근 가능 (보안 핵심!)
-resource "aws_security_group" "ec2_sg" {
-  name   = "ournight-ec2-sg"
+resource "aws_security_group" "ecs_task_sg" {
+  name   = "ournight-ecs-task-sg"
   vpc_id = local.vpc_id
 
   ingress {
@@ -59,12 +92,7 @@ resource "aws_security_group" "ec2_sg" {
     protocol        = "tcp"
     security_groups = [aws_security_group.alb_sg.id]
   }
-  ingress {
-    from_port   = 22
-    to_port     = 22
-    protocol    = "tcp"
-    cidr_blocks = ["0.0.0.0/0"] # 테스트용 SSH 전체 개방
-  }
+
   egress {
     from_port   = 0
     to_port     = 0
@@ -73,7 +101,20 @@ resource "aws_security_group" "ec2_sg" {
   }
 }
 
-# Redis: 오직 EC2에서만 6379 포트 접근 가능
+# 기존 EC2 배포에서 쓰던 SG. ECS 전환 apply 중에는 AWS dependent object 때문에
+# 바로 삭제되지 않을 수 있어 Terraform state에 남겨둔다.
+resource "aws_security_group" "ec2_sg" {
+  name   = "ournight-ec2-sg"
+  vpc_id = local.vpc_id
+
+  egress {
+    from_port   = 0
+    to_port     = 0
+    protocol    = "-1"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
+}
+
 resource "aws_security_group" "redis_sg" {
   name   = "ournight-redis-sg"
   vpc_id = local.vpc_id
@@ -82,8 +123,9 @@ resource "aws_security_group" "redis_sg" {
     from_port       = 6379
     to_port         = 6379
     protocol        = "tcp"
-    security_groups = [aws_security_group.ec2_sg.id]
+    security_groups = [aws_security_group.ecs_task_sg.id]
   }
+
   egress {
     from_port   = 0
     to_port     = 0
@@ -93,25 +135,8 @@ resource "aws_security_group" "redis_sg" {
 }
 
 # ---------------------------------------------------
-# 2. EC2 (Spring Boot 서버) & ALB 
+# 2. ALB
 # ---------------------------------------------------
-data "aws_ami" "amazon_linux" {
-  most_recent = true
-  owners      = ["amazon"]
-  filter {
-    name   = "name"
-    values = ["al2023-ami-2023.*-x86_64"]
-  }
-}
-
-resource "aws_instance" "api_server" {
-  ami                    = data.aws_ami.amazon_linux.id
-  instance_type          = "t3.micro"
-  subnet_id              = local.public_a
-  vpc_security_group_ids = [aws_security_group.ec2_sg.id]
-  tags                   = { Name = "ournight-api-server" }
-}
-
 resource "aws_lb" "api_alb" {
   name               = "ournight-api-alb"
   internal           = false
@@ -121,21 +146,236 @@ resource "aws_lb" "api_alb" {
 }
 
 resource "aws_lb_target_group" "api_tg" {
-  name     = "ournight-api-tg"
-  port     = 8080
-  protocol = "HTTP"
-  vpc_id   = local.vpc_id
-  health_check { path = "/api/health" }
-}
+  name        = "ournight-api-ecs-tg"
+  port        = 8080
+  protocol    = "HTTP"
+  target_type = "ip"
+  vpc_id      = local.vpc_id
 
-resource "aws_lb_target_group_attachment" "api_attach" {
-  target_group_arn = aws_lb_target_group.api_tg.arn
-  target_id        = aws_instance.api_server.id
-  port             = 8080
+  health_check {
+    path                = "/api/health"
+    matcher             = "200"
+    healthy_threshold   = 2
+    unhealthy_threshold = 3
+    interval            = 30
+    timeout             = 5
+  }
+
+  lifecycle {
+    create_before_destroy = true
+  }
 }
 
 # ---------------------------------------------------
-# 3. Redis (ElastiCache) - 프라이빗에 배치
+# 3. ECS Fargate
+# ---------------------------------------------------
+resource "aws_ecs_cluster" "api" {
+  name = "ournight-api-cluster"
+}
+
+resource "aws_cloudwatch_log_group" "api" {
+  name              = "/ecs/ournight-api"
+  retention_in_days = 14
+}
+
+resource "aws_iam_role" "ecs_task_execution_role" {
+  name = "ournight-ecs-task-execution-role"
+
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Effect = "Allow"
+        Principal = {
+          Service = "ecs-tasks.amazonaws.com"
+        }
+        Action = "sts:AssumeRole"
+      }
+    ]
+  })
+}
+
+resource "aws_iam_role_policy_attachment" "ecs_task_execution_role" {
+  role       = aws_iam_role.ecs_task_execution_role.name
+  policy_arn = "arn:aws:iam::aws:policy/service-role/AmazonECSTaskExecutionRolePolicy"
+}
+
+resource "aws_iam_role_policy" "ecs_task_execution_ssm" {
+  name = "ournight-ecs-task-execution-ssm"
+  role = aws_iam_role.ecs_task_execution_role.id
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Effect = "Allow"
+        Action = [
+          "ssm:GetParameter",
+          "ssm:GetParameters"
+        ]
+        Resource = "arn:aws:ssm:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:parameter${var.ssm_parameter_prefix}/*"
+      },
+      {
+        Effect   = "Allow"
+        Action   = "kms:Decrypt"
+        Resource = "*"
+      }
+    ]
+  })
+}
+
+resource "aws_iam_role" "ecs_task_role" {
+  name = "ournight-ecs-task-role"
+
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Effect = "Allow"
+        Principal = {
+          Service = "ecs-tasks.amazonaws.com"
+        }
+        Action = "sts:AssumeRole"
+      }
+    ]
+  })
+}
+
+resource "aws_iam_role_policy" "ecs_task_s3" {
+  name = "ournight-ecs-task-s3"
+  role = aws_iam_role.ecs_task_role.id
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Effect = "Allow"
+        Action = [
+          "s3:PutObject",
+          "s3:GetObject",
+          "s3:DeleteObject"
+        ]
+        Resource = "arn:aws:s3:::${var.aws_s3_bucket}/*"
+      },
+      {
+        Effect   = "Allow"
+        Action   = "s3:ListBucket"
+        Resource = "arn:aws:s3:::${var.aws_s3_bucket}"
+      }
+    ]
+  })
+}
+
+resource "aws_ecs_task_definition" "api" {
+  family                   = "ournight-api"
+  requires_compatibilities = ["FARGATE"]
+  network_mode             = "awsvpc"
+  cpu                      = var.container_cpu
+  memory                   = var.container_memory
+  execution_role_arn       = aws_iam_role.ecs_task_execution_role.arn
+  task_role_arn            = aws_iam_role.ecs_task_role.arn
+
+  container_definitions = jsonencode([
+    {
+      name      = local.api_container_name
+      image     = local.ecr_image
+      essential = true
+
+      portMappings = [
+        {
+          containerPort = 8080
+          hostPort      = 8080
+          protocol      = "tcp"
+        }
+      ]
+
+      environment = local.app_environment
+      secrets     = local.app_secrets
+
+      logConfiguration = {
+        logDriver = "awslogs"
+        options = {
+          awslogs-group         = aws_cloudwatch_log_group.api.name
+          awslogs-region        = data.aws_region.current.region
+          awslogs-stream-prefix = "api"
+        }
+      }
+    }
+  ])
+}
+
+resource "aws_ecs_service" "api" {
+  name                              = "ournight-api-service"
+  cluster                           = aws_ecs_cluster.api.id
+  task_definition                   = aws_ecs_task_definition.api.arn
+  desired_count                     = var.ecs_desired_count
+  launch_type                       = "FARGATE"
+  health_check_grace_period_seconds = 180
+
+  network_configuration {
+    subnets          = [local.public_a, local.public_c]
+    security_groups  = [aws_security_group.ecs_task_sg.id]
+    assign_public_ip = true
+  }
+
+  load_balancer {
+    target_group_arn = aws_lb_target_group.api_tg.arn
+    container_name   = local.api_container_name
+    container_port   = 8080
+  }
+
+  depends_on = [
+    aws_lb_listener.https,
+    aws_iam_role_policy_attachment.ecs_task_execution_role
+  ]
+
+  lifecycle {
+    ignore_changes = [task_definition]
+  }
+}
+
+resource "aws_appautoscaling_target" "api" {
+  max_capacity       = var.ecs_max_capacity
+  min_capacity       = var.ecs_min_capacity
+  resource_id        = "service/${aws_ecs_cluster.api.name}/${aws_ecs_service.api.name}"
+  scalable_dimension = "ecs:service:DesiredCount"
+  service_namespace  = "ecs"
+}
+
+resource "aws_appautoscaling_policy" "api_cpu" {
+  name               = "ournight-api-cpu-target-tracking"
+  policy_type        = "TargetTrackingScaling"
+  resource_id        = aws_appautoscaling_target.api.resource_id
+  scalable_dimension = aws_appautoscaling_target.api.scalable_dimension
+  service_namespace  = aws_appautoscaling_target.api.service_namespace
+
+  target_tracking_scaling_policy_configuration {
+    target_value = 60
+
+    predefined_metric_specification {
+      predefined_metric_type = "ECSServiceAverageCPUUtilization"
+    }
+  }
+}
+
+resource "aws_appautoscaling_policy" "api_memory" {
+  name               = "ournight-api-memory-target-tracking"
+  policy_type        = "TargetTrackingScaling"
+  resource_id        = aws_appautoscaling_target.api.resource_id
+  scalable_dimension = aws_appautoscaling_target.api.scalable_dimension
+  service_namespace  = aws_appautoscaling_target.api.service_namespace
+
+  target_tracking_scaling_policy_configuration {
+    target_value = 75
+
+    predefined_metric_specification {
+      predefined_metric_type = "ECSServiceAverageMemoryUtilization"
+    }
+  }
+}
+
+# ---------------------------------------------------
+# 4. Redis (ElastiCache) - 프라이빗에 배치
 # ---------------------------------------------------
 resource "aws_elasticache_subnet_group" "redis_subnet" {
   name       = "ournight-redis-subnet"

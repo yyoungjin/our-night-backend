@@ -6,7 +6,7 @@ spring:
     name: api-server
 
   datasource:
-    url: jdbc:postgresql://localhost:5432/ournight_local
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/postgres}
     username: ${DB_USERNAME}
     password: ${DB_PASSWORD}
     driver-class-name: org.postgresql.Driver
@@ -19,10 +19,11 @@ spring:
   jpa:
     open-in-view: false # 필수! 없으면 SSE 연결시 connectionpool고갈됨
     hibernate:
-      ddl-auto: create
+      ddl-auto: validate
     properties:
       hibernate:
         format_sql: true
+        show_sql: false
     database-platform: org.hibernate.dialect.PostgreSQLDialect
 
   data:
@@ -37,9 +38,9 @@ spring:
 
 logging:
   level:
-    org.hibernate.SQL: off
-    org.hibernate.orm.jdbc.bind: off
-    com.zaxxer.hikari: off
+    org.hibernate.SQL: WARN
+    org.hibernate.orm.jdbc.bind: WARN
+    com.zaxxer.hikari: WARN
   pattern:
     console: "%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level [%X{traceId}] %logger - %msg%n"
 
@@ -54,3 +55,10 @@ management:
 app:
   client:
     base-url: ${APP_CLIENT_BASE_URL:https://ournight.co.kr}
+
+# 로컬 개발 — S3 직접 URL(CloudFront 없음). domain 은 버킷 리전 도메인과 맞출 것.
+# AWS_S3_* 환경 변수가 있으면 기본값 대신 사용
+aws:
+  s3:
+    bucket: ${AWS_S3_BUCKET:ournight-s3-local-runtime}
+    domain: ${AWS_S3_DOMAIN:ournight-s3-local-runtime.s3.ap-northeast-2.amazonaws.com}

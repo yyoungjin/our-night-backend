@@ -42,6 +42,8 @@ interface StoreMenuRepository : JpaRepository<StoreMenu, UUID> {
 	""")
 	fun findAllByStoreIdAndIds(storeId: UUID, menuIds: List<UUID>): List<StoreMenu>
 
+	fun findAllByStoreId(storeId: UUID): List<StoreMenu>
+
 
 	@Query("""
         SELECT m
@@ -56,4 +58,3 @@ interface StoreMenuRepository : JpaRepository<StoreMenu, UUID> {
 		@Param("storeId") storeId: UUID,
 	): List<StoreMenu>
 }
-

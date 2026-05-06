@@ -5,6 +5,7 @@ import com.ournight.api_server.global.error.exception.BusinessException
 import jakarta.servlet.http.HttpServletRequest
 import org.springframework.http.HttpHeaders
 import org.springframework.http.ResponseEntity
+import org.springframework.security.access.AccessDeniedException
 import org.springframework.web.bind.annotation.ExceptionHandler
 import org.springframework.web.bind.annotation.RestControllerAdvice
 import java.time.LocalDateTime
@@ -35,6 +36,14 @@ class GlobalExceptionHandler {
 		request: HttpServletRequest
 	): ResponseEntity<ErrorResponse> {
 		return buildResponse(e.errorCode, e.details, e.message, request)
+	}
+
+	@ExceptionHandler(AccessDeniedException::class)
+	fun handleAccessDenied(
+		e: AccessDeniedException,
+		request: HttpServletRequest,
+	): ResponseEntity<ErrorResponse> {
+		return buildResponse(ErrorCode.FORBIDDEN, null, e.message, request)
 	}
 
 	@ExceptionHandler(RateLimitExceededException::class)

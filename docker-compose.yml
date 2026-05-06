@@ -1,5 +1,5 @@
-version: '3.8'
-
+# 프로젝트 루트의 .env 에서 변수 치환(Compose 기본 동작).
+# Postgres 컨테이너: DB_USERNAME / DB_PASSWORD / POSTGRES_DB 를 .env 에 정의하세요.
 services:
   postgres:
     image: postgres:18
@@ -9,9 +9,9 @@ services:
     env_file:
       - .env
     environment:
-      POSTGRES_DB: ournight_local
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: ${POSTGRES_DB:-postgres}
+      POSTGRES_USER: ${DB_USERNAME}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
     volumes:
       - postgres_data:/var/lib/postgresql
 
