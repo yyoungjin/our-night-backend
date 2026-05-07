@@ -119,9 +119,7 @@ class PosDevSeedService(
         log.info("storeId={}", store.id)
 
         log.info("[SEED] activeProfiles={}", environment.activeProfiles.joinToString())
-        dataSource.connection.use { connection ->
-            log.info("[SEED] dbUrl={}", connection.metaData.url)
-        }
+        log.info("[SEED] dbUrl={}", dataSource.connection.metaData.url)
         log.info("[SEED] cwd={}", Paths.get("").toAbsolutePath())
         log.info("[SEED] store count before={}", storeRepository.count())
 

@@ -2,7 +2,6 @@ package com.ournight.api_server.api.pos.controller
 
 import com.ournight.api_server.api.pos.dto.CreateHallOrderRequest
 import com.ournight.api_server.api.pos.dto.CreateHallOrderResponse
-import com.ournight.api_server.api.pos.dto.CompleteServingItemResponse
 import com.ournight.api_server.api.pos.dto.HallOrderCardDto
 import com.ournight.api_server.api.pos.dto.HallOrderItemDto
 import com.ournight.api_server.api.pos.dto.HallOrderListResponse
@@ -16,7 +15,6 @@ import com.ournight.api_server.domain.order.model.OrderStatus
 import com.ournight.api_server.domain.order.model.decodeCursor
 import com.ournight.api_server.domain.order.model.encodeCursor
 import com.ournight.api_server.domain.order.service.OrderService
-import com.ournight.api_server.domain.notification.service.SseNotificationService
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PatchMapping
@@ -37,9 +35,7 @@ import java.util.UUID
 @RequestMapping("/api/pos/{storeId}/hall/orders")
 class HallOrderController(
     private val orderService: OrderService,
-    private val sseNotificationService: SseNotificationService,
 ) {
-    private val streamWatermarkHeader = "X-Pos-Stream-Watermark"
     // 1. 입금 확인 및 주문 확정
     @PostMapping("/{orderId}/confirm")
     fun confirmOrder(
@@ -54,9 +50,9 @@ class HallOrderController(
     @PatchMapping("/{orderId}/items/{itemId}/serve")
     fun completeServingItem(
         @PathVariable itemId: UUID
-    ): ResponseEntity<CompleteServingItemResponse> {
-        val result = orderService.completeServingItem(itemId)
-        return ResponseEntity.ok(result)
+    ): ResponseEntity<Void> {
+        orderService.completeServingItem(itemId)
+        return ResponseEntity.ok().build()
     }
 
     // 3. 주문 취소
@@ -111,22 +107,16 @@ class HallOrderController(
     fun getPendingPayments(
         @PathVariable storeId: UUID
     ): ResponseEntity<List<HallPaymentResponse>> {
-        val watermark = sseNotificationService.currentWatermark(storeId)
         val orders = orderService.getPendingPaymentOrders(storeId)
-        return ResponseEntity.ok()
-            .header(streamWatermarkHeader, watermark)
-            .body(orders)
+        return ResponseEntity.ok(orders)
     }
 
     @GetMapping("/pending-servings")
     fun getPendingServings(
         @PathVariable storeId: UUID
     ): ResponseEntity<List<HallServingResponse>> {
-        val watermark = sseNotificationService.currentWatermark(storeId)
         val items = orderService.getServingPendingItems(storeId)
-        return ResponseEntity.ok()
-            .header(streamWatermarkHeader, watermark)
-            .body(items)
+        return ResponseEntity.ok(items)
     }
 
     private val ZONE: ZoneId = ZoneId.of("Asia/Seoul")
@@ -138,7 +128,6 @@ class HallOrderController(
         @RequestParam(required = false) cursor: String?,
         @RequestParam(required = false, defaultValue = "10") limit: Int,
     ): ResponseEntity<HallOrderListResponse> {
-        val watermark = sseNotificationService.currentWatermark(storeId)
 
         val safeLimit = limit.coerceIn(1, 50)
         val decodedCursor: OrderCursor? = cursor?.let { decodeCursor(it) }
@@ -178,9 +167,7 @@ class HallOrderController(
             hasNext = result.hasNext,
         )
 
-        return ResponseEntity.ok()
-            .header(streamWatermarkHeader, watermark)
-            .body(response)
+        return ResponseEntity.ok(response)
     }
 
 }
