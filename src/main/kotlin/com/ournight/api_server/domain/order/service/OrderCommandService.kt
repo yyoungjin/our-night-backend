@@ -225,6 +225,7 @@ class OrderCommandService(
         )
 
         item.applyDecrease(request.quantity)
+        order.recomputeTotalAmount()
         order.checkAndCompleteOrder()
 
         if (requiresIssue(previousStatus)) {
@@ -361,6 +362,7 @@ class OrderCommandService(
         )
 
         item.cancelAll()
+        order.recomputeTotalAmount()
         order.checkAndCompleteOrder()
 
         if (requiresIssue(previousStatus)) {
@@ -598,6 +600,7 @@ class OrderCommandService(
                 currentOrderStatus = order.status.name,
             )
         )
+        publishTableSummary(order.table.id!!)
 
         return CompleteServingItemResponse(
             orderId = order.id!!,

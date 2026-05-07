@@ -146,9 +146,10 @@ interface OrderRepository : JpaRepository<Order, UUID>, OrderRepositoryCustom {
     fun findAllSummariesForAdmin(pageable: Pageable): Page<AdminOrderSummaryView>
 
     @Query("""
-        select o
+        select distinct o
         from Order o
         join fetch o.session s
+        left join fetch o.orderItems oi
         where s.id in :sessionIds
     """)
     fun findBySessionIds(@Param("sessionIds") sessionIds: List<UUID>): List<Order>

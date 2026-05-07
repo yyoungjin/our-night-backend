@@ -1,6 +1,8 @@
 package com.ournight.api_server.domain.notification.service
 
 import com.ournight.api_server.domain.notification.event.TableSummaryChangedEvent
+import com.ournight.api_server.domain.order.domain.Order
+import com.ournight.api_server.domain.order.model.OrderItemStatus
 import com.ournight.api_server.domain.order.model.OrderStatus
 import com.ournight.api_server.domain.order.repository.OrderRepository
 import com.ournight.api_server.domain.session.repository.TableSessionRepository
@@ -19,6 +21,11 @@ class TableSummaryEventFactory(
     private val tableSessionRepository: TableSessionRepository,
     private val orderRepository: OrderRepository,
 ) {
+    private data class ServingProgress(
+        val servedItemCount: Int,
+        val unservedItemCount: Int,
+    )
+
     fun create(tableId: UUID): TableSummaryChangedEvent {
         val table = storeTableRepository.findById(tableId)
             .orElseThrow { BusinessException(ErrorCode.TABLE_NOT_FOUND) }
@@ -32,8 +39,7 @@ class TableSummaryEventFactory(
             orderRepository.findBySessionIds(listOf(activeSession.id!!))
         }
 
-        val servedOrderCount = sessionOrders.count { it.status == OrderStatus.COMPLETED }
-        val confirmedOrderCount = sessionOrders.count { it.status == OrderStatus.CONFIRMED }
+        val servingProgress = calculateServingProgress(sessionOrders)
         val totalAmount = sessionOrders
             .filter { it.status != OrderStatus.CANCELED }
             .fold(BigDecimal.ZERO) { acc, order -> acc + order.totalAmount }
@@ -48,10 +54,26 @@ class TableSummaryEventFactory(
             tableNumber = table.tableNumber,
             status = table.status,
             sessionId = activeSession?.id,
-            servedOrderCount = servedOrderCount,
-            confirmedOrderCount = confirmedOrderCount,
+            servedOrderCount = servingProgress.servedItemCount,
+            confirmedOrderCount = servingProgress.unservedItemCount,
             remainingMinutes = remainingMinutes,
             totalAmount = totalAmount,
         )
+    }
+
+    private fun calculateServingProgress(orders: List<Order>): ServingProgress {
+        val activeItems = orders
+            .filter { it.status != OrderStatus.CANCELED }
+            .flatMap { it.orderItems }
+            .filter { it.status != OrderItemStatus.CANCELED }
+
+        val servedItemCount = activeItems
+            .filter { it.status == OrderItemStatus.SERVED }
+            .sumOf { it.quantity }
+        val unservedItemCount = activeItems
+            .filter { it.status != OrderItemStatus.SERVED }
+            .sumOf { it.quantity }
+
+        return ServingProgress(servedItemCount, unservedItemCount)
     }
 }

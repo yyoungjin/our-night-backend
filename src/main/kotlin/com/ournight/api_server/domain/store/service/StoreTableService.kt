@@ -5,6 +5,7 @@ import com.ournight.api_server.api.host.dto.HostStoreTableResponse
 import com.ournight.api_server.api.host.dto.HostStoreTableZoneWithTablesResponse
 import com.ournight.api_server.domain.call.repository.CallRequestRepository
 import com.ournight.api_server.domain.order.domain.Order
+import com.ournight.api_server.domain.order.model.OrderItemStatus
 import com.ournight.api_server.domain.order.model.OrderStatus
 import com.ournight.api_server.domain.order.repository.OrderRepository
 import com.ournight.api_server.domain.session.model.SessionStatus
@@ -41,6 +42,11 @@ class StoreTableService(
 	private val clientBaseUrl: String,
 
 	) {
+	private data class ServingProgress(
+		val servedItemCount: Int,
+		val unservedItemCount: Int,
+	)
+
 	// =----------------------------- hall table 관리 ------------------------------
 	private fun guestTableQrLink(storeId: UUID, tableId: UUID): String {
 		return "${clientBaseUrl.trimEnd('/')}/guest/stores/$storeId?tableId=$tableId"
@@ -307,8 +313,7 @@ class StoreTableService(
 		val sessionSummary = activeSession?.let { session ->
 			val sessionOrders = ordersBySessionId[session.id!!].orEmpty()
 
-			val servedOrderCount = sessionOrders.count { it.status == OrderStatus.COMPLETED }
-			val confirmedOrderCount = sessionOrders.count { it.status == OrderStatus.CONFIRMED }
+			val servingProgress = calculateServingProgress(sessionOrders)
 			val totalAmount = sessionOrders
 				.filter { it.status != OrderStatus.CANCELED }
 				.fold(BigDecimal.ZERO) { acc, order -> acc + order.totalAmount }
@@ -319,8 +324,8 @@ class StoreTableService(
 
 			HostActiveTableSessionSummaryResponse(
 				sessionId = session.id!!,
-				servedOrderCount = servedOrderCount,
-				confirmedOrderCount = confirmedOrderCount,
+				servedOrderCount = servingProgress.servedItemCount,
+				confirmedOrderCount = servingProgress.unservedItemCount,
 				remainingMinutes = remainingMinutes,
 				totalAmount = totalAmount
 			)
@@ -339,5 +344,21 @@ class StoreTableService(
 			yPosition = table.yPosition,
 			activeSession = sessionSummary
 		)
+	}
+
+	private fun calculateServingProgress(orders: List<Order>): ServingProgress {
+		val activeItems = orders
+			.filter { it.status != OrderStatus.CANCELED }
+			.flatMap { it.orderItems }
+			.filter { it.status != OrderItemStatus.CANCELED }
+
+		val servedItemCount = activeItems
+			.filter { it.status == OrderItemStatus.SERVED }
+			.sumOf { it.quantity }
+		val unservedItemCount = activeItems
+			.filter { it.status != OrderItemStatus.SERVED }
+			.sumOf { it.quantity }
+
+		return ServingProgress(servedItemCount, unservedItemCount)
 	}
 }

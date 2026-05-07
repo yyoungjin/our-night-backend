@@ -120,6 +120,7 @@ class OrderCreationService(
                 currentOrderStatus = savedOrder.status.name,
             )
         )
+        publishTableSummary(savedOrder.table.id!!)
 
         return savedOrder.id!!
     }

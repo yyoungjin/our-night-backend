@@ -5,8 +5,13 @@ import com.ournight.api_server.api.host.dto.HostIssueActionType
 import com.ournight.api_server.api.host.dto.IssueActionRequest
 import com.ournight.api_server.api.host.dto.IssueSummaryResponse
 import com.ournight.api_server.api.host.dto.toSummaryResponse
+import com.ournight.api_server.domain.order.model.AdjustmentReasonType
+import com.ournight.api_server.domain.order.model.Issue
 import com.ournight.api_server.domain.order.model.IssueExecutedForStatEvent
+import com.ournight.api_server.domain.order.model.IssueKind
 import com.ournight.api_server.domain.order.model.IssueStatus
+import com.ournight.api_server.domain.order.model.IssueTargetType
+import com.ournight.api_server.domain.order.model.OrderItemStatus
 import com.ournight.api_server.domain.order.repository.IssueRepository
 import com.ournight.api_server.domain.order.repository.OrderItemRepository
 import com.ournight.api_server.domain.order.repository.OrderRepository
@@ -17,6 +22,7 @@ import com.ournight.api_server.global.error.exception.BusinessException
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
+import java.math.BigDecimal
 import java.time.Duration
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -54,6 +60,63 @@ class IssueService(
                 listOf(IssueStatus.EXECUTED, IssueStatus.REJECTED)
             )
             .map { it.toSummaryResponse() }
+    }
+
+    fun requestServedItemRefund(
+        storeId: UUID,
+        orderItemId: UUID,
+        quantity: Int,
+        reasonType: AdjustmentReasonType,
+        clientRequestId: UUID,
+    ): IssueSummaryResponse {
+        val item = orderItemRepository.findByIdWithOrderAndMenu(orderItemId)
+            ?: throw BusinessException(ErrorCode.ORDER_ITEM_NOT_FOUND)
+        val order = item.order
+
+        if (order.store.id != storeId) {
+            throw BusinessException(ErrorCode.ORDER_NOT_FOUND, "해당 매장의 주문 항목이 아닙니다.")
+        }
+        if (item.status != OrderItemStatus.SERVED) {
+            throw BusinessException(ErrorCode.INVALID_ORDER_STATUS, "서빙 완료된 메뉴만 환불 요청할 수 있습니다.")
+        }
+        if (quantity <= 0 || quantity > item.quantity) {
+            throw BusinessException(ErrorCode.INVALID_ORDER_ITEM, "환불 수량이 올바르지 않습니다.")
+        }
+
+        val alreadyRequestedQuantity = issueRepository.findAllByOrderItemIds(listOf(orderItemId))
+            .filter { it.status != IssueStatus.REJECTED }
+            .sumOf { issue ->
+                runCatching { issue.refundQuantity() }.getOrDefault(0)
+            }
+
+        if (alreadyRequestedQuantity + quantity > item.quantity) {
+            throw BusinessException(ErrorCode.INVALID_ORDER_ITEM, "이미 요청된 환불 수량을 초과합니다.")
+        }
+
+        val originalSlot = storeTimeSlotRepository.findSlotAt(storeId, order.orderedAt)
+            ?: throw BusinessException(ErrorCode.TIMESLOT_INVALID, "해당 주문의 영업 슬롯을 찾을 수 없습니다.")
+        val refundAmount = item.price.multiply(BigDecimal.valueOf(quantity.toLong()))
+
+        val issue = issueRepository.save(
+            Issue(
+                storeId = storeId,
+                timeSlotId = originalSlot.id!!,
+                orderId = order.id!!,
+                orderItemId = item.id!!,
+                targetType = IssueTargetType.ORDER_ITEM,
+                kind = IssueKind.REFUND,
+                originalAmount = refundAmount,
+                afterAmount = BigDecimal.ZERO,
+                originalQuantity = item.quantity,
+                afterQuantity = item.quantity - quantity,
+                reasonType = reasonType,
+                clientRequestId = clientRequestId,
+                tableNumberSnapshot = order.table.tableNumber,
+                menuSummarySnapshot = buildRefundMenuSummary(item.name, quantity),
+            )
+        )
+
+        return issue.toSummaryResponse()
     }
 
     fun act(storeId: UUID, issueId: UUID, request: IssueActionRequest): IssueSummaryResponse {
@@ -98,5 +161,9 @@ class IssueService(
 
     private fun calculateQuantum(start: LocalDateTime, target: LocalDateTime): Int {
         return (Duration.between(start, target).toMinutes() / 30).toInt().coerceAtLeast(0)
+    }
+
+    private fun buildRefundMenuSummary(menuName: String, qty: Int): String {
+        return if (qty <= 1) menuName else "$menuName ${qty}개"
     }
 }

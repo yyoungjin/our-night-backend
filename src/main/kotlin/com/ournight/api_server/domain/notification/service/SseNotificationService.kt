@@ -51,8 +51,6 @@ class SseNotificationService(
     private val activeFlag = ConcurrentHashMap<String, Boolean>()
     private val activeKeys = Array(senderWorkers) { ConcurrentLinkedQueue<String>() }
 
-    private val lastDeliveredIds = ConcurrentHashMap<String, String>()
-
     fun createTicket(storeId: UUID): String {
         val ticket = UUID.randomUUID().toString().replace("-", "")
         redisTemplate.opsForValue().set("ticket:$ticket", storeId.toString(), Duration.ofSeconds(10))
@@ -120,17 +118,14 @@ class SseNotificationService(
                     val id = message.id.toString()
 
                     enqueue(chanKey, SseMsg(type, payload, id))
-                    lastDeliveredIds[chanKey] = id
                 } catch (e: Exception) {
                     logger.error("Error processing redis message", e)
                 }
             }
 
             try {
-                val startId = lastDeliveredIds[chanKey] ?: "0-0"
-
                 val subscription = streamContainer.receive(
-                    StreamOffset.create(streamKey, ReadOffset.from(startId)),
+                    StreamOffset.create(streamKey, ReadOffset.latest()),
                     listener
                 )
                 logger.info("Redis Subscription Started: chanKey=$chanKey")
