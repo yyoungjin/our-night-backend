@@ -1,13 +1,15 @@
 # 1_core_infra/main.tf
 
 provider "aws" {
-  region = "ap-northeast-2"
+  region              = "ap-northeast-2"
+  allowed_account_ids = [var.aws_dev_account_id]
 }
 
 # CloudFront 커스텀 도메인용 ACM은 us-east-1 에만 생성 가능
 provider "aws" {
-  alias  = "us_east_1"
-  region = "us-east-1"
+  alias               = "us_east_1"
+  region              = "us-east-1"
+  allowed_account_ids = [var.aws_dev_account_id]
 }
 
 # ---------------------------------------------------

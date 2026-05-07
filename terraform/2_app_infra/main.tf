@@ -1,7 +1,8 @@
 # 2_app_infra/main.tf
 
 provider "aws" {
-  region = "ap-northeast-2"
+  region              = "ap-northeast-2"
+  allowed_account_ids = [var.aws_dev_account_id]
 }
 
 data "aws_caller_identity" "current" {}
