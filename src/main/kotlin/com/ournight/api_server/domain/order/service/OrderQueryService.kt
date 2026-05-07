@@ -89,9 +89,12 @@ class OrderQueryService(
         cursor: OrderCursor?,
         limit: Int,
     ): KitchenOrderListResult {
+        val slot = storeTimeSlotService.getActiveSlot(storeId)
 
         val fetched = orderRepository.findKitchenOrdersPage(
             storeId = storeId,
+            from = slot.startTime,
+            to = slot.endTime,
             cursor = cursor,
             limitPlusOne = limit + 1
         )
@@ -147,9 +150,12 @@ class OrderQueryService(
     }
 
     fun getPendingPaymentOrders(storeId: UUID): List<HallPaymentResponse> {
+        val slot = storeTimeSlotService.getActiveSlot(storeId)
         val orders = orderRepository.findAllByStoreIdAndStatuses(
             storeId,
-            listOf(OrderStatus.PENDING_PAYMENT, OrderStatus.PAYMENT_REQUESTED)
+            listOf(OrderStatus.PENDING_PAYMENT, OrderStatus.PAYMENT_REQUESTED),
+            slot.startTime,
+            slot.endTime,
         )
         return orders.map { order ->
             HallPaymentResponse(
@@ -163,10 +169,13 @@ class OrderQueryService(
     }
 
     fun getServingPendingItems(storeId: UUID): List<HallServingResponse> {
+        val slot = storeTimeSlotService.getActiveSlot(storeId)
         val items = orderItemRepository.findAllServingPending(
             storeId = storeId,
             orderStatus = OrderStatus.CONFIRMED,
-            itemStatuses = listOf(OrderItemStatus.READY, OrderItemStatus.COOKED)
+            itemStatuses = listOf(OrderItemStatus.READY, OrderItemStatus.COOKED),
+            from = slot.startTime,
+            to = slot.endTime,
         )
         return items.map { item ->
             HallServingResponse(
@@ -190,10 +199,13 @@ class OrderQueryService(
         cursor: OrderCursor?,
         limit: Int
     ): HallOrderListResult {
+        val slot = storeTimeSlotService.getActiveSlot(storeId)
 
         val fetched = orderRepository.findHallOrdersPage(
             storeId = storeId,
             status = status,
+            from = slot.startTime,
+            to = slot.endTime,
             cursor = cursor,
             limitPlusOne = limit + 1
         )

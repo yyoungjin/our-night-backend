@@ -35,11 +35,14 @@ interface OrderRepository : JpaRepository<Order, UUID>, OrderRepositoryCustom {
         JOIN FETCH s.table t
         WHERE t.store.id = :storeId
           AND o.status IN :statuses
+          AND o.orderedAt >= :from AND o.orderedAt < :to
         ORDER BY o.orderedAt ASC
     """)
     fun findAllByStoreIdAndStatuses(
         @Param("storeId") storeId: UUID,
-        @Param("statuses") statuses: Collection<OrderStatus>
+        @Param("statuses") statuses: Collection<OrderStatus>,
+        @Param("from") from: LocalDateTime,
+        @Param("to") to: LocalDateTime,
     ): List<Order>
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
@@ -198,6 +201,8 @@ interface OrderRepositoryCustom {
     fun findHallOrdersPage(
         storeId: UUID,
         status: OrderStatus,
+        from: LocalDateTime,
+        to: LocalDateTime,
         cursor: OrderCursor?,
         limitPlusOne: Int,
     ): List<Order>
@@ -206,6 +211,8 @@ interface OrderRepositoryCustom {
 
     fun findKitchenOrdersPage(
         storeId: UUID,
+        from: LocalDateTime,
+        to: LocalDateTime,
         cursor: OrderCursor?,
         limitPlusOne: Int
     ): List<Order>
@@ -260,6 +267,8 @@ class OrderRepositoryImpl(
     override fun findHallOrdersPage(
         storeId: UUID,
         status: OrderStatus,
+        from: LocalDateTime,
+        to: LocalDateTime,
         cursor: OrderCursor?,
         limitPlusOne: Int,
     ): List<Order> {
@@ -270,6 +279,8 @@ class OrderRepositoryImpl(
             .where(
                 storeTable.store.id.eq(storeId),
                 order.status.eq(status),
+                order.orderedAt.goe(from),
+                order.orderedAt.lt(to),
                 hallCursorPredicate(cursor)
             )
             .orderBy(order.orderedAt.desc(), order.id.desc())
@@ -295,6 +306,8 @@ class OrderRepositoryImpl(
 
     override fun findKitchenOrdersPage(
         storeId: UUID,
+        from: LocalDateTime,
+        to: LocalDateTime,
         cursor: OrderCursor?,
         limitPlusOne: Int
     ): List<Order> {
@@ -305,6 +318,8 @@ class OrderRepositoryImpl(
             .where(
                 storeTable.store.id.eq(storeId),
                 order.status.eq(OrderStatus.CONFIRMED),
+                order.orderedAt.goe(from),
+                order.orderedAt.lt(to),
                 kitchenCursorPredicate(cursor)
             )
             .orderBy(order.orderedAt.desc(), order.id.desc())
