@@ -17,16 +17,32 @@ class PassKeyService(
 ) {
     fun getActivationCode(slotId: UUID): PassKeyView {
         val passKey = passKeyRepository.findBySlotId(slotId)
-            ?: return PassKeyView(code = null, type = null, configured = false)
 
-        return PassKeyView(passKey.value, passKey.type.name, configured = true)
+        if (passKey != null) {
+            return PassKeyView(
+                code = passKey.value,
+                type = passKey.type.name,
+                configured = true
+            )
+        }
+
+        return PassKeyView(
+            code = null,
+            type = null,
+            configured = false
+        )
     }
 
     @Transactional
     fun createActivationCode(slotId: UUID): PassKeyView {
         val passKey = passKeyRepository.findBySlotId(slotId)
+
         if (passKey != null) {
-            return PassKeyView(passKey.value, passKey.type.name, configured = true)
+            return PassKeyView(
+                code = passKey.value,
+                type = passKey.type.name,
+                configured = true
+            )
         }
 
         val newKey = PassKey(
@@ -36,7 +52,11 @@ class PassKeyService(
         )
         passKeyRepository.save(newKey)
 
-        return PassKeyView(newKey.value, newKey.type.name, configured = true)
+        return PassKeyView(
+            code = newKey.value,
+            type = newKey.type.name,
+            configured = true
+        )
     }
 
     @Transactional
@@ -47,7 +67,11 @@ class PassKeyService(
         val newPin = generateRandomPin()
         passKey.refresh(newPin, PassKeyType.PIN)
 
-        return PassKeyView(passKey.value, passKey.type.name, configured = true)
+        return PassKeyView(
+            code = passKey.value,
+            type = passKey.type.name,
+            configured = true
+        )
     }
 
     private fun generateRandomPin(): String = (1000..9999).random().toString()

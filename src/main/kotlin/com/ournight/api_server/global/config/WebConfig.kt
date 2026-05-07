@@ -14,7 +14,7 @@ class WebConfig(
             .allowedOrigins("http://localhost:3000", "https://ournight.co.kr") // 허용 프론트엔드 주소
             .allowedMethods("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS")
             .allowedHeaders("*")
-            .exposedHeaders("X-Request-Id", "X-Pos-Stream-Watermark")
+            .exposedHeaders("X-Request-Id")
             .allowCredentials(true) // 인증 정보 포함 허용
     }
 

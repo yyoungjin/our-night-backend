@@ -2,7 +2,6 @@ package com.ournight.api_server.domain.order.service
 
 import com.ournight.api_server.api.customer.dto.UserOrderResponse
 import com.ournight.api_server.api.pos.dto.CreateHallOrderRequest
-import com.ournight.api_server.api.pos.dto.CompleteServingItemResponse
 import com.ournight.api_server.api.pos.dto.HallPaymentResponse
 import com.ournight.api_server.api.pos.dto.HallServingResponse
 import com.ournight.api_server.api.pos.dto.OrderCancelRequest
@@ -65,7 +64,7 @@ class OrderService(
     fun completeCookingItem(orderItemId: UUID) =
         command.completeCookingItem(orderItemId)
 
-    fun completeServingItem(orderItemId: UUID): CompleteServingItemResponse =
+    fun completeServingItem(orderItemId: UUID) =
         command.completeServingItem(orderItemId)
 
     fun decreaseOrderItem(orderItemId: UUID, request: OrderItemDecreaseRequest) =

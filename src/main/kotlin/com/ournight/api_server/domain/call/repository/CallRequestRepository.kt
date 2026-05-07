@@ -37,6 +37,4 @@ interface CallRequestRepository : JpaRepository<CallRequest, UUID> {
         """
     )
     fun deleteAllByStoreId(@Param("storeId") storeId: UUID): Int
-
-    fun existsByTableId(tableId: UUID): Boolean
 }
