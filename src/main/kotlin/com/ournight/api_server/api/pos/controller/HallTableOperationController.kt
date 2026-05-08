@@ -1,6 +1,7 @@
 package com.ournight.api_server.api.pos.controller
 
 import com.ournight.api_server.api.pos.dto.TableClearResponse
+import com.ournight.api_server.api.pos.dto.TableClearRequest
 import com.ournight.api_server.api.pos.dto.TableMergeRequest
 import com.ournight.api_server.api.pos.dto.TableMergeResponse
 import com.ournight.api_server.api.pos.dto.TableMoveRequest
@@ -28,8 +29,9 @@ class HallTableOperationController(
     fun clearTable(
         @PathVariable storeId: UUID,
         @PathVariable tableId: UUID,
+        @RequestBody request: TableClearRequest,
     ): TableClearResponse {
-        return sessionService.clearTable(storeId, tableId)
+        return sessionService.clearTable(storeId, tableId, request.expectedSessionId)
     }
 
     @PostMapping("/{fromTableId}/move")

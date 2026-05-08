@@ -50,6 +50,19 @@ class OrderQueryService(
     private val issueRepository: IssueRepository,
     private val storeTimeSlotService: StoreTimeSlotService,
 ) {
+    private val LIVE_SESSION_STATUSES = listOf(
+        SessionStatus.ACTIVE,
+        SessionStatus.TIME_OVER,
+    )
+
+    private fun operationalTimeSlotIds(storeId: UUID): List<UUID> {
+        val activeSlotId = storeTimeSlotService.findActiveSlotOrNull(storeId)?.id
+        val liveSlotIds = tableSessionRepository.findAllActiveSessionsByStoreId(storeId)
+            .mapNotNull { it.timeSlot.id }
+
+        return (listOfNotNull(activeSlotId) + liveSlotIds).distinct()
+    }
+
 
     fun listUserOrders(userId: UUID, storeId: UUID): List<UserOrderResponse> {
         val orders = orderRepository.findUserOrders(userId, storeId)
@@ -86,14 +99,16 @@ class OrderQueryService(
 
     fun listKitchenOrders(
         storeId: UUID,
+        status: OrderStatus,
         cursor: OrderCursor?,
         limit: Int,
     ): KitchenOrderListResult {
-        val slot = storeTimeSlotService.getActiveSlot(storeId)
+        val timeSlotIds = operationalTimeSlotIds(storeId)
 
         val fetched = orderRepository.findKitchenOrdersPage(
             storeId = storeId,
-            timeSlotId = slot.id!!,
+            status = status,
+            timeSlotIds = timeSlotIds,
             cursor = cursor,
             limitPlusOne = limit + 1
         )
@@ -149,10 +164,12 @@ class OrderQueryService(
     }
 
     fun getPendingPaymentOrders(storeId: UUID): List<HallPaymentResponse> {
-        val slot = storeTimeSlotService.getActiveSlot(storeId)
+        val timeSlotIds = operationalTimeSlotIds(storeId)
+        if (timeSlotIds.isEmpty()) return emptyList()
+
         val orders = orderRepository.findAllByStoreIdAndTimeSlotIdAndStatuses(
             storeId = storeId,
-            timeSlotId = slot.id!!,
+            timeSlotIds = timeSlotIds,
             statuses = listOf(OrderStatus.PENDING_PAYMENT, OrderStatus.PAYMENT_REQUESTED),
         )
         return orders.map { order ->
@@ -167,10 +184,12 @@ class OrderQueryService(
     }
 
     fun getServingPendingItems(storeId: UUID): List<HallServingResponse> {
-        val slot = storeTimeSlotService.getActiveSlot(storeId)
+        val timeSlotIds = operationalTimeSlotIds(storeId)
+        if (timeSlotIds.isEmpty()) return emptyList()
+
         val items = orderItemRepository.findAllServingPending(
             storeId = storeId,
-            timeSlotId = slot.id!!,
+            timeSlotIds = timeSlotIds,
             orderStatus = OrderStatus.CONFIRMED,
             itemStatuses = listOf(OrderItemStatus.READY, OrderItemStatus.COOKED),
         )
@@ -196,12 +215,12 @@ class OrderQueryService(
         cursor: OrderCursor?,
         limit: Int
     ): HallOrderListResult {
-        val slot = storeTimeSlotService.getActiveSlot(storeId)
+        val timeSlotIds = operationalTimeSlotIds(storeId)
 
         val fetched = orderRepository.findHallOrdersPage(
             storeId = storeId,
             status = status,
-            timeSlotId = slot.id!!,
+            timeSlotIds = timeSlotIds,
             cursor = cursor,
             limitPlusOne = limit + 1
         )
@@ -257,10 +276,12 @@ class OrderQueryService(
 
     // POS: active table list
     fun listActiveTables(storeId: UUID): PosTableOrderSummaryListResponse {
-        val slot = storeTimeSlotService.getActiveSlot(storeId)
         val now = LocalDateTime.now()
 
         val sessions = tableSessionRepository.findAllActiveSessionsWithParticipantsByStoreId(storeId)
+        val timeSlotId = storeTimeSlotService.findActiveSlotOrNull(storeId)?.id
+            ?: sessions.maxByOrNull { session -> session.timeSlot.endTime }?.timeSlot?.id
+            ?: throw BusinessException(ErrorCode.ACTIVE_TIME_SLOT_NOT_FOUND)
 
         val tables = sessions
             .map { it.table }
@@ -274,11 +295,8 @@ class OrderQueryService(
             session.table.id!! to session.id
         }
 
-        val orders = orderRepository.findAllPosOrdersByTimeSlotIdAndSessionStatus(
-            storeId = storeId,
-            timeSlotId = slot.id!!,
-            sessionStatuses = listOf(SessionStatus.ACTIVE)
-        )
+        val sessionIds = sessions.mapNotNull { it.id }
+        val orders = if (sessionIds.isEmpty()) emptyList() else orderRepository.findBySessionIds(sessionIds)
 
         val orderIds = orders.mapNotNull { it.id }
 
@@ -292,7 +310,7 @@ class OrderQueryService(
 
         return PosOrderAssembler.summaryList(
             storeId = storeId,
-            timeSlotId = slot.id!!,
+            timeSlotId = timeSlotId,
             mode = PosOrderViewMode.ACTIVE,
             tables = tables,
             ordersInSlot = orders,
@@ -345,13 +363,15 @@ class OrderQueryService(
         tableId: UUID,
     ): PosTableOrderDetailResponse {
         validateTableScope(storeId, tableId)
-        val slot = storeTimeSlotService.getActiveSlot(storeId)
+        val slot = storeTimeSlotService.findActiveSlotOrNull(storeId)
+            ?: tableSessionRepository.findActiveSessionBasicByTableId(tableId)?.timeSlot
+            ?: throw BusinessException(ErrorCode.ACTIVE_TIME_SLOT_NOT_FOUND)
 
         return buildTableDetail(
             slot = slot,
             storeId = storeId,
             tableId = tableId,
-            sessionStatuses = listOf(SessionStatus.ACTIVE),
+            sessionStatuses = LIVE_SESSION_STATUSES,
             mode = PosOrderViewMode.ACTIVE
         )
     }
@@ -414,7 +434,7 @@ class OrderQueryService(
         val executedIssues = if (orderIds.isEmpty()) emptyList()
         else issueRepository.findAllByStatusAndOrderIds(IssueStatus.EXECUTED, orderIds)
 
-        val targetSession = if (sessionStatuses.contains(SessionStatus.ACTIVE)) {
+        val targetSession = if (sessionStatuses.any { it in LIVE_SESSION_STATUSES }) {
             tableSessionRepository.findActiveSessionWithParticipantsByTableId(tableId)
         } else {
             null
@@ -524,9 +544,8 @@ class OrderQueryService(
         tableId: UUID
     ): List<OrderRoundResponse> {
         validateTableScope(storeId, tableId)
-        val slot = storeTimeSlotService.getActiveSlot(storeId)
-
         val currentSession = tableSessionRepository.findActiveSessionBasicByTableId(tableId) ?: return emptyList()
+        val slot = currentSession.timeSlot
         val orders = orderRepository.findWithItemsBySessionIdAndTimeSlotId(currentSession.id!!, slot.id!!)
         return orders.map({ order ->
             OrderRoundResponse(

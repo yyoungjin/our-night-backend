@@ -34,12 +34,12 @@ interface OrderRepository : JpaRepository<Order, UUID>, OrderRepositoryCustom {
         JOIN FETCH s.table t
         WHERE t.store.id = :storeId
           AND o.status IN :statuses
-          AND o.timeSlot.id = :timeSlotId
+          AND o.timeSlot.id in (:timeSlotIds)
         ORDER BY o.orderedAt ASC
     """)
     fun findAllByStoreIdAndTimeSlotIdAndStatuses(
         @Param("storeId") storeId: UUID,
-        @Param("timeSlotId") timeSlotId: UUID,
+        @Param("timeSlotIds") timeSlotIds: Collection<UUID>,
         @Param("statuses") statuses: Collection<OrderStatus>,
     ): List<Order>
 
@@ -203,7 +203,7 @@ interface OrderRepositoryCustom {
     fun findHallOrdersPage(
         storeId: UUID,
         status: OrderStatus,
-        timeSlotId: UUID,
+        timeSlotIds: Collection<UUID>,
         cursor: OrderCursor?,
         limitPlusOne: Int,
     ): List<Order>
@@ -212,7 +212,8 @@ interface OrderRepositoryCustom {
 
     fun findKitchenOrdersPage(
         storeId: UUID,
-        timeSlotId: UUID,
+        status: OrderStatus,
+        timeSlotIds: Collection<UUID>,
         cursor: OrderCursor?,
         limitPlusOne: Int
     ): List<Order>
@@ -267,17 +268,18 @@ class OrderRepositoryImpl(
     override fun findHallOrdersPage(
         storeId: UUID,
         status: OrderStatus,
-        timeSlotId: UUID,
+        timeSlotIds: Collection<UUID>,
         cursor: OrderCursor?,
         limitPlusOne: Int,
     ): List<Order> {
+        if (timeSlotIds.isEmpty()) return emptyList()
         return queryFactory
             .selectFrom(order)
             .join(order.session, tableSession).fetchJoin()
             .join(tableSession.table, storeTable).fetchJoin()
             .where(
                 storeTable.store.id.eq(storeId),
-                order.timeSlot.id.eq(timeSlotId),
+                order.timeSlot.id.`in`(timeSlotIds),
                 order.status.eq(status),
                 hallCursorPredicate(cursor)
             )
@@ -304,18 +306,20 @@ class OrderRepositoryImpl(
 
     override fun findKitchenOrdersPage(
         storeId: UUID,
-        timeSlotId: UUID,
+        status: OrderStatus,
+        timeSlotIds: Collection<UUID>,
         cursor: OrderCursor?,
         limitPlusOne: Int
     ): List<Order> {
+        if (timeSlotIds.isEmpty()) return emptyList()
         return queryFactory
             .selectFrom(order)
             .join(order.session, tableSession).fetchJoin()
             .join(tableSession.table, storeTable).fetchJoin()
             .where(
                 storeTable.store.id.eq(storeId),
-                order.timeSlot.id.eq(timeSlotId),
-                order.status.eq(OrderStatus.CONFIRMED),
+                order.timeSlot.id.`in`(timeSlotIds),
+                order.status.eq(status),
                 kitchenCursorPredicate(cursor)
             )
             .orderBy(order.orderedAt.desc(), order.id.desc())

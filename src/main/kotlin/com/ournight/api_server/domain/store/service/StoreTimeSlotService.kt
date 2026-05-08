@@ -33,6 +33,21 @@ class StoreTimeSlotService(
         return getActiveSlot(storeId, LocalDateTime.now(clock))
     }
 
+    fun findActiveSlotOrNull(storeId: UUID): StoreTimeSlot? {
+        return findActiveSlotOrNull(storeId, LocalDateTime.now(clock))
+    }
+
+    fun findActiveSlotOrNull(storeId: UUID, now: LocalDateTime): StoreTimeSlot? {
+        val slots = storeTimeSlotRepository
+            .findAllByStore_IdAndStartTimeLessThanEqualAndEndTimeGreaterThan(storeId, now, now)
+
+        return when (slots.size) {
+            1 -> slots[0]
+            0 -> null
+            else -> throw BusinessException(ErrorCode.MULTIPLE_ACTIVE_TIME_SLOTS)
+        }
+    }
+
     fun getActiveSlot(storeId: UUID, now: LocalDateTime): StoreTimeSlot {
         val slots = storeTimeSlotRepository
             .findAllByStore_IdAndStartTimeLessThanEqualAndEndTimeGreaterThan(storeId, now, now)

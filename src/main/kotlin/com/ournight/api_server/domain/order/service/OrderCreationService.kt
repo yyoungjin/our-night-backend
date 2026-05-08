@@ -19,6 +19,7 @@ import com.ournight.api_server.domain.pass.repository.PassRepository
 import com.ournight.api_server.domain.session.repository.SessionParticipantRepository
 import com.ournight.api_server.domain.session.repository.TableSessionRepository
 import com.ournight.api_server.domain.session.service.SessionService
+import com.ournight.api_server.domain.session.model.SessionStatus
 import com.ournight.api_server.domain.store.dao.StoreMenuRepository
 import com.ournight.api_server.domain.store.service.StoreTimeSlotService
 import com.ournight.api_server.global.error.ErrorCode
@@ -51,6 +52,9 @@ class OrderCreationService(
     ): UUID {
         val session = tableSessionRepository.findActiveSessionByTableId(tableId)
             ?: throw BusinessException(ErrorCode.ACTIVE_SESSION_NOT_FOUND)
+        if (session.status != SessionStatus.ACTIVE) {
+            throw BusinessException(ErrorCode.PASS_NOT_ORDERABLE)
+        }
 
         val storeId = session.table.store.id!!
         val activeSlot = storeTimeSlotService.getActiveSlot(storeId)
@@ -133,6 +137,9 @@ class OrderCreationService(
         }
 
         val session = sessionService.getOrCreateActiveSession(request.tableId)
+        if (session.status != SessionStatus.ACTIVE) {
+            throw BusinessException(ErrorCode.PASS_NOT_ORDERABLE)
+        }
         if (session.table.store.id != storeId) {
             throw BusinessException(ErrorCode.TABLE_NOT_FOUND)
         }

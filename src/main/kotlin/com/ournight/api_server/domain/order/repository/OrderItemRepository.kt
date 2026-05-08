@@ -104,12 +104,12 @@ interface OrderItemRepository : JpaRepository<OrderItem, UUID> {
         join fetch oi.menu m
         where t.store.id = :storeId
           and o.status = :orderStatus
-          and o.timeSlot.id = :timeSlotId
+          and o.timeSlot.id in (:timeSlotIds)
           and oi.status in :itemStatuses
     """)
     fun findAllServingPending(
         @Param("storeId") storeId: UUID,
-        @Param("timeSlotId") timeSlotId: UUID,
+        @Param("timeSlotIds") timeSlotIds: Collection<UUID>,
         @Param("orderStatus") orderStatus: OrderStatus,
         @Param("itemStatuses") itemStatuses: Collection<OrderItemStatus>,
     ): List<OrderItem>

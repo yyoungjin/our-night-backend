@@ -229,9 +229,11 @@ class PosDevSeedService(
 
     private fun createSession(table: StoreTable, currentOrderSequence: Int): TableSession {
         table.occupy()
+        val timeSlot = storeTimeSlotRepository.findAllByStoreId(table.store.id!!).first()
 
         val session = TableSession(
             table = table,
+            timeSlot = timeSlot,
             currentOrderSequence = currentOrderSequence,
             status = SessionStatus.ACTIVE,
         )

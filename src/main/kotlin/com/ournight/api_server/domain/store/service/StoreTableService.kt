@@ -324,6 +324,8 @@ class StoreTableService(
 
 			HostActiveTableSessionSummaryResponse(
 				sessionId = session.id!!,
+				sessionStatus = session.status.name,
+				timeOver = session.status == com.ournight.api_server.domain.session.model.SessionStatus.TIME_OVER,
 				servedOrderCount = servingProgress.servedItemCount,
 				confirmedOrderCount = servingProgress.unservedItemCount,
 				remainingMinutes = remainingMinutes,

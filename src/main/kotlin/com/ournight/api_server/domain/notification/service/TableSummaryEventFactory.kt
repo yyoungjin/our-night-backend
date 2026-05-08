@@ -6,6 +6,7 @@ import com.ournight.api_server.domain.order.model.OrderItemStatus
 import com.ournight.api_server.domain.order.model.OrderStatus
 import com.ournight.api_server.domain.order.repository.OrderRepository
 import com.ournight.api_server.domain.session.repository.TableSessionRepository
+import com.ournight.api_server.domain.session.model.SessionStatus
 import com.ournight.api_server.domain.store.dao.StoreTableRepository
 import com.ournight.api_server.global.error.ErrorCode
 import com.ournight.api_server.global.error.exception.BusinessException
@@ -54,6 +55,8 @@ class TableSummaryEventFactory(
             tableNumber = table.tableNumber,
             status = table.status,
             sessionId = activeSession?.id,
+            sessionStatus = activeSession?.status,
+            timeOver = activeSession?.let { it.status == SessionStatus.TIME_OVER } ?: false,
             servedOrderItemCount = servingProgress.servedItemCount,
             unservedOrderItemCount = servingProgress.unservedItemCount,
             remainingMinutes = remainingMinutes,

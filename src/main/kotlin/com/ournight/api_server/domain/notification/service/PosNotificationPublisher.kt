@@ -17,6 +17,7 @@ import com.ournight.api_server.domain.notification.event.PaymentVerificationNeed
 import com.ournight.api_server.domain.notification.event.ServingRequestedEvent
 import com.ournight.api_server.domain.notification.event.TableSummaryChangedEvent
 import com.ournight.api_server.domain.order.repository.OrderRepository
+import com.ournight.api_server.domain.session.repository.TableSessionRepository
 import com.ournight.api_server.domain.store.service.StoreTimeSlotService
 import org.springframework.data.redis.connection.stream.StreamRecords
 import org.springframework.data.redis.core.StringRedisTemplate
@@ -32,6 +33,7 @@ class PosNotificationPublisher(
     private val redisTemplate: StringRedisTemplate,
     private val objectMapper: ObjectMapper,
     private val orderRepository: OrderRepository,
+    private val tableSessionRepository: TableSessionRepository,
     private val storeTimeSlotService: StoreTimeSlotService,
 ) {
     private val touchedKeys = ConcurrentHashMap<String, Boolean>()
@@ -114,9 +116,13 @@ class PosNotificationPublisher(
 
     private fun isCurrentSlotOrderEvent(storeId: UUID, orderId: UUID): Boolean {
         val order = orderRepository.findById(orderId).orElse(null) ?: return false
-        val activeSlot = runCatching { storeTimeSlotService.getActiveSlot(storeId) }.getOrNull()
+        val activeSlot = storeTimeSlotService.findActiveSlotOrNull(storeId)
+        if (activeSlot != null && order.timeSlot.id == activeSlot.id) return true
+
+        val liveSession = tableSessionRepository.findActiveSessionBasicByTableId(order.table.id!!)
             ?: return false
-        return order.timeSlot.id == activeSlot.id
+
+        return liveSession.id == order.session.id
     }
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)

@@ -4,6 +4,7 @@ import java.util.UUID
 
 data class TableMoveRequest(val toTableId: UUID)
 data class TableMergeRequest(val sourceTableId: UUID, val targetTableId: UUID)
+data class TableClearRequest(val expectedSessionId: UUID)
 
 data class TableClearResponse(
     val tableId: UUID,
