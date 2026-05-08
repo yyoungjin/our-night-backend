@@ -324,6 +324,8 @@ class OrderCommandService(
 
         }
 
+        publishTableSummary(order.table.id!!)
+
     }
 
     fun cancelOrderItem(orderItemId: UUID, request: OrderItemCancelRequest) {
