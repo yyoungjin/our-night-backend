@@ -43,7 +43,7 @@ enum class ErrorCode(
 
 	// pass
 	PASS_NOT_FOUND(HttpStatus.NOT_FOUND, "PASS_001", "입장권이 존재하지 않아요. 스탭에게 문의해주세요!"),
-	PASS_NOT_ORDERABLE(HttpStatus.UNAUTHORIZED, "PASS_002", "pass를 사용할 수 없습니다(Inactive or time over)"),
+	PASS_NOT_ORDERABLE(HttpStatus.GONE, "PASS_002", "pass를 사용할 수 없습니다(Inactive or time over)"),
 	PASS_KEY_NOT_FOUND(HttpStatus.NOT_FOUND, "PASS_003", "해당 타임슬롯에 설정된 입장 코드가 없습니다."),
 	PASS_CODE_MISMATCH(HttpStatus.BAD_REQUEST, "PASS_004", "입장 코드가 일치하지 않습니다."),
 	PASS_INVALID_STATE(HttpStatus.BAD_REQUEST, "PASS_005", "패스를 활성화할 수 없는 상태입니다."),

@@ -2,6 +2,7 @@ package com.ournight.api_server.api.customer.dto
 
 import com.ournight.api_server.domain.pass.view.PassStatusView
 import com.ournight.api_server.domain.pass.view.PassView
+import com.ournight.api_server.domain.pass.view.MyPassView
 import jakarta.validation.constraints.NotBlank
 import jakarta.validation.constraints.Size
 import java.time.LocalDateTime
@@ -32,6 +33,36 @@ fun PassStatusView.toStatusResponse() = CustomerPassStatusResponse(
     passId = passId,
     activatedAt = activatedAt,
     expiredAt = expiresAt,
+)
+
+data class CustomerMyPassResponse(
+    val passId: UUID,
+    val storeId: UUID,
+    val storeName: String,
+    val slotId: UUID,
+    val slotStartTime: LocalDateTime,
+    val slotEndTime: LocalDateTime,
+    val status: String,
+    val effectiveStatus: String,
+    val orderable: Boolean,
+    val expired: Boolean,
+    val activatedAt: LocalDateTime?,
+    val expiredAt: LocalDateTime?,
+)
+
+fun MyPassView.toMyPassResponse() = CustomerMyPassResponse(
+    passId = passId,
+    storeId = storeId,
+    storeName = storeName,
+    slotId = slotId,
+    slotStartTime = slotStartTime,
+    slotEndTime = slotEndTime,
+    status = status,
+    effectiveStatus = effectiveStatus,
+    orderable = orderable,
+    expired = expired,
+    activatedAt = activatedAt,
+    expiredAt = expiredAt,
 )
 
 // 응답 DTO
