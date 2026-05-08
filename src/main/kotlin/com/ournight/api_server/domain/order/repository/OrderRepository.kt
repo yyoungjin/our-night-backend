@@ -24,7 +24,6 @@ import org.springframework.data.jpa.repository.Modifying
 import org.springframework.data.jpa.repository.Query
 import org.springframework.data.repository.query.Param
 import org.springframework.stereotype.Repository
-import java.time.LocalDateTime
 import java.util.UUID
 
 interface OrderRepository : JpaRepository<Order, UUID>, OrderRepositoryCustom {
@@ -35,11 +34,13 @@ interface OrderRepository : JpaRepository<Order, UUID>, OrderRepositoryCustom {
         JOIN FETCH s.table t
         WHERE t.store.id = :storeId
           AND o.status IN :statuses
+          AND o.timeSlot.id in (:timeSlotIds)
         ORDER BY o.orderedAt ASC
     """)
-    fun findAllByStoreIdAndStatuses(
+    fun findAllByStoreIdAndTimeSlotIdAndStatuses(
         @Param("storeId") storeId: UUID,
-        @Param("statuses") statuses: Collection<OrderStatus>
+        @Param("timeSlotIds") timeSlotIds: Collection<UUID>,
+        @Param("statuses") statuses: Collection<OrderStatus>,
     ): List<Order>
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
@@ -57,15 +58,14 @@ interface OrderRepository : JpaRepository<Order, UUID>, OrderRepositoryCustom {
         left join fetch o.orderItems oi
         left join fetch oi.menu m
         where t.store.id = :storeId
+          and o.timeSlot.id = :timeSlotId
           and s.status in :sessionStatuses
-          and o.orderedAt >= :from and o.orderedAt < :to
         order by o.orderedAt asc, t.tableNumber asc 
         """
     )
-    fun findAllPosOrdersInRangeBySessionStatus(
+    fun findAllPosOrdersByTimeSlotIdAndSessionStatus(
         @Param("storeId") storeId: UUID,
-        @Param("from") from: LocalDateTime,
-        @Param("to") to: LocalDateTime,
+        @Param("timeSlotId") timeSlotId: UUID,
         @Param("sessionStatuses") sessionStatuses: List<SessionStatus>
     ): List<Order>
 
@@ -77,16 +77,15 @@ interface OrderRepository : JpaRepository<Order, UUID>, OrderRepositoryCustom {
         left join fetch oi.menu m
         where t.store.id = :storeId
           and t.id = :tableId
+          and o.timeSlot.id = :timeSlotId
           and s.status in :sessionStatuses
-          and o.orderedAt >= :from and o.orderedAt < :to
         order by o.orderedAt asc
         """
     )
-    fun findAllPosOrdersInRangeByTableAndSessionStatus(
+    fun findAllPosOrdersByTimeSlotIdAndTableAndSessionStatus(
         @Param("storeId") storeId: UUID,
         @Param("tableId") tableId: UUID,
-        @Param("from") from: LocalDateTime,
-        @Param("to") to: LocalDateTime,
+        @Param("timeSlotId") timeSlotId: UUID,
         @Param("sessionStatuses") sessionStatuses: List<SessionStatus>
     ): List<Order>
 
@@ -113,11 +112,17 @@ interface OrderRepository : JpaRepository<Order, UUID>, OrderRepositoryCustom {
         left join fetch o.orderItems oi
         left join fetch oi.menu m
         where o.session.id = :sessionId
+          and o.timeSlot.id = :timeSlotId
         order by o.sessionOrderSequence desc 
     """)
-    fun findWithItemsBySessionId(sessionId: UUID): List<Order>
+    fun findWithItemsBySessionIdAndTimeSlotId(
+        @Param("sessionId") sessionId: UUID,
+        @Param("timeSlotId") timeSlotId: UUID,
+    ): List<Order>
 
     fun existsOpenOrderBySessionId(sessionId: UUID): Boolean
+
+    fun existsByTimeSlot_Id(timeSlotId: UUID): Boolean
 
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query(
@@ -146,9 +151,10 @@ interface OrderRepository : JpaRepository<Order, UUID>, OrderRepositoryCustom {
     fun findAllSummariesForAdmin(pageable: Pageable): Page<AdminOrderSummaryView>
 
     @Query("""
-        select o
+        select distinct o
         from Order o
         join fetch o.session s
+        left join fetch o.orderItems oi
         where s.id in :sessionIds
     """)
     fun findBySessionIds(@Param("sessionIds") sessionIds: List<UUID>): List<Order>
@@ -197,6 +203,7 @@ interface OrderRepositoryCustom {
     fun findHallOrdersPage(
         storeId: UUID,
         status: OrderStatus,
+        timeSlotIds: Collection<UUID>,
         cursor: OrderCursor?,
         limitPlusOne: Int,
     ): List<Order>
@@ -205,6 +212,8 @@ interface OrderRepositoryCustom {
 
     fun findKitchenOrdersPage(
         storeId: UUID,
+        status: OrderStatus,
+        timeSlotIds: Collection<UUID>,
         cursor: OrderCursor?,
         limitPlusOne: Int
     ): List<Order>
@@ -259,15 +268,18 @@ class OrderRepositoryImpl(
     override fun findHallOrdersPage(
         storeId: UUID,
         status: OrderStatus,
+        timeSlotIds: Collection<UUID>,
         cursor: OrderCursor?,
         limitPlusOne: Int,
     ): List<Order> {
+        if (timeSlotIds.isEmpty()) return emptyList()
         return queryFactory
             .selectFrom(order)
             .join(order.session, tableSession).fetchJoin()
             .join(tableSession.table, storeTable).fetchJoin()
             .where(
                 storeTable.store.id.eq(storeId),
+                order.timeSlot.id.`in`(timeSlotIds),
                 order.status.eq(status),
                 hallCursorPredicate(cursor)
             )
@@ -294,16 +306,20 @@ class OrderRepositoryImpl(
 
     override fun findKitchenOrdersPage(
         storeId: UUID,
+        status: OrderStatus,
+        timeSlotIds: Collection<UUID>,
         cursor: OrderCursor?,
         limitPlusOne: Int
     ): List<Order> {
+        if (timeSlotIds.isEmpty()) return emptyList()
         return queryFactory
             .selectFrom(order)
             .join(order.session, tableSession).fetchJoin()
             .join(tableSession.table, storeTable).fetchJoin()
             .where(
                 storeTable.store.id.eq(storeId),
-                order.status.eq(OrderStatus.CONFIRMED),
+                order.timeSlot.id.`in`(timeSlotIds),
+                order.status.eq(status),
                 kitchenCursorPredicate(cursor)
             )
             .orderBy(order.orderedAt.desc(), order.id.desc())

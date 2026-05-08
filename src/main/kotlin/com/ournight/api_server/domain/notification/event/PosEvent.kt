@@ -1,6 +1,7 @@
 package com.ournight.api_server.domain.notification.event
 
 import com.ournight.api_server.domain.store.model.StoreTableStatus
+import com.ournight.api_server.domain.session.model.SessionStatus
 import java.math.BigDecimal
 import java.util.UUID
 
@@ -30,8 +31,10 @@ data class TableSummaryChangedEvent(
     val tableNumber: Int,
     val status: StoreTableStatus,
     val sessionId: UUID?,
-    val servedOrderCount: Int,
-    val confirmedOrderCount: Int,
+    val sessionStatus: SessionStatus?,
+    val timeOver: Boolean,
+    val servedOrderItemCount: Int,
+    val unservedOrderItemCount: Int,
     val remainingMinutes: Long?,
     val totalAmount: BigDecimal,
     override val eventStatus: String = "UPDATED",

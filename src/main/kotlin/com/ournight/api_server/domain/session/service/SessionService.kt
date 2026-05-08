@@ -45,6 +45,11 @@ class SessionService(
     private val tableSummaryEventFactory: TableSummaryEventFactory,
 ) {
 
+    private val LIVE_SESSION_STATUSES = listOf(
+        SessionStatus.ACTIVE,
+        SessionStatus.TIME_OVER,
+    )
+
     private val OPEN_ORDER_STATUSES = setOf(
         OrderStatus.PAYMENT_REQUESTED,
         OrderStatus.PENDING_PAYMENT,
@@ -56,8 +61,12 @@ class SessionService(
         val table = storeTableRepository.findByIdForUpdate(tableId)
             ?: throw BusinessException(ErrorCode.TABLE_STORE_MISMATCH)
 
+        val activeSlot = storeTimeSlotService.getActiveSlot(table.store.id!!)
         val existing = tableSessionRepository.findSimpleActiveSessionByTableId(tableId)
         if (existing != null) {
+            if (existing.status == SessionStatus.TIME_OVER) {
+                throw BusinessException(ErrorCode.PASS_NOT_ORDERABLE)
+            }
             if (table.status != StoreTableStatus.OCCUPIED) {
                 table.status = StoreTableStatus.OCCUPIED
             }
@@ -68,6 +77,7 @@ class SessionService(
 
         val session = TableSession(
             table = table,
+            timeSlot = activeSlot,
             status = SessionStatus.ACTIVE
         )
         return tableSessionRepository.save(session)
@@ -95,7 +105,7 @@ class SessionService(
         storeTableService.validateTableBelongsToStore(targetTable, storeId)
 
         val session = findActiveSession(fromTableId)
-        require(session.status == SessionStatus.ACTIVE) { "ACTIVE session만 이동할 수 있습니다." }
+        require(session.status in LIVE_SESSION_STATUSES) { "종료되지 않은 session만 이동할 수 있습니다." }
 
         // 2. 비즈니스 로직 실행
         val openOrders = orderRepository.findBySessionIdAndStatuses(session.id!!, OPEN_ORDER_STATUSES)
@@ -196,7 +206,7 @@ class SessionService(
     }
 
     fun tryCloseSessionIfEmpty(session: TableSession) {
-        if (session.status != SessionStatus.ACTIVE) return
+        if (session.status !in LIVE_SESSION_STATUSES) return
 
         val hasParticipants = sessionParticipantRepository.existsBySessionId(session.id!!)
         val hasOpenOrders = orderRepository.existsBySessionIdAndStatuses(
@@ -215,13 +225,17 @@ class SessionService(
     }
 
     @Transactional
-    fun clearTable(storeId: UUID, tableId: UUID): TableClearResponse {
+    fun clearTable(storeId: UUID, tableId: UUID, expectedSessionId: UUID): TableClearResponse {
         // 1. 엔티티 조회 및 검증
         val table = storeTableService.getTable(tableId)
         storeTableService.validateTableBelongsToStore(table, storeId)
 
         val activeSession = findActiveSessionOrNull(table.id!!)
             ?: throw BusinessException(ErrorCode.ACTIVE_SESSION_NOT_FOUND)
+
+        if (activeSession.id != expectedSessionId) {
+            throw BusinessException(ErrorCode.SESSION_CHANGED)
+        }
 
         val hasOpenOrders = orderRepository.existsBySessionIdAndStatuses(
             activeSession.id!!,
@@ -256,7 +270,7 @@ class SessionService(
         storeTableService.validateTableBelongsToStore(targetTable, storeId)
 
         val sourceSession = findActiveSession(sourceTableId)
-        require(sourceSession.status == SessionStatus.ACTIVE) { "source session이 ACTIVE가 아닙니다." }
+        require(sourceSession.status in LIVE_SESSION_STATUSES) { "source session이 종료되지 않은 상태가 아닙니다." }
 
         val targetSession = getOrCreateActiveSession(targetTable.id!!)
         require(sourceSession.id != targetSession.id) { "같은 session으로는 merge 할 수 없습니다." }
@@ -345,7 +359,7 @@ class SessionService(
     }
 
     private fun closeMergedSourceSessionIfPossible(sourceSession: TableSession) {
-        if (sourceSession.status != SessionStatus.ACTIVE) return
+        if (sourceSession.status !in LIVE_SESSION_STATUSES) return
 
         val hasParticipants = sessionParticipantRepository.existsBySessionId(sourceSession.id!!)
         val hasOpenOrders = orderRepository.existsBySessionIdAndStatuses(

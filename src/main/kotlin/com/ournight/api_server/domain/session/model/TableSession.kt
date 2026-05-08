@@ -1,6 +1,7 @@
 package com.ournight.api_server.domain.session.model
 
 import com.ournight.api_server.domain.store.domain.StoreTable
+import com.ournight.api_server.domain.store.model.StoreTimeSlot
 import jakarta.persistence.*
 import org.hibernate.annotations.CreationTimestamp
 import java.time.LocalDateTime
@@ -18,6 +19,10 @@ class TableSession(
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "store_table_id", nullable = false, columnDefinition = "UUID")
     var table: StoreTable,
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "time_slot_id", nullable = false, columnDefinition = "UUID")
+    val timeSlot: StoreTimeSlot,
 
     @OneToMany(
         mappedBy = "session",
@@ -58,13 +63,19 @@ class TableSession(
     }
 
     fun close() {
-        require(status == SessionStatus.ACTIVE) { "이미 종료된 session 입니다." }
+        require(status == SessionStatus.ACTIVE || status == SessionStatus.TIME_OVER) { "이미 종료된 session 입니다." }
         status = SessionStatus.CLOSED
         endedAt = LocalDateTime.now()
     }
 
+    fun markTimeOver() {
+        if (status == SessionStatus.TIME_OVER) return
+        require(status == SessionStatus.ACTIVE) { "ACTIVE session만 TIME_OVER 처리할 수 있습니다." }
+        status = SessionStatus.TIME_OVER
+    }
+
     fun moveTo(targetTable: StoreTable) {
-        require(status == SessionStatus.ACTIVE) { "ACTIVE session만 이동할 수 있습니다." }
+        require(status == SessionStatus.ACTIVE || status == SessionStatus.TIME_OVER) { "종료되지 않은 session만 이동할 수 있습니다." }
         this.table = targetTable
     }
 

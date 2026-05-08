@@ -36,6 +36,8 @@ data class HostStoreTableResponse(
 
 data class HostActiveTableSessionSummaryResponse(
 	val sessionId: UUID,
+	val sessionStatus: String,
+	val timeOver: Boolean,
 	val servedOrderCount: Int,
 	val confirmedOrderCount: Int,
 	val remainingMinutes: Long?,
@@ -83,4 +85,3 @@ data class HostStoreTableZoneWithTablesResponse(
 	val displayOrder: Int,
 	val tables: List<HostStoreTableResponse>,
 )
-

@@ -6,10 +6,11 @@ import com.ournight.api_server.domain.auth.model.RefreshToken
 import com.ournight.api_server.domain.auth.repository.RefreshTokenRepository
 import com.ournight.api_server.domain.user.model.User
 import com.ournight.api_server.domain.user.repository.UserRepository
+import com.ournight.api_server.global.error.ErrorCode
+import com.ournight.api_server.global.error.exception.BusinessException
 import com.ournight.api_server.infra.kakao.KakaoApiClient
 import com.ournight.api_server.infra.kakao.KakaoAuthClient
 import io.jsonwebtoken.ExpiredJwtException
-import jakarta.servlet.http.HttpServletRequest
 import jakarta.transaction.Transactional
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.stereotype.Service
@@ -44,15 +45,16 @@ class AuthService (
             )
         )
 
-        val accessToken = jwtTokenProvider.createAccessToken(user.id!!, user.role)
-        val refreshToken = jwtTokenProvider.createRefreshToken(user.id!!)
+        val userId = user.id!!
+        val accessToken = jwtTokenProvider.createAccessToken(userId, user.role)
+        val refreshToken = jwtTokenProvider.createRefreshToken(userId)
 
-        refreshTokenRepository.save(RefreshToken(user.id.toString(), refreshToken))
+        refreshTokenRepository.save(RefreshToken.from(userId, refreshToken))
 
         return AuthDtos.LoginResponse(
             accessToken = accessToken,
             refreshToken = refreshToken,
-            userId = user.id,
+            userId = userId,
             nickname = user.nickname
         )
     }
@@ -60,26 +62,27 @@ class AuthService (
     @Transactional
     fun reissue(refreshToken: String): AuthDtos.TokenResponse {
         if (!jwtTokenProvider.validateToken(refreshToken)) {
-            throw IllegalArgumentException("Invalid refresh token")
+            throw BusinessException(ErrorCode.UNAUTHORIZED, message = "Invalid refresh token")
         }
         val userId: UUID = jwtTokenProvider.getUserIdFromToken(refreshToken)
 
-        val savedToken = refreshTokenRepository.findById(userId.toString())
-            .orElseThrow { IllegalArgumentException("Refresh token not found") }
-        if (savedToken.token != refreshToken) {
-            throw IllegalArgumentException("Token mismatch")
+        val savedToken = findSavedRefreshToken(userId, refreshToken)
+        if (savedToken.userId != userId.toString() || savedToken.token != refreshToken) {
+            throw BusinessException(ErrorCode.UNAUTHORIZED, message = "Token mismatch")
         }
-        val user = userRepository.findById(userId).orElseThrow { IllegalArgumentException("User not found") }
+        val user = userRepository.findById(userId).orElseThrow {
+            BusinessException(ErrorCode.USER_NOT_FOUND)
+        }
 
         val newAccessToken = jwtTokenProvider.createAccessToken(user.id!!, user.role)
-        val newRefreshToken = jwtTokenProvider.createRefreshToken(user.id!!)
-        refreshTokenRepository.save(
-            RefreshToken(userId.toString(), newRefreshToken)
-        )
+
+        // 동일 계정 다중 POS 사용을 위해 refresh token은 사용자당 1개가 아니라
+        // 로그인 세션별로 유지한다. reissue에서는 access token만 갱신한다.
+        refreshTokenRepository.save(RefreshToken.from(userId, refreshToken))
 
         return AuthDtos.TokenResponse(
             accessToken = newAccessToken,
-            refreshToken = newRefreshToken
+            refreshToken = refreshToken
         )
     }
 
@@ -95,11 +98,33 @@ class AuthService (
             throw IllegalArgumentException("유효하지 않은 Access Token입니다.")
         }
 
-        val savedToken = refreshTokenRepository.findById(userId.toString()).orElse(null)
-        if (savedToken != null && savedToken.token == requestRefreshToken) {
+        val tokenHash = RefreshToken.hash(requestRefreshToken)
+        val savedToken = refreshTokenRepository.findById(tokenHash).orElse(null)
+            ?: refreshTokenRepository.findById(userId.toString()).orElse(null)
+
+        if (savedToken != null && savedToken.userId == userId.toString() && savedToken.token == requestRefreshToken) {
+            refreshTokenRepository.deleteById(savedToken.tokenHash)
             refreshTokenRepository.deleteById(userId.toString())
         } else {
             println("WARN: 로그아웃 요청 토큰 불일치 또는 이미 삭제됨 - User: $userId")
         }
+    }
+
+    private fun findSavedRefreshToken(userId: UUID, refreshToken: String): RefreshToken {
+        val tokenHash = RefreshToken.hash(refreshToken)
+        val tokenRecord = refreshTokenRepository.findById(tokenHash).orElse(null)
+        if (tokenRecord != null) {
+            return tokenRecord
+        }
+
+        // 기존 배포본은 Redis key를 userId로 저장했다. 한 번은 호환 조회한 뒤
+        // 새 tokenHash key로 옮겨, 배포 직후 전체 POS 재로그인을 피한다.
+        val legacyTokenRecord = refreshTokenRepository.findById(userId.toString()).orElse(null)
+        if (legacyTokenRecord != null && legacyTokenRecord.token == refreshToken) {
+            refreshTokenRepository.deleteById(userId.toString())
+            return refreshTokenRepository.save(RefreshToken.from(userId, refreshToken))
+        }
+
+        throw BusinessException(ErrorCode.UNAUTHORIZED, message = "Refresh token not found")
     }
 }

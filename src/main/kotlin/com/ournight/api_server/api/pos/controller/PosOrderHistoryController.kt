@@ -3,13 +3,11 @@ package com.ournight.api_server.api.pos.controller
 import com.ournight.api_server.api.pos.dto.PosTableOrderDetailResponse
 import com.ournight.api_server.api.pos.dto.PosTableOrderSummaryListResponse
 import com.ournight.api_server.domain.order.service.OrderQueryService
-import org.springframework.format.annotation.DateTimeFormat
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
-import java.time.LocalDate
 import java.util.UUID
 
 @RestController
@@ -34,19 +32,15 @@ class PosOrderHistoryController(
     @GetMapping("/history")
     fun listOrderHistory(
         @PathVariable storeId: UUID,
-        @RequestParam
-        @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
-        startDate: LocalDate,
+        @RequestParam slotId: UUID,
     ): PosTableOrderSummaryListResponse =
-        posOrderQueryService.listHistoryTables(storeId, startDate)
+        posOrderQueryService.listHistoryTables(storeId, slotId)
 
     @GetMapping("/history/{sessionId}")
     fun getOrderHistoryBySession(
         @PathVariable storeId: UUID,
         @PathVariable sessionId: UUID,
-        @RequestParam
-        @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
-        startDate: LocalDate,
+        @RequestParam slotId: UUID,
     ): PosTableOrderDetailResponse =
-        posOrderQueryService.getHistorySessionDetail(storeId, sessionId, startDate)
+        posOrderQueryService.getHistorySessionDetail(storeId, sessionId, slotId)
 }
