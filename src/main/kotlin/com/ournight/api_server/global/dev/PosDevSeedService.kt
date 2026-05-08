@@ -243,8 +243,10 @@ class PosDevSeedService(
         status: OrderStatus,
         sessionOrderSequence: Int,
     ): Order {
+        val timeSlot = storeTimeSlotRepository.findAllByStoreId(session.table.store.id!!).first()
         val order = Order(
             session = session,
+            timeSlot = timeSlot,
             status = status,
             commitId = UUID.randomUUID(),
             cartVersion = 1,

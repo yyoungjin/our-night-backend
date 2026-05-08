@@ -9,7 +9,6 @@ import org.springframework.data.jpa.repository.Lock
 import org.springframework.data.jpa.repository.Modifying
 import org.springframework.data.jpa.repository.Query
 import org.springframework.data.repository.query.Param
-import java.time.LocalDateTime
 import java.util.UUID
 
 interface OrderItemRepository : JpaRepository<OrderItem, UUID> {
@@ -105,15 +104,14 @@ interface OrderItemRepository : JpaRepository<OrderItem, UUID> {
         join fetch oi.menu m
         where t.store.id = :storeId
           and o.status = :orderStatus
+          and o.timeSlot.id = :timeSlotId
           and oi.status in :itemStatuses
-          and o.orderedAt >= :from and o.orderedAt < :to
     """)
     fun findAllServingPending(
         @Param("storeId") storeId: UUID,
+        @Param("timeSlotId") timeSlotId: UUID,
         @Param("orderStatus") orderStatus: OrderStatus,
         @Param("itemStatuses") itemStatuses: Collection<OrderItemStatus>,
-        @Param("from") from: LocalDateTime,
-        @Param("to") to: LocalDateTime,
     ): List<OrderItem>
 
     @Modifying(clearAutomatically = true, flushAutomatically = true)

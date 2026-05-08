@@ -15,7 +15,6 @@ import com.ournight.api_server.domain.order.model.OrderItemStatus
 import com.ournight.api_server.domain.order.repository.IssueRepository
 import com.ournight.api_server.domain.order.repository.OrderItemRepository
 import com.ournight.api_server.domain.order.repository.OrderRepository
-import com.ournight.api_server.domain.store.repository.StoreTimeSlotRepository
 import com.ournight.api_server.domain.store.service.StoreTimeSlotService
 import com.ournight.api_server.global.error.ErrorCode
 import com.ournight.api_server.global.error.exception.BusinessException
@@ -35,7 +34,6 @@ class IssueService(
     private val orderRepository: OrderRepository,
     private val orderItemRepository: OrderItemRepository,
     private val eventPublisher: ApplicationEventPublisher,
-    private val storeTimeSlotRepository: StoreTimeSlotRepository,
     private val storeTimeSlotService: StoreTimeSlotService,
 ) {
     @Transactional(readOnly = true)
@@ -93,8 +91,7 @@ class IssueService(
             throw BusinessException(ErrorCode.INVALID_ORDER_ITEM, "이미 요청된 환불 수량을 초과합니다.")
         }
 
-        val originalSlot = storeTimeSlotRepository.findSlotAt(storeId, order.orderedAt)
-            ?: throw BusinessException(ErrorCode.TIMESLOT_INVALID, "해당 주문의 영업 슬롯을 찾을 수 없습니다.")
+        val originalSlot = order.timeSlot
         val refundAmount = item.price.multiply(BigDecimal.valueOf(quantity.toLong()))
 
         val issue = issueRepository.save(
@@ -130,8 +127,7 @@ class IssueService(
         val orderItem = issue.orderItemId?.let { orderItemId ->
             orderItemRepository.findById(orderItemId).orElse(null)
         }
-        val originalSlot = storeTimeSlotRepository.findSlotAt(storeId, originalOrder.orderedAt)
-            ?: throw BusinessException(ErrorCode.TIMESLOT_INVALID, "해당 주문의 영업 슬롯을 찾을 수 없습니다.")
+        val originalSlot = originalOrder.timeSlot
         val quantum = calculateQuantum(originalSlot.startTime, originalOrder.orderedAt)
 
         when (request.actionType) {

@@ -31,8 +31,6 @@ import com.ournight.api_server.domain.order.repository.CartRedisRepository
 import com.ournight.api_server.domain.order.repository.OrderItemChangeRepository
 import com.ournight.api_server.domain.order.repository.OrderItemRepository
 import com.ournight.api_server.domain.order.repository.OrderRepository
-import com.ournight.api_server.domain.store.repository.StoreTimeSlotRepository
-import com.ournight.api_server.domain.store.service.StoreTimeSlotService
 import com.ournight.api_server.global.error.ErrorCode
 import com.ournight.api_server.global.error.exception.BusinessException
 import org.springframework.context.ApplicationEventPublisher
@@ -50,7 +48,6 @@ class OrderCommandService(
     private val issueRepository: IssueRepository,
     private val eventPublisher: ApplicationEventPublisher,
     private val tableSummaryEventFactory: TableSummaryEventFactory,
-    private val storeTimeSlotRepository: StoreTimeSlotRepository,
     private val cartRedisRepository: CartRedisRepository,
 ) {
 
@@ -102,13 +99,10 @@ class OrderCommandService(
         order.confirm()
         cartRedisRepository.clearOrderPointer(order.table.id!!)
 
-        val originalSlot = storeTimeSlotRepository.findSlotAt(storeId, order.orderedAt)
-            ?: throw BusinessException(ErrorCode.TIMESLOT_INVALID, "주문의 영업 슬롯을 찾을 수 없습니다.")
-
         eventPublisher.publishEvent(
             OrderConfirmedForStatEvent(
                 storeId = order.store.id!!,
-                timeSlotId = originalSlot.id!!,
+                timeSlotId = order.timeSlot.id!!,
                 orderId = order.id!!,
                 totalAmount = order.totalAmount,
                 orderedAt = order.orderedAt,
@@ -728,7 +722,7 @@ class OrderCommandService(
     }
 
     private fun resolveTimeSlotId(order: Order): UUID {
-        return storeTimeSlotRepository.findSlotAt(order.store.id!!, order.orderedAt)?.id
+        return order.timeSlot.id
             ?: throw BusinessException(ErrorCode.TIMESLOT_INVALID, "주문의 영업 슬롯을 찾을 수 없습니다.")
     }
 }

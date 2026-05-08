@@ -20,10 +20,6 @@ import com.ournight.api_server.domain.session.repository.SessionParticipantRepos
 import com.ournight.api_server.domain.session.repository.TableSessionRepository
 import com.ournight.api_server.domain.session.service.SessionService
 import com.ournight.api_server.domain.store.dao.StoreMenuRepository
-import com.ournight.api_server.domain.store.dao.StoreRepository
-import com.ournight.api_server.domain.store.dao.StoreTableRepository
-import com.ournight.api_server.domain.store.model.StoreTableStatus
-import com.ournight.api_server.domain.store.repository.StoreTimeSlotRepository
 import com.ournight.api_server.domain.store.service.StoreTimeSlotService
 import com.ournight.api_server.global.error.ErrorCode
 import com.ournight.api_server.global.error.exception.BusinessException
@@ -44,7 +40,6 @@ class OrderCreationService(
     private val sessionParticipantRepository: SessionParticipantRepository,
     private val eventPublisher: ApplicationEventPublisher,
     private val tableSummaryEventFactory: TableSummaryEventFactory,
-    private val storeTimeSlotRepository: StoreTimeSlotRepository,
 ) {
 
     fun createOrderFromCart(
@@ -85,6 +80,7 @@ class OrderCreationService(
 
         val order = Order(
             session = session,
+            timeSlot = activeSlot,
             commitId = commitId,
             cartVersion = cartVersion,
             status = OrderStatus.PENDING_PAYMENT,
@@ -140,6 +136,7 @@ class OrderCreationService(
         if (session.table.store.id != storeId) {
             throw BusinessException(ErrorCode.TABLE_NOT_FOUND)
         }
+        val activeSlot = storeTimeSlotService.getActiveSlot(storeId)
 
         val menuIds = request.items.map { it.menuId }.distinct()
 
@@ -159,6 +156,7 @@ class OrderCreationService(
 
         val order = Order(
             session = session,
+            timeSlot = activeSlot,
             commitId = request.clientRequestId,
             cartVersion = 0,
             status = OrderStatus.CONFIRMED,
@@ -235,13 +233,10 @@ class OrderCreationService(
 
         publishTableSummary(order.table.id!!)
 
-        val originalSlot = storeTimeSlotRepository.findSlotAt(storeId, order.orderedAt)
-            ?: throw BusinessException(ErrorCode.TIMESLOT_INVALID, "주문의 영업 슬롯을 찾을 수 없습니다.")
-
         eventPublisher.publishEvent(
             OrderConfirmedForStatEvent(
                 storeId = savedOrder.store.id!!,
-                timeSlotId = originalSlot.id!!,
+                timeSlotId = savedOrder.timeSlot.id!!,
                 orderId = savedOrder.id!!,
                 totalAmount = savedOrder.totalAmount,
                 orderedAt = savedOrder.orderedAt,

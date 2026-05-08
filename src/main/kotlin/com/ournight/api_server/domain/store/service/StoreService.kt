@@ -258,7 +258,11 @@ class StoreService(
 		}
 		for (slot in toRemove) {
 			val id = slot.id!!
-			if (passRepository.existsByTimeSlot_Id(id) || passKeyRepository.existsBySlotId(id)) {
+			if (
+				passRepository.existsByTimeSlot_Id(id) ||
+				passKeyRepository.existsBySlotId(id) ||
+				orderRepository.existsByTimeSlot_Id(id)
+			) {
 				throw BusinessException(ErrorCode.TIMESLOT_REFERENCED)
 			}
 		}

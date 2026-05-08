@@ -5,6 +5,7 @@ import com.ournight.api_server.domain.order.model.OrderStatus
 import com.ournight.api_server.domain.session.model.TableSession
 import com.ournight.api_server.domain.store.domain.Store
 import com.ournight.api_server.domain.store.domain.StoreTable
+import com.ournight.api_server.domain.store.model.StoreTimeSlot
 import com.ournight.api_server.global.error.ErrorCode
 import com.ournight.api_server.global.error.exception.BusinessException
 import jakarta.persistence.*
@@ -33,6 +34,10 @@ class Order(
 	@ManyToOne(fetch = FetchType.LAZY)
 	@JoinColumn(name = "session_id", nullable = false, columnDefinition = "UUID")
     var session: TableSession,
+
+	@ManyToOne(fetch = FetchType.LAZY)
+	@JoinColumn(name = "time_slot_id", nullable = false, columnDefinition = "UUID")
+	val timeSlot: StoreTimeSlot,
 
 	@Column(name = "ordered_at", nullable = false)
 	@CreationTimestamp
@@ -131,5 +136,4 @@ class Order(
 	}
 
 }
-
 
