@@ -57,6 +57,7 @@ class TableSummaryEventFactory(
             sessionId = activeSession?.id,
             sessionStatus = activeSession?.status,
             timeOver = activeSession?.let { it.status == SessionStatus.TIME_OVER } ?: false,
+            enteredAt = activeSession?.startedAt,
             servedOrderItemCount = servingProgress.servedItemCount,
             unservedOrderItemCount = servingProgress.unservedItemCount,
             remainingMinutes = remainingMinutes,

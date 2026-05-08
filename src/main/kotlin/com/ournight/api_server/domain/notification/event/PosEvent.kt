@@ -5,6 +5,7 @@ import com.ournight.api_server.domain.session.model.SessionStatus
 import com.ournight.api_server.domain.store.domain.StoreMenuStatus
 import java.math.BigDecimal
 import java.time.Instant
+import java.time.LocalDateTime
 import java.util.UUID
 
 interface PosEvent {
@@ -35,6 +36,7 @@ data class TableSummaryChangedEvent(
     val sessionId: UUID?,
     val sessionStatus: SessionStatus?,
     val timeOver: Boolean,
+    val enteredAt: LocalDateTime?,
     val servedOrderItemCount: Int,
     val unservedOrderItemCount: Int,
     val remainingMinutes: Long?,
