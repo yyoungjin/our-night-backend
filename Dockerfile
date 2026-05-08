@@ -15,6 +15,14 @@ RUN java -Djarmode=layertools -jar app.jar extract
 FROM eclipse-temurin:21-jre-alpine
 WORKDIR /app
 
+ARG BUILD_VERSION=unknown
+ARG BUILD_COMMIT=
+ARG BUILD_TIME=
+
+ENV BUILD_VERSION=${BUILD_VERSION}
+ENV BUILD_COMMIT=${BUILD_COMMIT}
+ENV BUILD_TIME=${BUILD_TIME}
+
 COPY --from=extractor /build/dependencies/ ./
 COPY --from=extractor /build/spring-boot-loader/ ./
 COPY --from=extractor /build/snapshot-dependencies/ ./

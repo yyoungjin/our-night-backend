@@ -1,3 +1,9 @@
+variable "aws_dev_account_id" {
+  description = "Alpha/dev 앱 인프라를 관리하는 AWS account ID. 다른 계정 credential로 apply하면 provider가 실패한다."
+  type        = string
+  default     = "000000000001"
+}
+
 variable "ecr_image_tag" {
   description = "ECS에서 실행할 ECR 이미지 태그"
   type        = string

@@ -4,6 +4,8 @@ import com.ournight.api_server.domain.pass.model.Pass
 import com.ournight.api_server.domain.pass.model.PassStatus
 import com.ournight.api_server.domain.pass.repository.PassKeyRepository
 import com.ournight.api_server.domain.pass.repository.PassRepository
+import com.ournight.api_server.domain.pass.view.AdminPassView
+import com.ournight.api_server.domain.pass.view.MyPassView
 import com.ournight.api_server.domain.pass.view.PassStatusView
 import com.ournight.api_server.domain.pass.view.PassView
 import com.ournight.api_server.domain.store.repository.StoreTimeSlotRepository
@@ -12,6 +14,7 @@ import com.ournight.api_server.global.error.ErrorCode
 import com.ournight.api_server.global.error.exception.BusinessException
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
+import java.time.LocalDateTime
 import java.util.UUID
 
 @Service
@@ -22,6 +25,81 @@ class PassService(
     private val passKeyRepository: PassKeyRepository,
     private val userRepository: UserRepository,
 ) {
+    @Transactional(readOnly = true)
+    fun getAdminPasses(): List<AdminPassView> {
+        val now = LocalDateTime.now()
+        return passRepository.findAllWithUserTimeSlotAndStoreForAdmin().map { it.toAdminPassView(now) }
+    }
+
+    @Transactional
+    fun updateAdminPassStatus(passId: UUID, status: PassStatus): AdminPassView {
+        val pass = passRepository.findById(passId)
+            .orElseThrow { BusinessException(ErrorCode.PASS_NOT_FOUND) }
+
+        when (status) {
+            PassStatus.INACTIVE -> {
+                pass.status = PassStatus.INACTIVE
+                pass.activatedAt = null
+                pass.expiresAt = null
+            }
+            PassStatus.ACTIVATED -> {
+                if (pass.activatedAt == null || pass.expiresAt == null || pass.isExpired()) {
+                    pass.activatedAt = null
+                    pass.expiresAt = null
+                    pass.status = PassStatus.INACTIVE
+                    pass.activate(timeLimitMinutes = pass.store.timeLimit.toLong())
+                } else {
+                    pass.status = PassStatus.ACTIVATED
+                }
+            }
+            PassStatus.EXPIRED -> {
+                pass.expire()
+            }
+        }
+
+        return passRepository.save(pass).toAdminPassView(LocalDateTime.now())
+    }
+
+    @Transactional(readOnly = true)
+    fun getMyPasses(userId: UUID): List<MyPassView> {
+        val now = LocalDateTime.now()
+        return passRepository.findAllByUserIdWithTimeSlotAndStore(userId).map { pass ->
+            val expired = pass.isExpired(now)
+            val orderable = pass.isOrderable(now)
+            val effectiveStatus = if (expired && pass.status == PassStatus.ACTIVATED) {
+                PassStatus.EXPIRED.name
+            } else {
+                pass.status.name
+            }
+
+            MyPassView(
+                passId = pass.id!!,
+                storeId = pass.store.id!!,
+                storeName = pass.store.name,
+                slotId = pass.timeSlot.id!!,
+                slotStartTime = pass.timeSlot.startTime,
+                slotEndTime = pass.timeSlot.endTime,
+                status = pass.status.name,
+                effectiveStatus = effectiveStatus,
+                orderable = orderable,
+                expired = expired,
+                activatedAt = pass.activatedAt,
+                expiredAt = pass.expiresAt,
+            )
+        }
+    }
+
+    @Transactional(readOnly = true)
+    fun ensureOrderablePassForStore(userId: UUID, storeId: UUID) {
+        val now = LocalDateTime.now()
+        val hasOrderablePass = passRepository
+            .findAllByUserIdAndStoreIdWithTimeSlotAndStore(userId, storeId)
+            .any { it.isOrderable(now) }
+
+        if (!hasOrderablePass) {
+            throw BusinessException(ErrorCode.PASS_NOT_ORDERABLE)
+        }
+    }
 
     @Transactional(readOnly = true)
     fun getPassStatus(userId: UUID, storeId: UUID, slotId: UUID): PassStatusView {
@@ -116,4 +194,32 @@ class PassService(
         activatedAt = pass.activatedAt,
         expiredAt = pass.expiresAt
     )
+
+    private fun Pass.toAdminPassView(now: LocalDateTime): AdminPassView {
+        val expired = this.isExpired(now)
+        val orderable = this.isOrderable(now)
+        val effectiveStatus = if (expired && this.status == PassStatus.ACTIVATED) {
+            PassStatus.EXPIRED.name
+        } else {
+            this.status.name
+        }
+
+        return AdminPassView(
+            passId = this.id!!,
+            userId = this.user.id!!,
+            kakaoId = this.user.kakaoId,
+            nickname = this.user.nickname,
+            storeId = this.store.id!!,
+            storeName = this.store.name,
+            slotId = this.timeSlot.id!!,
+            slotStartTime = this.timeSlot.startTime,
+            slotEndTime = this.timeSlot.endTime,
+            status = this.status.name,
+            effectiveStatus = effectiveStatus,
+            orderable = orderable,
+            expired = expired,
+            activatedAt = this.activatedAt,
+            expiredAt = this.expiresAt,
+        )
+    }
 }

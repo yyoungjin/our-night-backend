@@ -3,6 +3,7 @@ package com.ournight.api_server.api.pos.controller
 import com.ournight.api_server.api.pos.dto.KitchenOrderCardDto
 import com.ournight.api_server.api.pos.dto.KitchenOrderItemDto
 import com.ournight.api_server.api.pos.dto.KitchenOrderListResponse
+import com.ournight.api_server.domain.order.model.OrderStatus
 import com.ournight.api_server.domain.order.model.decodeCursor
 import com.ournight.api_server.domain.order.model.encodeCursor
 import com.ournight.api_server.domain.order.service.OrderService
@@ -40,6 +41,7 @@ class KitchenOrderController(
     @GetMapping("/active-items")
     fun getActiveKitchenItems(
         @PathVariable storeId: UUID,
+        @RequestParam(required = false, defaultValue = "CONFIRMED") status: OrderStatus,
         @RequestParam(required = false) cursor: String?,
         @RequestParam(required = false, defaultValue = "10") limit: Int,
     ): ResponseEntity<KitchenOrderListResponse> {
@@ -47,7 +49,7 @@ class KitchenOrderController(
 
         val decodedCursor = cursor?.let { decodeCursor(it) }
 
-        val result = orderService.listKitchenOrders(storeId, decodedCursor, safeLimit)
+        val result = orderService.listKitchenOrders(storeId, status, decodedCursor, safeLimit)
         val now = LocalDateTime.now()
 
         val response = KitchenOrderListResponse(

@@ -1,7 +1,8 @@
 # 2_app_infra/main.tf
 
 provider "aws" {
-  region = "ap-northeast-2"
+  region              = "ap-northeast-2"
+  allowed_account_ids = [var.aws_dev_account_id]
 }
 
 data "aws_caller_identity" "current" {}
@@ -329,9 +330,9 @@ resource "aws_ecs_service" "api" {
     aws_iam_role_policy_attachment.ecs_task_execution_role
   ]
 
-  lifecycle {
-    ignore_changes = [task_definition]
-  }
+  # lifecycle {
+  #   ignore_changes = [task_definition]
+  # }
 }
 
 resource "aws_appautoscaling_target" "api" {

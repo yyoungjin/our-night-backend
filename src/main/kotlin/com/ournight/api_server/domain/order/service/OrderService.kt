@@ -35,8 +35,8 @@ class OrderService(
         creation.createHallOrder(storeId, request)
 
     // query
-    fun listKitchenOrders(storeId: UUID, cursor: OrderCursor?, limit: Int): KitchenOrderListResult =
-        query.listKitchenOrders(storeId, cursor, limit)
+    fun listKitchenOrders(storeId: UUID, status: OrderStatus, cursor: OrderCursor?, limit: Int): KitchenOrderListResult =
+        query.listKitchenOrders(storeId, status, cursor, limit)
 
     fun listHallOrders(storeId: UUID, status: OrderStatus, cursor: OrderCursor?, limit: Int): HallOrderListResult =
         query.listHallOrders(storeId, status, cursor, limit)

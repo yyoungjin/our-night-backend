@@ -33,6 +33,21 @@ class StoreTimeSlotService(
         return getActiveSlot(storeId, LocalDateTime.now(clock))
     }
 
+    fun findActiveSlotOrNull(storeId: UUID): StoreTimeSlot? {
+        return findActiveSlotOrNull(storeId, LocalDateTime.now(clock))
+    }
+
+    fun findActiveSlotOrNull(storeId: UUID, now: LocalDateTime): StoreTimeSlot? {
+        val slots = storeTimeSlotRepository
+            .findAllByStore_IdAndStartTimeLessThanEqualAndEndTimeGreaterThan(storeId, now, now)
+
+        return when (slots.size) {
+            1 -> slots[0]
+            0 -> null
+            else -> throw BusinessException(ErrorCode.MULTIPLE_ACTIVE_TIME_SLOTS)
+        }
+    }
+
     fun getActiveSlot(storeId: UUID, now: LocalDateTime): StoreTimeSlot {
         val slots = storeTimeSlotRepository
             .findAllByStore_IdAndStartTimeLessThanEqualAndEndTimeGreaterThan(storeId, now, now)
@@ -42,6 +57,11 @@ class StoreTimeSlotService(
             0 -> throw BusinessException(ErrorCode.ACTIVE_TIME_SLOT_NOT_FOUND)
             else -> throw BusinessException(ErrorCode.MULTIPLE_ACTIVE_TIME_SLOTS)
         }
+    }
+
+    fun getSlot(storeId: UUID, slotId: UUID): StoreTimeSlot {
+        return storeTimeSlotRepository.findByIdAndStore_Id(slotId, storeId)
+            ?: throw BusinessException(ErrorCode.TIMESLOT_INVALID, "timeSlot not found for store")
     }
 
     fun getDoorStatus(user: User, storeId: UUID, slotId: UUID): DoorStatusView {

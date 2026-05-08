@@ -16,6 +16,9 @@ import com.ournight.api_server.domain.notification.event.OrdersReassignedToSessi
 import com.ournight.api_server.domain.notification.event.PaymentVerificationNeededEvent
 import com.ournight.api_server.domain.notification.event.ServingRequestedEvent
 import com.ournight.api_server.domain.notification.event.TableSummaryChangedEvent
+import com.ournight.api_server.domain.order.repository.OrderRepository
+import com.ournight.api_server.domain.session.repository.TableSessionRepository
+import com.ournight.api_server.domain.store.service.StoreTimeSlotService
 import org.springframework.data.redis.connection.stream.StreamRecords
 import org.springframework.data.redis.core.StringRedisTemplate
 import org.springframework.scheduling.annotation.Scheduled
@@ -28,22 +31,28 @@ import java.util.concurrent.ConcurrentHashMap
 @Component
 class PosNotificationPublisher(
     private val redisTemplate: StringRedisTemplate,
-    private val objectMapper: ObjectMapper
+    private val objectMapper: ObjectMapper,
+    private val orderRepository: OrderRepository,
+    private val tableSessionRepository: TableSessionRepository,
+    private val storeTimeSlotService: StoreTimeSlotService,
 ) {
     private val touchedKeys = ConcurrentHashMap<String, Boolean>()
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     fun handlePaymentVerification(event: PaymentVerificationNeededEvent) {
+        if (!isCurrentSlotOrderEvent(event.storeId, event.orderId)) return
         publishToStoreStream(event.storeId, "HALL_PAYMENT", event)
     }
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     fun handleCookingRequest(event: CookingRequestedEvent) {
+        if (!isCurrentSlotOrderEvent(event.storeId, event.orderId)) return
         publishToStoreStream(event.storeId, "KITCHEN_COOK", event)
     }
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     fun handleServingRequest(event: ServingRequestedEvent) {
+        if (!isCurrentSlotOrderEvent(event.storeId, event.orderId)) return
         publishToStoreStream(event.storeId, "HALL_SERVE", event)
     }
 
@@ -54,6 +63,7 @@ class PosNotificationPublisher(
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     fun handleHallPaymentResolved(event: HallPaymentResolvedEvent) {
+        if (!isCurrentSlotOrderEvent(event.storeId, event.orderId)) return
         publishToStoreStream(event.storeId, "HALL_PAYMENT_RESOLVED", event)
     }
 
@@ -64,37 +74,55 @@ class PosNotificationPublisher(
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     fun handleKitchenCookResolved(event: KitchenCookResolvedEvent) {
+        if (!isCurrentSlotOrderEvent(event.storeId, event.orderId)) return
         publishToStoreStream(event.storeId, "KITCHEN_COOK_RESOLVED", event)
     }
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     fun handleHallServeResolved(event: HallServeResolvedEvent) {
+        if (!isCurrentSlotOrderEvent(event.storeId, event.orderId)) return
         publishToStoreStream(event.storeId, "HALL_SERVE_RESOLVED", event)
     }
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     fun handleHallOrderItemCanceled(event: HallOrderItemCanceledEvent) {
+        if (!isCurrentSlotOrderEvent(event.storeId, event.orderId)) return
         publishToStoreStream(event.storeId, "HALL_ORDER_ITEM_CANCELED", event)
     }
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     fun handleKitchenOrderItemCanceled(event: KitchenOrderItemCanceledEvent) {
+        if (!isCurrentSlotOrderEvent(event.storeId, event.orderId)) return
         publishToStoreStream(event.storeId, "KITCHEN_ORDER_ITEM_CANCELED", event)
     }
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     fun handleHallOrderItemDecreased(event: HallOrderItemDecreasedEvent) {
+        if (!isCurrentSlotOrderEvent(event.storeId, event.orderId)) return
         publishToStoreStream(event.storeId, "HALL_ORDER_ITEM_DECREASED", event)
     }
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     fun handleKitchenOrderItemDecreased(event: KitchenOrderItemDecreasedEvent) {
+        if (!isCurrentSlotOrderEvent(event.storeId, event.orderId)) return
         publishToStoreStream(event.storeId, "KITCHEN_ORDER_ITEM_DECREASED", event)
     }
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     fun handleOrdersReassigned(event: OrdersReassignedToSessionEvent) {
+        if (!event.orderIds.any { isCurrentSlotOrderEvent(event.storeId, it) }) return
         publishToStoreStream(event.storeId, "ORDERS_REASSIGNED_TO_SESSION", event)
+    }
+
+    private fun isCurrentSlotOrderEvent(storeId: UUID, orderId: UUID): Boolean {
+        val order = orderRepository.findById(orderId).orElse(null) ?: return false
+        val activeSlot = storeTimeSlotService.findActiveSlotOrNull(storeId)
+        if (activeSlot != null && order.timeSlot.id == activeSlot.id) return true
+
+        val liveSession = tableSessionRepository.findActiveSessionBasicByTableId(order.table.id!!)
+            ?: return false
+
+        return liveSession.id == order.session.id
     }
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)

@@ -12,6 +12,46 @@ interface PassRepository : JpaRepository<Pass, UUID> {
 
     fun existsByTimeSlot_Id(timeSlotId: UUID): Boolean
 
+    @Query(
+        """
+        select p
+        from Pass p
+        join fetch p.timeSlot ts
+        join fetch ts.store s
+        where p.user.id = :userId
+        order by ts.startTime desc
+        """
+    )
+    fun findAllByUserIdWithTimeSlotAndStore(@Param("userId") userId: UUID): List<Pass>
+
+    @Query(
+        """
+        select p
+        from Pass p
+        join fetch p.user u
+        join fetch p.timeSlot ts
+        join fetch ts.store s
+        order by ts.startTime desc, u.kakaoId asc
+        """
+    )
+    fun findAllWithUserTimeSlotAndStoreForAdmin(): List<Pass>
+
+    @Query(
+        """
+        select p
+        from Pass p
+        join fetch p.timeSlot ts
+        join fetch ts.store s
+        where p.user.id = :userId
+          and s.id = :storeId
+        order by ts.startTime desc
+        """
+    )
+    fun findAllByUserIdAndStoreIdWithTimeSlotAndStore(
+        @Param("userId") userId: UUID,
+        @Param("storeId") storeId: UUID,
+    ): List<Pass>
+
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query(
         """

@@ -42,7 +42,7 @@ enum class ErrorCode(
 
 	// pass
 	PASS_NOT_FOUND(HttpStatus.NOT_FOUND, "PASS_001", "입장권이 존재하지 않아요. 스탭에게 문의해주세요!"),
-	PASS_NOT_ORDERABLE(HttpStatus.UNAUTHORIZED, "PASS_002", "pass를 사용할 수 없습니다(Inactive or time over)"),
+	PASS_NOT_ORDERABLE(HttpStatus.GONE, "PASS_002", "pass를 사용할 수 없습니다(Inactive or time over)"),
 	PASS_KEY_NOT_FOUND(HttpStatus.NOT_FOUND, "PASS_003", "해당 타임슬롯에 설정된 입장 코드가 없습니다."),
 	PASS_CODE_MISMATCH(HttpStatus.BAD_REQUEST, "PASS_004", "입장 코드가 일치하지 않습니다."),
 	PASS_INVALID_STATE(HttpStatus.BAD_REQUEST, "PASS_005", "패스를 활성화할 수 없는 상태입니다."),
@@ -55,8 +55,9 @@ enum class ErrorCode(
 	SESSION_HAS_OPEN_ORDERS(HttpStatus.UNAUTHORIZED, "SESSION_005", "현재 세션에 완료(completed or canceled)되지 못한 주문이 있어."),
 	PASS_ALREADY_JOINED_OTHER_SESSION(HttpStatus.UNAUTHORIZED, "SESSION_006", "한 사용자는 여러 세션에 참가할 수 없습니다."),
 	SESSION_INVALID_STATE_IN_MERGE(HttpStatus.UNAUTHORIZED, "SESSION_007", "session, sessionParticipant의 무결성이 깨졌습니다."),
-	TABLE_CLEAR_NOT_ALLOWED_WITH_OPEN_ORDERS(HttpStatus.FORBIDDEN, "SESSION_008", "테이블 정리는 열린 주문이 없을 때만 가능합니다."),
+	TABLE_CLEAR_NOT_ALLOWED_WITH_OPEN_ORDERS(HttpStatus.CONFLICT, "SESSION_008", "아직 진행 중인 주문이 있어요. 주문을 완료하거나 취소한 뒤 정리해주세요."),
 	SESSION_NOT_FOUND(HttpStatus.NOT_FOUND, "SESSION_009", "정의되지 않은 세션입니다. 없는."),
+	SESSION_CHANGED(HttpStatus.CONFLICT, "SESSION_010", "테이블의 현재 이용 세션이 변경되었습니다."),
 
 	// 메뉴
 	CATEGORY_NOT_FOUND(HttpStatus.NOT_FOUND, "MENU_001", "존재하지 않는 카테고리입니다."),

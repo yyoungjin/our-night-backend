@@ -8,6 +8,8 @@ IMAGE_TAG       ?= amd64
 
 ECR_REGISTRY := $(AWS_ACCOUNT_ID).dkr.ecr.$(AWS_REGION).amazonaws.com
 ECR_IMAGE    := $(ECR_REGISTRY)/$(ECR_REPO):$(IMAGE_TAG)
+BUILD_COMMIT ?= $(shell git rev-parse HEAD 2>/dev/null || echo unknown)
+BUILD_TIME   ?= $(shell date -u +"%Y-%m-%dT%H:%M:%SZ")
 
 .PHONY: ecr-login docker-build docker-tag ecr-push ecr-release docker-buildx-push deploy-alpha
 
@@ -17,7 +19,11 @@ ecr-login:
 
 # 2. 로컬 이미지 빌드 (linux/amd64, 로컬 Docker에 로드)
 docker-build:
-	docker build --platform linux/amd64 -t $(LOCAL_IMAGE):$(IMAGE_TAG) --load .
+	docker build --platform linux/amd64 \
+		--build-arg BUILD_VERSION=$(IMAGE_TAG) \
+		--build-arg BUILD_COMMIT=$(BUILD_COMMIT) \
+		--build-arg BUILD_TIME=$(BUILD_TIME) \
+		-t $(LOCAL_IMAGE):$(IMAGE_TAG) --load .
 
 # 3. ECR 주소로 태그
 docker-tag:
