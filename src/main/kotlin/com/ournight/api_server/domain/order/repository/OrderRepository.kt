@@ -322,14 +322,14 @@ class OrderRepositoryImpl(
                 order.status.eq(status),
                 kitchenCursorPredicate(cursor)
             )
-            .orderBy(order.orderedAt.desc(), order.id.desc())
+            .orderBy(order.orderedAt.asc(), order.id.asc())
             .limit(limitPlusOne.toLong())
             .fetch()
     }
 
     private fun kitchenCursorPredicate(cursor: OrderCursor?): BooleanExpression? {
         if (cursor == null) return null
-        return order.orderedAt.lt(cursor.orderedAt)
-            .or(order.orderedAt.eq(cursor.orderedAt).and(order.id.lt(cursor.orderId)))
+        return order.orderedAt.gt(cursor.orderedAt)
+            .or(order.orderedAt.eq(cursor.orderedAt).and(order.id.gt(cursor.orderId)))
     }
 }

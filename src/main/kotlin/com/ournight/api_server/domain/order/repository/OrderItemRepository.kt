@@ -74,7 +74,6 @@ interface OrderItemRepository : JpaRepository<OrderItem, UUID> {
         join fetch oi.order o 
         where o.id in :orderIds
             and m.requiresCooking = true
-        order by o.id asc, m.sequence asc, oi.id asc
     """)
     fun findKitchenItemsByOrderIds(
         @Param("orderIds") orderIds: List<UUID>,

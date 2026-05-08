@@ -3,7 +3,6 @@ package com.ournight.api_server.domain.store.application
 import com.ournight.api_server.api.host.dto.HostActiveTableSessionSummaryResponse
 import com.ournight.api_server.api.host.dto.HostStoreTableResponse
 import com.ournight.api_server.api.host.dto.HostStoreTableZoneWithTablesResponse
-import com.ournight.api_server.domain.call.repository.CallRequestRepository
 import com.ournight.api_server.domain.order.domain.Order
 import com.ournight.api_server.domain.order.model.OrderItemStatus
 import com.ournight.api_server.domain.order.model.OrderStatus
@@ -37,7 +36,6 @@ class StoreTableService(
 	private val storeTableZoneRepository: StoreTableZoneRepository,
 	private val tableSessionRepository: TableSessionRepository,
 	private val orderRepository: OrderRepository,
-	private val callRequestRepository: CallRequestRepository,
 	@Value("\${app.client.base-url}")
 	private val clientBaseUrl: String,
 
@@ -158,18 +156,6 @@ class StoreTableService(
 
 		val result = mutableListOf<StoreTable>()
 
-		val tablesToDelete = existingTables.filter { it.id!! !in requestedIds }
-		if (tablesToDelete.isNotEmpty()) {
-			tablesToDelete.forEach { table ->
-				val tableId = table.id!!
-				if (tableSessionRepository.existsByTableId(tableId) || callRequestRepository.existsByTableId(tableId)) {
-					throw BusinessException(ErrorCode.TABLE_REFERENCED)
-				}
-			}
-			storeTableRepository.deleteAll(tablesToDelete)
-			storeTableRepository.flush()
-		}
-
 		command.tables.forEach { item ->
 			val zone = zones[item.zoneId]
 				?: throw BusinessException(ErrorCode.TABLE_ZONE_NOT_FOUND)
@@ -203,6 +189,11 @@ class StoreTableService(
 			}
 
 			result.add(table)
+		}
+
+		val tablesToDelete = existingTables.filter { it.id!! !in requestedIds }
+		if (tablesToDelete.isNotEmpty()) {
+			storeTableRepository.deleteAll(tablesToDelete)
 		}
 
 		return result

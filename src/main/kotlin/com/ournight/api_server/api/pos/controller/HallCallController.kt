@@ -2,7 +2,6 @@ package com.ournight.api_server.api.pos.controller
 
 import com.ournight.api_server.api.host.dto.HallCallRequestResponse
 import com.ournight.api_server.domain.call.service.CallService
-import com.ournight.api_server.domain.notification.service.SseNotificationService
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PatchMapping
@@ -15,10 +14,8 @@ import java.util.UUID
 @RestController
 @RequestMapping("/api/pos/{storeId}/hall/calls")
 class HallCallController(
-    val callService: CallService,
-    private val sseNotificationService: SseNotificationService,
+    val callService: CallService
 ) {
-    private val streamWatermarkHeader = "X-Pos-Stream-Watermark"
 
     // 직원이 호출 완료 처리
     @PostMapping("/{callRequestId}/complete")
@@ -41,11 +38,8 @@ class HallCallController(
     fun getActiveCallRequests(
         @PathVariable storeId: UUID
     ): ResponseEntity<List<HallCallRequestResponse>> {
-        val watermark = sseNotificationService.currentWatermark(storeId)
         val result = callService.getActiveCallRequests(storeId)
-        return ResponseEntity.ok()
-            .header(streamWatermarkHeader, watermark)
-            .body(result)
+        return ResponseEntity.ok(result)
     }
 
 }
