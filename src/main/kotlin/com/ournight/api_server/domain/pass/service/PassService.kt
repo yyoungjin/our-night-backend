@@ -31,6 +31,7 @@ class PassService(
         return passRepository.findAllWithUserTimeSlotAndStoreForAdmin().map { it.toAdminPassView(now) }
     }
 
+    @Transactional
     fun updateAdminPassStatus(passId: UUID, status: PassStatus): AdminPassView {
         val pass = passRepository.findById(passId)
             .orElseThrow { BusinessException(ErrorCode.PASS_NOT_FOUND) }
