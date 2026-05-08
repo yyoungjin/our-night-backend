@@ -37,24 +37,44 @@ class IssueService(
     private val storeTimeSlotService: StoreTimeSlotService,
 ) {
     @Transactional(readOnly = true)
+    fun getActiveIssues(storeId: UUID, slotId: UUID): List<IssueSummaryResponse> {
+        val slot = storeTimeSlotService.getSlot(storeId, slotId)
+        return getActiveIssuesBySlotId(storeId, slot.id!!)
+    }
+
+    @Transactional(readOnly = true)
     fun getActiveIssues(storeId: UUID, startDate: LocalDate): List<IssueSummaryResponse> {
         val slot = storeTimeSlotService.getSlotStartedOn(storeId, startDate)
+        return getActiveIssuesBySlotId(storeId, slot.id!!)
+    }
+
+    private fun getActiveIssuesBySlotId(storeId: UUID, slotId: UUID): List<IssueSummaryResponse> {
         return issueRepository
             .findAllByStoreIdAndTimeSlotIdAndStatusOrderByOpenedAtDesc(
                 storeId,
-                slot.id!!,
+                slotId,
                 IssueStatus.OPEN
             )
             .map { it.toSummaryResponse() }
     }
 
     @Transactional(readOnly = true)
+    fun getHistoryIssues(storeId: UUID, slotId: UUID): List<IssueSummaryResponse> {
+        val slot = storeTimeSlotService.getSlot(storeId, slotId)
+        return getHistoryIssuesBySlotId(storeId, slot.id!!)
+    }
+
+    @Transactional(readOnly = true)
     fun getHistoryIssues(storeId: UUID, startDate: LocalDate): List<IssueSummaryResponse> {
         val slot = storeTimeSlotService.getSlotStartedOn(storeId, startDate)
+        return getHistoryIssuesBySlotId(storeId, slot.id!!)
+    }
+
+    private fun getHistoryIssuesBySlotId(storeId: UUID, slotId: UUID): List<IssueSummaryResponse> {
         return issueRepository
             .findAllByStoreIdAndTimeSlotIdAndStatusInOrderByOpenedAtDesc(
                 storeId,
-                slot.id!!,
+                slotId,
                 listOf(IssueStatus.EXECUTED, IssueStatus.REJECTED)
             )
             .map { it.toSummaryResponse() }

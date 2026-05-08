@@ -6,14 +6,12 @@ import com.ournight.api_server.api.pos.dto.SalesGraphPointDto
 import com.ournight.api_server.api.pos.dto.SalesSummaryDto
 import com.ournight.api_server.domain.order.repository.MenuSalesSummaryRepository
 import com.ournight.api_server.domain.order.repository.StoreSalesSummaryRepository
-import org.springframework.format.annotation.DateTimeFormat
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
 import java.math.BigDecimal
-import java.time.LocalDate
 import java.util.UUID
 
 @RestController
@@ -25,12 +23,11 @@ class PosSalesReportController(
     @GetMapping("/daily")
     fun getDailyReport(
         @PathVariable storeId: UUID,
-        @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) startDate: LocalDate,
+        @RequestParam slotId: UUID,
     ): DailyReportResponse {
 
-        // 1. 시간대별 매출 그래프 & 총계 집계 (startDate/baseDate 기준)
-        val summaries = // 해당 날짜(startDate) 전체 통계
-            salesRepository.findAllByStoreIdAndBaseDateOrderByTimeQuantumAsc(storeId, startDate)
+        val summaries =
+            salesRepository.findAllByStoreIdAndTimeSlotIdOrderByTimeQuantumAsc(storeId, slotId)
 
 
         var totalSales = BigDecimal.ZERO
@@ -50,7 +47,7 @@ class PosSalesReportController(
         }
 
         // 2. 메뉴 매출 순위 (금액 높은 순 Top 10)
-        val menuRankings = menuRepository.findTop10ByStoreIdAndBaseDateOrderByTotalAmountDesc(storeId, startDate)
+        val menuRankings = menuRepository.findTop10ByStoreIdAndTimeSlotIdOrderByTotalAmountDesc(storeId, slotId)
             .map {
                 MenuRankingDto(
                     menuId = it.storeMenuId,

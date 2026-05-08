@@ -54,8 +54,8 @@ class TableSummaryEventFactory(
             tableNumber = table.tableNumber,
             status = table.status,
             sessionId = activeSession?.id,
-            servedOrderCount = servingProgress.servedItemCount,
-            confirmedOrderCount = servingProgress.unservedItemCount,
+            servedOrderItemCount = servingProgress.servedItemCount,
+            unservedOrderItemCount = servingProgress.unservedItemCount,
             remainingMinutes = remainingMinutes,
             totalAmount = totalAmount,
         )

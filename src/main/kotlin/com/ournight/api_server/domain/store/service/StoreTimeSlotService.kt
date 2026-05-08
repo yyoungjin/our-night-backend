@@ -44,6 +44,11 @@ class StoreTimeSlotService(
         }
     }
 
+    fun getSlot(storeId: UUID, slotId: UUID): StoreTimeSlot {
+        return storeTimeSlotRepository.findByIdAndStore_Id(slotId, storeId)
+            ?: throw BusinessException(ErrorCode.TIMESLOT_INVALID, "timeSlot not found for store")
+    }
+
     fun getDoorStatus(user: User, storeId: UUID, slotId: UUID): DoorStatusView {
         val slot = validateDoorSlotAccess(user, storeId, slotId)
 

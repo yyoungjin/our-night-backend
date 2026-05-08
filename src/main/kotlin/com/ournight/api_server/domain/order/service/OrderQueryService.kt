@@ -304,8 +304,8 @@ class OrderQueryService(
 
 
     // POS: history table list
-    fun listHistoryTables(storeId: UUID, startDate: LocalDate): PosTableOrderSummaryListResponse {
-        val slot = storeTimeSlotService.getSlotStartedOn(storeId, startDate)
+    fun listHistoryTables(storeId: UUID, slotId: UUID): PosTableOrderSummaryListResponse {
+        val slot = storeTimeSlotService.getSlot(storeId, slotId)
 
         val orders = orderRepository.findAllPosOrdersByTimeSlotIdAndSessionStatus(
             storeId = storeId,
@@ -360,7 +360,7 @@ class OrderQueryService(
     fun getHistorySessionDetail(
         storeId: UUID,
         sessionId: UUID,
-        date: LocalDate,
+        slotId: UUID,
     ): PosTableOrderDetailResponse {
         val session = tableSessionRepository.findById(sessionId)
             .orElseThrow { BusinessException(ErrorCode.SESSION_NOT_FOUND) }
@@ -369,7 +369,7 @@ class OrderQueryService(
             throw BusinessException(ErrorCode.SESSION_NOT_FOUND, "session not in store")
         }
 
-        val slot = storeTimeSlotService.getSlotStartedOn(storeId, date)
+        val slot = storeTimeSlotService.getSlot(storeId, slotId)
 
         return buildSessionDetail(
             slot = slot,

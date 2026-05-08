@@ -95,6 +95,7 @@ class SseNotificationService(
 
         if (!lastEventId.isNullOrBlank()) {
             replayMissingEvents(sKey, lastEventId, emitter)
+            markActive(chanKey)
         }
 
         return emitter
