@@ -12,6 +12,7 @@ import com.ournight.api_server.global.error.ErrorCode
 import com.ournight.api_server.global.error.exception.BusinessException
 import org.springframework.stereotype.Component
 import java.math.BigDecimal
+import java.time.Clock
 import java.time.Duration
 import java.time.LocalDateTime
 import java.util.UUID
@@ -21,6 +22,7 @@ class TableSummaryEventFactory(
     private val storeTableRepository: StoreTableRepository,
     private val tableSessionRepository: TableSessionRepository,
     private val orderRepository: OrderRepository,
+    private val clock: Clock,
 ) {
     private data class ServingProgress(
         val servedItemCount: Int,
@@ -32,7 +34,7 @@ class TableSummaryEventFactory(
             .orElseThrow { BusinessException(ErrorCode.TABLE_NOT_FOUND) }
 
         val activeSession = tableSessionRepository.findActiveSessionByTableId(tableId)
-        val now = LocalDateTime.now()
+        val now = LocalDateTime.now(clock)
 
         val sessionOrders = if (activeSession == null) {
             emptyList()

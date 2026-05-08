@@ -29,6 +29,8 @@ import com.ournight.api_server.global.error.exception.BusinessException
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
+import java.time.Clock
+import java.time.LocalDateTime
 import java.util.UUID
 
 @Service
@@ -43,6 +45,7 @@ class SessionService(
     private val storeTableRepository: StoreTableRepository,
     private val eventPublisher: ApplicationEventPublisher,
     private val tableSummaryEventFactory: TableSummaryEventFactory,
+    private val clock: Clock,
 ) {
 
     private val LIVE_SESSION_STATUSES = listOf(
@@ -78,7 +81,8 @@ class SessionService(
         val session = TableSession(
             table = table,
             timeSlot = activeSlot,
-            status = SessionStatus.ACTIVE
+            status = SessionStatus.ACTIVE,
+            startedAt = LocalDateTime.now(clock),
         )
         return tableSessionRepository.save(session)
     }
@@ -220,7 +224,7 @@ class SessionService(
         )
 
         if (!hasParticipants && !hasOpenOrders) {
-            session.close()
+            session.close(LocalDateTime.now(clock))
             val table = session.table
             val stillActive = tableSessionRepository.findActiveSessionByTableId(table.id!!) != null
             if (!stillActive) {
@@ -251,7 +255,7 @@ class SessionService(
         }
 
         // 2. 비즈니스 로직 실행
-        activeSession.close()
+        activeSession.close(LocalDateTime.now(clock))
         table.clear()
 
         eventPublisher.publishEvent(tableSummaryEventFactory.create(table.id!!))
@@ -380,7 +384,7 @@ class SessionService(
             throw BusinessException(ErrorCode.SESSION_INVALID_STATE_IN_MERGE)
         }
 
-        sourceSession.close()
+        sourceSession.close(LocalDateTime.now(clock))
     }
 
     private fun leaveCurrentSession(pass: Pass): UUID? {

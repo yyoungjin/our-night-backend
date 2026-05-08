@@ -3,7 +3,6 @@ package com.ournight.api_server.domain.session.model
 import com.ournight.api_server.domain.store.domain.StoreTable
 import com.ournight.api_server.domain.store.model.StoreTimeSlot
 import jakarta.persistence.*
-import org.hibernate.annotations.CreationTimestamp
 import java.time.LocalDateTime
 import java.util.UUID
 
@@ -36,8 +35,7 @@ class TableSession(
     var status: SessionStatus = SessionStatus.ACTIVE,
 
     @Column(name = "started_at", nullable = false, updatable = false)
-    @CreationTimestamp
-    val startedAt: LocalDateTime? = null,
+    val startedAt: LocalDateTime = LocalDateTime.now(),
 
     @Column(name = "ended_at")
     var endedAt: LocalDateTime? = null,
@@ -62,10 +60,10 @@ class TableSession(
         return this.currentOrderSequence
     }
 
-    fun close() {
+    fun close(now: LocalDateTime = LocalDateTime.now()) {
         require(status == SessionStatus.ACTIVE || status == SessionStatus.TIME_OVER) { "이미 종료된 session 입니다." }
         status = SessionStatus.CLOSED
-        endedAt = LocalDateTime.now()
+        endedAt = now
     }
 
     fun markTimeOver() {

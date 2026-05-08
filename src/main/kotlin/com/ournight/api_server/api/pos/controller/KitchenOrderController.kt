@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
+import java.time.Clock
 import java.time.Duration
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -25,6 +26,7 @@ import java.util.UUID
 class KitchenOrderController(
     private val orderService: OrderService,
     private val streamWatermarkService: PosStreamWatermarkService,
+    private val clock: Clock,
 ) {
 
     // 조리 완료
@@ -53,7 +55,7 @@ class KitchenOrderController(
             val decodedCursor = cursor?.let { decodeCursor(it) }
 
             val result = orderService.listKitchenOrders(storeId, status, decodedCursor, safeLimit)
-            val now = LocalDateTime.now()
+            val now = LocalDateTime.now(clock)
 
             KitchenOrderListResponse(
                 items = result.items.map { c ->

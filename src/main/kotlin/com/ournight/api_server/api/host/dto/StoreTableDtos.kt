@@ -2,6 +2,7 @@ package com.ournight.api_server.api.host.dto
 
 import com.fasterxml.jackson.annotation.JsonProperty
 import java.math.BigDecimal
+import java.time.LocalDateTime
 import java.util.UUID
 
 data class SaveStoreTableLayoutRequest(
@@ -38,6 +39,7 @@ data class HostActiveTableSessionSummaryResponse(
 	val sessionId: UUID,
 	val sessionStatus: String,
 	val timeOver: Boolean,
+	val enteredAt: LocalDateTime?,
 	val servedOrderCount: Int,
 	val confirmedOrderCount: Int,
 	val remainingMinutes: Long?,

@@ -128,16 +128,16 @@ class Issue(
         return originalQuantity!! - afterQuantity!!
     }
 
-    fun execute() {
+    fun execute(now: LocalDateTime = LocalDateTime.now()) {
         check(status == IssueStatus.OPEN) { "Only OPEN issue can be executed." }
         status = IssueStatus.EXECUTED
-        closedAt = LocalDateTime.now()
+        closedAt = now
     }
 
-    fun reject(reason: String? = null) {
+    fun reject(reason: String? = null, now: LocalDateTime = LocalDateTime.now()) {
         check(status == IssueStatus.OPEN) { "Only OPEN issue can be rejected." }
         status = IssueStatus.REJECTED
-        closedAt = LocalDateTime.now()
+        closedAt = now
         rejectReason = reason
     }
 }

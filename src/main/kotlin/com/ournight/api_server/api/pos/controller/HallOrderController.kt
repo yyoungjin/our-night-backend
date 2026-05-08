@@ -25,6 +25,7 @@ import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
+import java.time.Clock
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDateTime
@@ -37,6 +38,7 @@ import java.util.UUID
 class HallOrderController(
     private val orderService: OrderService,
     private val streamWatermarkService: PosStreamWatermarkService,
+    private val clock: Clock,
 ) {
     // 1. 입금 확인 및 주문 확정
     @PostMapping("/{orderId}/confirm")
@@ -144,7 +146,7 @@ class HallOrderController(
                 limit = safeLimit
             )
 
-            val now = LocalDateTime.now()
+            val now = LocalDateTime.now(clock)
 
             HallOrderListResponse(
                 items = result.items.map { c ->

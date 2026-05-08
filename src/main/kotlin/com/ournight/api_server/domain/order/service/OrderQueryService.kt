@@ -35,6 +35,7 @@ import com.ournight.api_server.global.error.exception.BusinessException
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.math.BigDecimal
+import java.time.Clock
 import java.time.Duration
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -49,6 +50,7 @@ class OrderQueryService(
     private val storeTableRepository: StoreTableRepository,
     private val issueRepository: IssueRepository,
     private val storeTimeSlotService: StoreTimeSlotService,
+    private val clock: Clock,
 ) {
     private val LIVE_SESSION_STATUSES = listOf(
         SessionStatus.ACTIVE,
@@ -276,7 +278,7 @@ class OrderQueryService(
 
     // POS: active table list
     fun listActiveTables(storeId: UUID): PosTableOrderSummaryListResponse {
-        val now = LocalDateTime.now()
+        val now = LocalDateTime.now(clock)
 
         val sessions = tableSessionRepository.findAllActiveSessionsWithParticipantsByStoreId(storeId)
         val timeSlotId = storeTimeSlotService.findActiveSlotOrNull(storeId)?.id
@@ -346,6 +348,14 @@ class OrderQueryService(
             .groupBy { it.session.table.id!! }
             .mapValues { (_, list) -> list.maxByOrNull { it.orderedAt }?.session?.id }
 
+        val timeByTableId = orders
+            .groupBy { it.session.table.id!! }
+            .mapNotNull { (tableId, list) ->
+                val session = list.maxByOrNull { it.orderedAt }?.session ?: return@mapNotNull null
+                tableId to resolveSessionTime(session, LocalDateTime.now(clock))
+            }
+            .toMap()
+
         return PosOrderAssembler.summaryList(
             storeId = storeId,
             timeSlotId = slot.id!!,
@@ -353,7 +363,7 @@ class OrderQueryService(
             tables = tables,
             ordersInSlot = orders,
             executedIssuesByOrderId = executedByOrderId,
-            timeByTableId = emptyMap(),
+            timeByTableId = timeByTableId,
             sessionIdByTableId = sessionIdByTableId
         )
     }
@@ -440,7 +450,7 @@ class OrderQueryService(
             null
         }
 
-        val time = targetSession?.let { resolveSessionTime(it, LocalDateTime.now()) }
+        val time = targetSession?.let { resolveSessionTime(it, LocalDateTime.now(clock)) }
 
         return PosOrderAssembler.detail(
             storeId = storeId,
@@ -494,7 +504,7 @@ class OrderQueryService(
             orders = orders,
             latestIssueByOrderItemId = latestIssueByItemId,
             executedIssuesByOrderId = executedIssues,
-            time = null,
+            time = resolveSessionTime(session, LocalDateTime.now(clock)),
         )
     }
 
