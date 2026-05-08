@@ -9,7 +9,6 @@ import com.ournight.api_server.domain.store.model.StoreTimeSlot
 import com.ournight.api_server.global.error.ErrorCode
 import com.ournight.api_server.global.error.exception.BusinessException
 import jakarta.persistence.*
-import org.hibernate.annotations.CreationTimestamp
 import java.math.BigDecimal
 import java.time.LocalDateTime
 import java.util.UUID
@@ -40,7 +39,6 @@ class Order(
 	val timeSlot: StoreTimeSlot,
 
 	@Column(name = "ordered_at", nullable = false)
-	@CreationTimestamp
 	var orderedAt: LocalDateTime = LocalDateTime.now(),
 
 	@Column(name = "completed_at")
@@ -91,7 +89,7 @@ class Order(
 	}
 
 	// 시스템: 전체 서빙 완료 체크
-	fun checkAndCompleteOrder() {
+	fun checkAndCompleteOrder(now: LocalDateTime = LocalDateTime.now()) {
 		val activeItems = this.orderItems.filter { it.status != OrderItemStatus.CANCELED }
 
 		if (activeItems.isEmpty()) {
@@ -104,7 +102,7 @@ class Order(
 
 		if (allServed) {
 			this.status = OrderStatus.COMPLETED
-			this.completedAt = LocalDateTime.now()
+			this.completedAt = now
 		}
 	}
 
@@ -136,4 +134,3 @@ class Order(
 	}
 
 }
-

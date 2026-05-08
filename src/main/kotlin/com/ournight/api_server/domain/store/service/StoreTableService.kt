@@ -24,6 +24,7 @@ import org.springframework.beans.factory.annotation.Value
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.math.BigDecimal
+import java.time.Clock
 import java.time.Duration
 import java.time.LocalDateTime
 import java.util.UUID
@@ -36,6 +37,7 @@ class StoreTableService(
 	private val storeTableZoneRepository: StoreTableZoneRepository,
 	private val tableSessionRepository: TableSessionRepository,
 	private val orderRepository: OrderRepository,
+	private val clock: Clock,
 	@Value("\${app.client.base-url}")
 	private val clientBaseUrl: String,
 
@@ -218,7 +220,7 @@ class StoreTableService(
 		val orders = if (sessionIds.isEmpty()) emptyList() else orderRepository.findBySessionIds(sessionIds)
 		val ordersBySessionId = orders.groupBy { it.session.id!! }
 
-		val now = LocalDateTime.now()
+		val now = LocalDateTime.now(clock)
 
 		return tables.map { table ->
 			toHostStoreTableResponse(
@@ -256,7 +258,7 @@ class StoreTableService(
 		}
 		val ordersBySessionId = orders.groupBy { it.session.id!! }
 
-		val now = LocalDateTime.now()
+		val now = LocalDateTime.now(clock)
 		val tablesByZoneId = allTables.groupBy { it.zone?.id }
 
 		return zones.map { zone ->
@@ -317,6 +319,7 @@ class StoreTableService(
 				sessionId = session.id!!,
 				sessionStatus = session.status.name,
 				timeOver = session.status == com.ournight.api_server.domain.session.model.SessionStatus.TIME_OVER,
+				enteredAt = session.startedAt,
 				servedOrderCount = servingProgress.servedItemCount,
 				confirmedOrderCount = servingProgress.unservedItemCount,
 				remainingMinutes = remainingMinutes,

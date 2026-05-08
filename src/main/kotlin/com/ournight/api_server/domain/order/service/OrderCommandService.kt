@@ -36,6 +36,8 @@ import org.springframework.context.ApplicationEventPublisher
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.math.BigDecimal
+import java.time.Clock
+import java.time.LocalDateTime
 import java.util.UUID
 
 @Service
@@ -48,6 +50,7 @@ class OrderCommandService(
     private val eventPublisher: ApplicationEventPublisher,
     private val tableSummaryEventFactory: TableSummaryEventFactory,
     private val cartRedisRepository: CartRedisRepository,
+    private val clock: Clock,
 ) {
 
     fun notifyPaymentComplete(orderId: UUID) {
@@ -219,7 +222,7 @@ class OrderCommandService(
 
         item.applyDecrease(request.quantity)
         order.recomputeTotalAmount()
-        order.checkAndCompleteOrder()
+        order.checkAndCompleteOrder(LocalDateTime.now(clock))
 
         if (requiresIssue(previousStatus)) {
             createIssueForDecrease(
@@ -358,7 +361,7 @@ class OrderCommandService(
 
         item.cancelAll()
         order.recomputeTotalAmount()
-        order.checkAndCompleteOrder()
+        order.checkAndCompleteOrder(LocalDateTime.now(clock))
 
         if (requiresIssue(previousStatus)) {
             createIssueForCancelOrderItem(
@@ -559,7 +562,7 @@ class OrderCommandService(
         }
 
         item.completeServing()
-        order.checkAndCompleteOrder()
+        order.checkAndCompleteOrder(LocalDateTime.now(clock))
 
         eventPublisher.publishEvent(
             HallServeResolvedEvent(
@@ -614,6 +617,7 @@ class OrderCommandService(
                 afterQuantity = afterQty,
                 reasonType = reasonType,
                 clientRequestId = clientRequestId,
+                openedAt = LocalDateTime.now(clock),
                 tableNumberSnapshot = item.order.table.tableNumber,
                 menuSummarySnapshot = buildSingleMenuSummary(item.name, decreaseQty),
             )
@@ -643,6 +647,7 @@ class OrderCommandService(
                 afterQuantity = 0,
                 reasonType = reasonType,
                 clientRequestId = clientRequestId,
+                openedAt = LocalDateTime.now(clock),
                 tableNumberSnapshot = item.order.table.tableNumber,
                 menuSummarySnapshot = buildSingleMenuSummary(item.name, beforeQty),
             )
@@ -678,6 +683,7 @@ class OrderCommandService(
                 afterAmount = BigDecimal.ZERO,
                 reasonType = reasonType,
                 clientRequestId = clientRequestId,
+                openedAt = LocalDateTime.now(clock),
                 tableNumberSnapshot = order.table.tableNumber,
                 menuSummarySnapshot = buildOrderMenuSummary(refundableItems),
             )
