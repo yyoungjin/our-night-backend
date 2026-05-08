@@ -154,7 +154,7 @@ class SessionService(
         pass: Pass,
     ): SessionParticipant {
         require(pass.store.id == session.table.store.id) { "pass와 session의 store가 다릅니다." }
-        require(pass.isOrderable()) { "주문 가능한 pass가 아닙니다." }
+        require(pass.isOrderable(LocalDateTime.now(clock))) { "주문 가능한 pass가 아닙니다." }
         require(session.status == SessionStatus.ACTIVE) { "종료된 session에는 참가할 수 없습니다." }
 
         val existingByPass = sessionParticipantRepository.findByPassId(pass.id!!)
@@ -187,7 +187,7 @@ class SessionService(
         val pass = passRepository.findByUserIdAndTimeSlotId(userId, activeSlot.id!!)
             ?: throw BusinessException(ErrorCode.PASS_NOT_FOUND)
 
-        if (!pass.isOrderable()) {
+        if (!pass.isOrderable(LocalDateTime.now(clock))) {
             throw BusinessException(ErrorCode.PASS_NOT_ORDERABLE)
         }
 

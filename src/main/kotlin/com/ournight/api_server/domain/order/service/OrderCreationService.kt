@@ -64,7 +64,7 @@ class OrderCreationService(
         val pass = passRepository.findByUserIdAndTimeSlotId(userId, activeSlot.id!!)
             ?: throw BusinessException(ErrorCode.PASS_NOT_FOUND)
 
-        if (!pass.isOrderable()) {
+        if (!pass.isOrderable(LocalDateTime.now(clock))) {
             throw BusinessException(ErrorCode.PASS_NOT_ORDERABLE)
         }
 
