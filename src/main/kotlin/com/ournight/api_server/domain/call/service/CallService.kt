@@ -20,6 +20,8 @@ import org.springframework.context.ApplicationEventPublisher
 import org.springframework.data.repository.findByIdOrNull
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
+import java.time.Clock
+import java.time.LocalDateTime
 import java.util.UUID
 
 @Service
@@ -31,6 +33,7 @@ class CallService(
     private val storeRepository: StoreRepository,
     private val tableSessionRepository: TableSessionRepository,
     private val eventPublisher: ApplicationEventPublisher,
+    private val clock: Clock,
 ) {
 
     // --- Host 전용 로직 ---
@@ -140,6 +143,7 @@ class CallService(
             callOption = option,
             tableSession = activeSession,
             status = CallStatus.PENDING,
+            createdAt = LocalDateTime.now(clock),
         )
         val savedRequest = callRequestRepository.save(callRequest)
 

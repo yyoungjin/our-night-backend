@@ -22,6 +22,7 @@ import org.springframework.context.ApplicationEventPublisher
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.math.BigDecimal
+import java.time.Clock
 import java.time.Duration
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -35,6 +36,7 @@ class IssueService(
     private val orderItemRepository: OrderItemRepository,
     private val eventPublisher: ApplicationEventPublisher,
     private val storeTimeSlotService: StoreTimeSlotService,
+    private val clock: Clock,
 ) {
     @Transactional(readOnly = true)
     fun getActiveIssues(storeId: UUID, slotId: UUID): List<IssueSummaryResponse> {
@@ -128,6 +130,7 @@ class IssueService(
                 afterQuantity = item.quantity - quantity,
                 reasonType = reasonType,
                 clientRequestId = clientRequestId,
+                openedAt = LocalDateTime.now(clock),
                 tableNumberSnapshot = order.table.tableNumber,
                 menuSummarySnapshot = buildRefundMenuSummary(item.name, quantity),
             )
@@ -152,7 +155,7 @@ class IssueService(
 
         when (request.actionType) {
             HostIssueActionType.EXECUTE -> {
-                issue.execute()
+                issue.execute(LocalDateTime.now(clock))
 
                 eventPublisher.publishEvent(
                     IssueExecutedForStatEvent(
@@ -169,7 +172,7 @@ class IssueService(
                     )
                 )
             }
-            HostIssueActionType.REJECT -> issue.reject()
+            HostIssueActionType.REJECT -> issue.reject(now = LocalDateTime.now(clock))
         }
 
         return issue.toSummaryResponse()

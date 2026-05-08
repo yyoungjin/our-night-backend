@@ -32,6 +32,7 @@ class SecurityConfig(
         http.authorizeHttpRequests {
             it.requestMatchers(HttpMethod.GET, "/", "/api/health", "/api/version").permitAll()
             it.requestMatchers("/api/auth/**").permitAll()
+            it.requestMatchers(HttpMethod.GET, "/api/customer/stores", "/api/customer/stores/*", "/api/customer/stores/*/menus").permitAll()
             it.requestMatchers(HttpMethod.GET, "/api/pos/*/notifications/subscribe").permitAll()
             it.requestMatchers("/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**").permitAll()
             it.requestMatchers(HttpMethod.GET, "/api/admin/users/bootstrap-kakao-admin").permitAll()

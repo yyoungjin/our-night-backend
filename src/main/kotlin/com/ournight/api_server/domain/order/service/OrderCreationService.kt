@@ -27,6 +27,8 @@ import com.ournight.api_server.global.error.exception.BusinessException
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
+import java.time.Clock
+import java.time.LocalDateTime
 import java.util.UUID
 
 @Service
@@ -41,6 +43,7 @@ class OrderCreationService(
     private val sessionParticipantRepository: SessionParticipantRepository,
     private val eventPublisher: ApplicationEventPublisher,
     private val tableSummaryEventFactory: TableSummaryEventFactory,
+    private val clock: Clock,
 ) {
 
     fun createOrderFromCart(
@@ -88,7 +91,8 @@ class OrderCreationService(
             commitId = commitId,
             cartVersion = cartVersion,
             status = OrderStatus.PENDING_PAYMENT,
-            sessionOrderSequence = session.currentOrderSequence
+            sessionOrderSequence = session.currentOrderSequence,
+            orderedAt = LocalDateTime.now(clock),
         )
 
         items.forEach { cartItem ->
@@ -167,7 +171,8 @@ class OrderCreationService(
             commitId = request.clientRequestId,
             cartVersion = 0,
             status = OrderStatus.CONFIRMED,
-            sessionOrderSequence = nextSeq
+            sessionOrderSequence = nextSeq,
+            orderedAt = LocalDateTime.now(clock),
         )
 
         request.items.forEach { reqItem ->
