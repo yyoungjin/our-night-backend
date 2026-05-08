@@ -5,6 +5,7 @@ import com.ournight.api_server.api.pos.dto.OrderItemDecreaseRequest
 import com.ournight.api_server.domain.notification.event.CookingRequestedEvent
 import com.ournight.api_server.domain.notification.event.HallOrderItemCanceledEvent
 import com.ournight.api_server.domain.notification.event.HallOrderItemDecreasedEvent
+import com.ournight.api_server.domain.notification.event.HallPaymentCanceledEvent
 import com.ournight.api_server.domain.notification.event.HallPaymentResolvedEvent
 import com.ournight.api_server.domain.notification.event.HallServeResolvedEvent
 import com.ournight.api_server.domain.notification.event.KitchenCookResolvedEvent
@@ -472,6 +473,18 @@ class OrderCommandService(
         }
         order.cancel()
         cartRedisRepository.clearOrderPointer(order.table.id!!)
+
+        eventPublisher.publishEvent(
+            HallPaymentCanceledEvent(
+                storeId = order.store.id!!,
+                orderId = order.id!!,
+                sessionId = order.session.id!!,
+                tableId = order.table.id,
+                tableNumber = order.table.tableNumber,
+                totalAmount = order.totalAmount,
+                currentOrderStatus = order.status.name,
+            )
+        )
 
         publishTableSummary(order.table.id!!)
     }

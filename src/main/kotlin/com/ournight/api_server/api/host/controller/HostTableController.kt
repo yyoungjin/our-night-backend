@@ -1,6 +1,7 @@
 package com.ournight.api_server.api.host.controller
 
 import com.ournight.api_server.api.host.dto.*
+import com.ournight.api_server.domain.notification.service.PosStreamWatermarkService
 import com.ournight.api_server.api.host.mapper.HostStoreTableMapper
 import com.ournight.api_server.domain.store.application.StoreTableService
 import com.ournight.api_server.domain.store.service.StoreTableZoneService
@@ -16,7 +17,8 @@ import java.util.UUID
 @RequestMapping("/api/host/stores/{storeId}")
 class HostTableController(
     private val storeTableService: StoreTableService,
-    private val storeTableZoneService: StoreTableZoneService
+    private val storeTableZoneService: StoreTableZoneService,
+    private val streamWatermarkService: PosStreamWatermarkService,
 ) {
 
     @PostMapping("/table-zones")
@@ -52,8 +54,9 @@ class HostTableController(
         @LoginUser user: User,
         @PathVariable storeId: UUID
     ): ResponseEntity<List<HostStoreTableZoneWithTablesResponse>> {
-        val response = storeTableService.getStoreTableZonesWithTables(storeId)
-        return ResponseEntity.ok(response)
+        return streamWatermarkService.ok(storeId) {
+            storeTableService.getStoreTableZonesWithTables(storeId)
+        }
     }
 
     @GetMapping("/tables")
@@ -75,8 +78,9 @@ class HostTableController(
         @PathVariable storeId: UUID,
         @PathVariable zoneId: UUID
     ): ResponseEntity<List<HostStoreTableResponse>> {
-        val response = storeTableService.getStoreTablesByZone(storeId, zoneId)
-        return ResponseEntity.ok(response)
+        return streamWatermarkService.ok(storeId) {
+            storeTableService.getStoreTablesByZone(storeId, zoneId)
+        }
     }
 
 

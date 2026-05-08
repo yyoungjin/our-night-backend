@@ -20,12 +20,14 @@ import com.ournight.api_server.api.pos.dto.StoreMenuResult
 import com.ournight.api_server.api.pos.dto.UpdateKitchenMenuRequest
 import com.ournight.api_server.api.pos.dto.toKitchenMenuDetailResponse
 import com.ournight.api_server.api.pos.dto.toKitchenMenuSummaryResponse
+import com.ournight.api_server.domain.notification.event.KitchenMenuChangedEvent
 import com.ournight.api_server.domain.store.domain.StoreMenuStatus
 import com.ournight.api_server.domain.store.model.StoreMenuCategory
 import com.ournight.api_server.domain.store.repository.StoreMenuCategoryRepository
 import com.ournight.api_server.domain.user.model.User
 import com.ournight.api_server.global.error.ErrorCode
 import com.ournight.api_server.global.error.exception.BusinessException
+import org.springframework.context.ApplicationEventPublisher
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.time.Instant
@@ -37,6 +39,7 @@ class StoreMenuService(
 	private val storeMenuRepository: StoreMenuRepository,
 	private val storeMenuCategoryRepository: StoreMenuCategoryRepository,
 	private val storeRepository: StoreRepository,
+	private val eventPublisher: ApplicationEventPublisher,
 	) {
 
 	@Transactional(readOnly = true)
@@ -280,7 +283,23 @@ class StoreMenuService(
 			menu.isUnlimited = !enabled
 		}
 
-		return storeMenuRepository.save(menu).toKitchenMenuDetailResponse()
+		val saved = storeMenuRepository.save(menu)
+		eventPublisher.publishEvent(
+			KitchenMenuChangedEvent(
+				storeId = storeId,
+				menuId = saved.id!!,
+				categoryId = saved.category.id,
+				name = saved.name,
+				salePrice = saved.salePrice,
+				imageUrl = saved.imageUrl,
+				status = saved.status,
+				inventoryEnabled = !saved.isUnlimited,
+				inventoryQuantity = null,
+				updatedAt = saved.updatedAt,
+			)
+		)
+
+		return saved.toKitchenMenuDetailResponse()
 	}
 
 	private fun validateStoreExists(storeId: UUID) {
@@ -290,4 +309,3 @@ class StoreMenuService(
 	}
 
 }
-

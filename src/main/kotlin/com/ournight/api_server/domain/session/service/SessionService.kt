@@ -187,9 +187,14 @@ class SessionService(
             throw BusinessException(ErrorCode.PASS_NOT_ORDERABLE)
         }
 
-        leaveCurrentSession(pass)
+        val previousTableId = leaveCurrentSession(pass)
         val session = getOrCreateActiveSession(table.id!!)
         addParticipant(session, pass)
+
+        previousTableId
+            ?.takeIf { it != table.id }
+            ?.let { eventPublisher.publishEvent(tableSummaryEventFactory.create(it)) }
+        eventPublisher.publishEvent(tableSummaryEventFactory.create(table.id!!))
 
         return CustomerTableResponse(
             id = table.id!!,
@@ -378,13 +383,15 @@ class SessionService(
         sourceSession.close()
     }
 
-    private fun leaveCurrentSession(pass: Pass) {
-        val sessionParticipant = sessionParticipantRepository.findByPassId(pass.id!!) ?: return
+    private fun leaveCurrentSession(pass: Pass): UUID? {
+        val sessionParticipant = sessionParticipantRepository.findByPassId(pass.id!!) ?: return null
         val session = sessionParticipant.session
+        val tableId = session.table.id!!
 
         sessionParticipantRepository.delete(sessionParticipant)
         refreshSessionExpiresAt(session)
         tryCloseSessionIfEmpty(session)
+        return tableId
     }
 
     private fun refreshSessionExpiresAt(session: TableSession) {

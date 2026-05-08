@@ -2,7 +2,9 @@ package com.ournight.api_server.domain.notification.event
 
 import com.ournight.api_server.domain.store.model.StoreTableStatus
 import com.ournight.api_server.domain.session.model.SessionStatus
+import com.ournight.api_server.domain.store.domain.StoreMenuStatus
 import java.math.BigDecimal
+import java.time.Instant
 import java.util.UUID
 
 interface PosEvent {
@@ -40,4 +42,27 @@ data class TableSummaryChangedEvent(
     override val eventStatus: String = "UPDATED",
 ) : PosEvent {
     override val entityId: UUID get() = tableId
+}
+
+data class PosReloadRequiredEvent(
+    override val storeId: UUID,
+    override val eventStatus: String = "RELOAD_REQUIRED",
+) : PosEvent {
+    override val entityId: UUID get() = storeId
+}
+
+data class KitchenMenuChangedEvent(
+    override val storeId: UUID,
+    val menuId: UUID,
+    val categoryId: UUID,
+    val name: String,
+    val salePrice: BigDecimal,
+    val imageUrl: String?,
+    val status: StoreMenuStatus,
+    val inventoryEnabled: Boolean,
+    val inventoryQuantity: Int?,
+    val updatedAt: Instant,
+    override val eventStatus: String = "UPDATED",
+) : PosEvent {
+    override val entityId: UUID get() = menuId
 }
