@@ -3,6 +3,7 @@ package com.ournight.api_server.domain.store.application
 import com.ournight.api_server.api.host.dto.HostActiveTableSessionSummaryResponse
 import com.ournight.api_server.api.host.dto.HostStoreTableResponse
 import com.ournight.api_server.api.host.dto.HostStoreTableZoneWithTablesResponse
+import com.ournight.api_server.domain.notification.event.PosReloadRequiredEvent
 import com.ournight.api_server.domain.order.domain.Order
 import com.ournight.api_server.domain.order.model.OrderItemStatus
 import com.ournight.api_server.domain.order.model.OrderStatus
@@ -21,6 +22,7 @@ import com.ournight.api_server.domain.store.view.StoreTableView
 import com.ournight.api_server.global.error.ErrorCode
 import com.ournight.api_server.global.error.exception.BusinessException
 import org.springframework.beans.factory.annotation.Value
+import org.springframework.context.ApplicationEventPublisher
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.math.BigDecimal
@@ -37,6 +39,7 @@ class StoreTableService(
 	private val storeTableZoneRepository: StoreTableZoneRepository,
 	private val tableSessionRepository: TableSessionRepository,
 	private val orderRepository: OrderRepository,
+	private val eventPublisher: ApplicationEventPublisher,
 	private val clock: Clock,
 	@Value("\${app.client.base-url}")
 	private val clientBaseUrl: String,
@@ -113,6 +116,7 @@ class StoreTableService(
 		if (command.tables.isEmpty()) {
 			val existingTables = storeTableRepository.findByStoreIdOrderByTableNumberAsc(store.id!!)
 			storeTableRepository.deleteAll(existingTables)
+			eventPublisher.publishEvent(PosReloadRequiredEvent(store.id!!))
 			return emptyList()
 		}
 
@@ -198,6 +202,7 @@ class StoreTableService(
 			storeTableRepository.deleteAll(tablesToDelete)
 		}
 
+		eventPublisher.publishEvent(PosReloadRequiredEvent(store.id!!))
 		return result
 			.sortedBy { it.tableNumber }
 			.map { it.toView() }

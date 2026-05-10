@@ -20,12 +20,15 @@ import com.ournight.api_server.api.pos.dto.StoreMenuResult
 import com.ournight.api_server.api.pos.dto.UpdateKitchenMenuRequest
 import com.ournight.api_server.api.pos.dto.toKitchenMenuDetailResponse
 import com.ournight.api_server.api.pos.dto.toKitchenMenuSummaryResponse
+import com.ournight.api_server.domain.notification.event.KitchenMenuChangedEvent
+import com.ournight.api_server.domain.notification.event.PosReloadRequiredEvent
 import com.ournight.api_server.domain.store.domain.StoreMenuStatus
 import com.ournight.api_server.domain.store.model.StoreMenuCategory
 import com.ournight.api_server.domain.store.repository.StoreMenuCategoryRepository
 import com.ournight.api_server.domain.user.model.User
 import com.ournight.api_server.global.error.ErrorCode
 import com.ournight.api_server.global.error.exception.BusinessException
+import org.springframework.context.ApplicationEventPublisher
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.time.Instant
@@ -37,6 +40,7 @@ class StoreMenuService(
 	private val storeMenuRepository: StoreMenuRepository,
 	private val storeMenuCategoryRepository: StoreMenuCategoryRepository,
 	private val storeRepository: StoreRepository,
+	private val eventPublisher: ApplicationEventPublisher,
 	) {
 
 	@Transactional(readOnly = true)
@@ -105,7 +109,9 @@ class StoreMenuService(
 			requiresCooking = request.requiresCooking,
 		)
 		storeMenu.badges = request.badges.toMutableList()
-		return storeMenuRepository.save(storeMenu)
+		return storeMenuRepository.save(storeMenu).also {
+			eventPublisher.publishEvent(PosReloadRequiredEvent(storeId))
+		}
 	}
 
 	@Transactional
@@ -134,17 +140,19 @@ class StoreMenuService(
 		menu.status = request.status
 		request.badges?.let { menu.badges = it.toMutableList() }
 
-		return storeMenuRepository.save(menu)
+		return storeMenuRepository.save(menu).also {
+			eventPublisher.publishEvent(PosReloadRequiredEvent(it.store.id!!))
+		}
 	}
 
 	@Transactional
 	fun deleteMenu(id: UUID): Boolean {
-		return if (storeMenuRepository.existsById(id)) {
-			storeMenuRepository.deleteById(id)
-			true
-		} else {
-			false
-		}
+		val menu = storeMenuRepository.findByIdOrNull(id) ?: return false
+		val storeId = menu.store.id!!
+
+		storeMenuRepository.delete(menu)
+		eventPublisher.publishEvent(PosReloadRequiredEvent(storeId))
+		return true
 	}
 
 	// 단건 조회
@@ -166,7 +174,9 @@ class StoreMenuService(
 				sequence = req.sequence,
 				store = store
 			)
-		)
+		).also {
+			eventPublisher.publishEvent(PosReloadRequiredEvent(storeId))
+		}
 	}
 
 	@Transactional
@@ -178,7 +188,9 @@ class StoreMenuService(
 
 		c.name = req.name
 		c.sequence = req.sequence
-		return storeMenuCategoryRepository.save(c)
+		return storeMenuCategoryRepository.save(c).also {
+			eventPublisher.publishEvent(PosReloadRequiredEvent(storeId))
+		}
 	}
 
 	@Transactional
@@ -188,9 +200,10 @@ class StoreMenuService(
 
 		if (c.store.id != storeId) throw BusinessException(ErrorCode.CATEGORY_STORE_MISMATCH)
 
-		if (c.menus.isNotEmpty()) throw BusinessException(ErrorCode.CATEGORY_NOT_EMPTY)
+	if (c.menus.isNotEmpty()) throw BusinessException(ErrorCode.CATEGORY_NOT_EMPTY)
 
-		storeMenuCategoryRepository.delete(c)
+	storeMenuCategoryRepository.delete(c)
+	eventPublisher.publishEvent(PosReloadRequiredEvent(storeId))
 	}
 
 	@Transactional(readOnly = true)
@@ -280,7 +293,23 @@ class StoreMenuService(
 			menu.isUnlimited = !enabled
 		}
 
-		return storeMenuRepository.save(menu).toKitchenMenuDetailResponse()
+		val saved = storeMenuRepository.save(menu)
+		eventPublisher.publishEvent(
+			KitchenMenuChangedEvent(
+				storeId = storeId,
+				menuId = saved.id!!,
+				categoryId = saved.category.id,
+				name = saved.name,
+				salePrice = saved.salePrice,
+				imageUrl = saved.imageUrl,
+				status = saved.status,
+				inventoryEnabled = !saved.isUnlimited,
+				inventoryQuantity = null,
+				updatedAt = saved.updatedAt,
+			)
+		)
+
+		return saved.toKitchenMenuDetailResponse()
 	}
 
 	private fun validateStoreExists(storeId: UUID) {
@@ -290,4 +319,3 @@ class StoreMenuService(
 	}
 
 }
-

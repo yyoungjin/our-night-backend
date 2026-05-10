@@ -14,6 +14,7 @@ import com.ournight.api_server.domain.order.model.OrderCursor
 import com.ournight.api_server.domain.order.model.OrderStatus
 import com.ournight.api_server.domain.order.model.decodeCursor
 import com.ournight.api_server.domain.order.model.encodeCursor
+import com.ournight.api_server.domain.notification.service.PosStreamWatermarkService
 import com.ournight.api_server.domain.order.service.OrderService
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.GetMapping
@@ -36,6 +37,7 @@ import java.util.UUID
 @RequestMapping("/api/pos/{storeId}/hall/orders")
 class HallOrderController(
     private val orderService: OrderService,
+    private val streamWatermarkService: PosStreamWatermarkService,
     private val clock: Clock,
 ) {
     // 1. 입금 확인 및 주문 확정
@@ -109,16 +111,18 @@ class HallOrderController(
     fun getPendingPayments(
         @PathVariable storeId: UUID
     ): ResponseEntity<List<HallPaymentResponse>> {
-        val orders = orderService.getPendingPaymentOrders(storeId)
-        return ResponseEntity.ok(orders)
+        return streamWatermarkService.ok(storeId) {
+            orderService.getPendingPaymentOrders(storeId)
+        }
     }
 
     @GetMapping("/pending-servings")
     fun getPendingServings(
         @PathVariable storeId: UUID
     ): ResponseEntity<List<HallServingResponse>> {
-        val items = orderService.getServingPendingItems(storeId)
-        return ResponseEntity.ok(items)
+        return streamWatermarkService.ok(storeId) {
+            orderService.getServingPendingItems(storeId)
+        }
     }
 
     private val ZONE: ZoneId = ZoneId.of("Asia/Seoul")
@@ -131,45 +135,45 @@ class HallOrderController(
         @RequestParam(required = false, defaultValue = "10") limit: Int,
     ): ResponseEntity<HallOrderListResponse> {
 
-        val safeLimit = limit.coerceIn(1, 50)
-        val decodedCursor: OrderCursor? = cursor?.let { decodeCursor(it) }
+        return streamWatermarkService.ok(storeId) {
+            val safeLimit = limit.coerceIn(1, 50)
+            val decodedCursor: OrderCursor? = cursor?.let { decodeCursor(it) }
 
-        val result = orderService.listHallOrders(
-            storeId = storeId,
-            status = status,
-            cursor = decodedCursor,
-            limit = safeLimit
-        )
+            val result = orderService.listHallOrders(
+                storeId = storeId,
+                status = status,
+                cursor = decodedCursor,
+                limit = safeLimit
+            )
 
-        val now = LocalDateTime.now(clock)
+            val now = LocalDateTime.now(clock)
 
-        val response = HallOrderListResponse(
-            items = result.items.map { c ->
-                HallOrderCardDto(
-                    orderId = c.orderId,
-                    tableId = c.tableId,
-                    tableNumber = c.tableNumber,
-                    tableOrderSequence = c.tableOrderSequence,
-                    status = c.status,
-                    totalPrice = c.totalAmount.toInt(),
-                    createdAt = c.orderedAt.atZone(ZONE).toInstant(),
-                    elapsedMinutes = Duration.between(c.orderedAt, now).toMinutes(),
-                    items = c.items.map { i ->
-                        HallOrderItemDto(
-                            orderItemId = i.orderItemId,
-                            menuId = i.menuId,
-                            menuName = i.name,
-                            qty = i.quantity,
-                            status = i.status
-                        )
-                    }
-                )
-            },
-            nextCursor = result.nextCursor?.let { encodeCursor(it) },
-            hasNext = result.hasNext,
-        )
-
-        return ResponseEntity.ok(response)
+            HallOrderListResponse(
+                items = result.items.map { c ->
+                    HallOrderCardDto(
+                        orderId = c.orderId,
+                        tableId = c.tableId,
+                        tableNumber = c.tableNumber,
+                        tableOrderSequence = c.tableOrderSequence,
+                        status = c.status,
+                        totalPrice = c.totalAmount.toInt(),
+                        createdAt = c.orderedAt.atZone(ZONE).toInstant(),
+                        elapsedMinutes = Duration.between(c.orderedAt, now).toMinutes(),
+                        items = c.items.map { i ->
+                            HallOrderItemDto(
+                                orderItemId = i.orderItemId,
+                                menuId = i.menuId,
+                                menuName = i.name,
+                                qty = i.quantity,
+                                status = i.status
+                            )
+                        }
+                    )
+                },
+                nextCursor = result.nextCursor?.let { encodeCursor(it) },
+                hasNext = result.hasNext,
+            )
+        }
     }
 
 }

@@ -59,6 +59,19 @@ data class HallPaymentResolvedEvent(
     override val entityId: UUID get() = orderId
 }
 
+data class HallPaymentCanceledEvent(
+    override val storeId: UUID,
+    val orderId: UUID,
+    val sessionId: UUID,
+    val tableId: UUID?,
+    val tableNumber: Int,
+    val totalAmount: BigDecimal?,
+    val currentOrderStatus: String = "CANCELED",
+    override val eventStatus: String = "CANCELED",
+) : PosEvent {
+    override val entityId: UUID get() = orderId
+}
+
 data class ServingRequestedEvent(
     override val storeId: UUID,
     val orderId: UUID,

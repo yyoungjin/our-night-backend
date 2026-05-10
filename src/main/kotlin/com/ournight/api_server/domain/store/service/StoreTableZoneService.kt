@@ -1,5 +1,6 @@
 package com.ournight.api_server.domain.store.service
 
+import com.ournight.api_server.domain.notification.event.PosReloadRequiredEvent
 import com.ournight.api_server.domain.store.dao.StoreRepository
 import com.ournight.api_server.domain.store.dao.StoreTableRepository
 import com.ournight.api_server.domain.store.model.StoreTableZone
@@ -9,6 +10,7 @@ import com.ournight.api_server.domain.store.view.StoreTableView
 import com.ournight.api_server.domain.store.view.StoreTableZoneView
 import com.ournight.api_server.domain.store.view.StoreTableZoneWithTablesView
 import com.ournight.api_server.domain.store.view.UpdateStoreTableZoneCommand
+import org.springframework.context.ApplicationEventPublisher
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.util.UUID
@@ -19,6 +21,7 @@ class StoreTableZoneService(
     private val storeRepository: StoreRepository,
     private val storeTableRepository: StoreTableRepository,
     private val storeTableZoneRepository: StoreTableZoneRepository,
+    private val eventPublisher: ApplicationEventPublisher,
 ) {
 
     fun getZones(storeId: UUID): List<StoreTableZoneView> {
@@ -97,6 +100,7 @@ class StoreTableZoneService(
             )
         )
 
+        eventPublisher.publishEvent(PosReloadRequiredEvent(command.storeId))
         return zone.toView()
     }
 
@@ -109,6 +113,7 @@ class StoreTableZoneService(
         zone.displayOrder = command.displayOrder
         zone.isActive = command.isActive
 
+        eventPublisher.publishEvent(PosReloadRequiredEvent(zone.store.id!!))
         return zone.toView()
     }
 
@@ -122,6 +127,7 @@ class StoreTableZoneService(
         require(!hasAssignedTable) { "테이블이 남아 있는 구역은 삭제할 수 없습니다." }
 
         storeTableZoneRepository.delete(zone)
+        eventPublisher.publishEvent(PosReloadRequiredEvent(zone.store.id!!))
         return true
     }
 
