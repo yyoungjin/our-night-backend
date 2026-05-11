@@ -48,7 +48,7 @@ class StoreTableService(
 
 	// =----------------------------- hall table 관리 ------------------------------
 	private fun guestTableQrLink(storeId: UUID, tableId: UUID): String {
-		return "${clientBaseUrl.trimEnd('/')}/guest/stores/$storeId?tableId=$tableId"
+		return "${clientBaseUrl.trimEnd('/')}/stores/$storeId/tables/$tableId"
 	}
 
 	private fun syncQrLink(table: StoreTable) {

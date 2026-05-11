@@ -137,6 +137,7 @@ class CallService(
         }
 
         val activeSession = tableSessionRepository.findActiveSessionBasicByTableId(tableId)
+            ?: throw BusinessException(ErrorCode.ACTIVE_SESSION_NOT_FOUND)
 
         val callRequest = CallRequest(
             table = table,

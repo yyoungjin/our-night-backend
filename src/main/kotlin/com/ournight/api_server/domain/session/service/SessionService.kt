@@ -185,10 +185,53 @@ class SessionService(
 
     fun enterByQr(tableId: UUID, userId: UUID): CustomerTableResponse {
         val table = storeTableService.getTableForUpdate(tableId)
-        val store = table.store
+        joinActiveTableSession(table.id!!, userId)
 
-        val activeSlot = storeTimeSlotService.getActiveSlot(store.id!!)
+        return CustomerTableResponse(
+            id = table.id!!,
+            tableNumber = table.tableNumber,
+            store = CustomerStoreInfo(
+                table.store.id,
+                table.store.name,
+                table.store.description,
+                table.store.type,
+                table.store.bankName,
+                table.store.accountNumber,
+            )
+        )
+    }
 
+    fun ensureParticipant(tableId: UUID, userId: UUID) {
+        joinActiveTableSession(tableId, userId)
+    }
+
+    private fun joinActiveTableSession(tableId: UUID, userId: UUID): SessionParticipant {
+        val table = storeTableService.getTableForUpdate(tableId)
+        val pass = findOrderablePassForCurrentSlot(userId, table.store.id!!)
+        val existingParticipant = sessionParticipantRepository.findByPassId(pass.id!!)
+
+        if (
+            existingParticipant != null &&
+            existingParticipant.session.table.id == table.id &&
+            existingParticipant.session.status == SessionStatus.ACTIVE
+        ) {
+            if (table.status != StoreTableStatus.OCCUPIED) {
+                table.status = StoreTableStatus.OCCUPIED
+            }
+            return existingParticipant
+        }
+
+        ensureCanEnterTable(pass, table.id!!)
+        leaveCurrentSession(pass)
+
+        val session = getOrCreateActiveSession(table.id!!)
+        val participant = addParticipant(session, pass)
+        publishTableSummary(table.id!!)
+        return participant
+    }
+
+    private fun findOrderablePassForCurrentSlot(userId: UUID, storeId: UUID): Pass {
+        val activeSlot = storeTimeSlotService.getActiveSlot(storeId)
         val pass = passRepository.findByUserIdAndTimeSlotId(userId, activeSlot.id!!)
             ?: throw BusinessException(ErrorCode.PASS_NOT_FOUND)
 
@@ -196,24 +239,7 @@ class SessionService(
             throw BusinessException(ErrorCode.PASS_NOT_ORDERABLE)
         }
 
-        ensureCanEnterTable(pass, table.id!!)
-        leaveCurrentSession(pass)
-        val session = getOrCreateActiveSession(table.id!!)
-        addParticipant(session, pass)
-        publishTableSummary(table.id!!)
-
-        return CustomerTableResponse(
-            id = table.id!!,
-            tableNumber = table.tableNumber,
-            store = CustomerStoreInfo(
-                store.id,
-                store.name,
-                store.description,
-                store.type,
-                store.bankName,
-                store.accountNumber,
-            )
-        )
+        return pass
     }
 
     private fun ensureCanEnterTable(pass: Pass, targetTableId: UUID) {
@@ -372,20 +398,13 @@ class SessionService(
         val sourceParticipants = sessionParticipantRepository.findAllBySessionId(sourceSession.id!!)
 
         sourceParticipants.forEach { participant ->
-            sessionParticipantRepository.delete(participant)
-
             val exists = sessionParticipantRepository.findBySessionIdAndPassId(
                 targetSession.id!!,
                 participant.pass.id!!
             )
 
             if (exists == null) {
-                sessionParticipantRepository.save(
-                    SessionParticipant(
-                        session = targetSession,
-                        pass = participant.pass,
-                    )
-                )
+                participant.moveTo(targetSession)
             }
         }
     }

@@ -6,12 +6,10 @@ import com.ournight.api_server.api.customer.dto.CartItemDeltaRequest
 import com.ournight.api_server.api.customer.dto.CartMetaResponse
 import com.ournight.api_server.api.customer.dto.CartSnapshotResponse
 import com.ournight.api_server.domain.order.service.CartServiceImpl
-import com.ournight.api_server.domain.order.service.OrderService
-import com.ournight.api_server.domain.store.application.StoreTableService
+import com.ournight.api_server.domain.session.service.SessionService
 import com.ournight.api_server.domain.user.model.User
 import org.springframework.http.CacheControl
 import org.springframework.http.ResponseEntity
-import org.springframework.security.core.annotation.AuthenticationPrincipal
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
@@ -26,6 +24,7 @@ import com.ournight.api_server.global.annotation.LoginUser
 @RequestMapping("/api/customer/tables/{tableId}/cart")
 class CustomerCartController(
     private val cartServiceImpl: CartServiceImpl,
+    private val sessionService: SessionService,
 ) {
 
     @GetMapping("/meta")
@@ -55,6 +54,7 @@ class CustomerCartController(
         @PathVariable("tableId") tableId: UUID,
         @RequestBody request: CartItemDeltaRequest
     ): ResponseEntity<CartMetaResponse> {
+        sessionService.ensureParticipant(tableId, user.id!!)
         val updatedMeta = cartServiceImpl.addDelta(tableId, request.menuId, request.delta).toResponse()
         return ResponseEntity.ok(updatedMeta)
     }
@@ -65,6 +65,7 @@ class CustomerCartController(
         @PathVariable("tableId") tableId: UUID,
         @RequestBody request: CartCommitRequest
     ): ResponseEntity<CartCommitResponse> {
+        sessionService.ensureParticipant(tableId, user.id!!)
         val orderId = cartServiceImpl.commitCart(
             tableId = tableId,
             commitId = request.commitId,
