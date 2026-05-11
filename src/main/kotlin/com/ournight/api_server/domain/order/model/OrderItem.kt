@@ -41,8 +41,8 @@ class OrderItemChange(
 	@Column(name = "after_qty", nullable = false)
 	val afterQty: Int,
 
-	@Column(name = "created_at", nullable = false)
-	val createdAt: LocalDateTime = LocalDateTime.now(),
+    @Column(name = "created_at", nullable = false)
+    val createdAt: LocalDateTime,
 
 	@Enumerated(EnumType.STRING)
 	@Column(name = "reason_type", length = 50)
@@ -152,4 +152,3 @@ class OrderItem(
 		this.status = newStatus
 	}
 }
-

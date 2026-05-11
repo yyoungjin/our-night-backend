@@ -56,7 +56,7 @@ class Pass(
         get() = timeSlot.store
 
     fun activate(
-        now: LocalDateTime = LocalDateTime.now(),
+        now: LocalDateTime,
         timeLimitMinutes: Long
     ) {
         if (this.status != PassStatus.INACTIVE) {

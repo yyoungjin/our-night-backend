@@ -26,6 +26,7 @@ import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
 import java.math.BigDecimal
+import java.time.Clock
 import java.time.LocalDateTime
 import java.util.UUID
 import kotlin.math.ceil
@@ -42,11 +43,12 @@ class LoadTestFixtureController(
     private val tableZoneRepository: StoreTableZoneRepository,
     private val tableRepository: StoreTableRepository,
     private val passRepository: PassRepository,
+    private val clock: Clock,
 ) {
     @PostMapping("/fixtures/festival")
     @Transactional
     fun createFestivalFixture(@RequestBody request: LoadTestFixtureRequest): LoadTestFixtureResponse {
-        val now = LocalDateTime.now()
+        val now = LocalDateTime.now(clock)
         val runId = request.runId ?: "lt-${System.currentTimeMillis()}"
         val host = createUser(kakaoId = stableKakao(runId, 0), nickname = "$runId-host")
         val stores = (1..request.storeCount.coerceAtLeast(1)).map { storeNo ->

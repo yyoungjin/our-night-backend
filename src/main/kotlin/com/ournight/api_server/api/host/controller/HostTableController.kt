@@ -2,6 +2,7 @@ package com.ournight.api_server.api.host.controller
 
 import com.ournight.api_server.api.host.dto.*
 import com.ournight.api_server.api.host.mapper.HostStoreTableMapper
+import com.ournight.api_server.domain.notification.service.PosStreamWatermarkService
 import com.ournight.api_server.domain.store.application.StoreTableService
 import com.ournight.api_server.domain.store.service.StoreTableZoneService
 import com.ournight.api_server.domain.user.model.User
@@ -16,7 +17,8 @@ import java.util.UUID
 @RequestMapping("/api/host/stores/{storeId}")
 class HostTableController(
     private val storeTableService: StoreTableService,
-    private val storeTableZoneService: StoreTableZoneService
+    private val storeTableZoneService: StoreTableZoneService,
+    private val posStreamWatermarkService: PosStreamWatermarkService,
 ) {
 
     @PostMapping("/table-zones")
@@ -43,7 +45,7 @@ class HostTableController(
     ): ResponseEntity<List<HostStoreTableZoneResponse>> {
         val response = storeTableZoneService.getZones(storeId)
             .map(HostStoreTableMapper::toZoneResponse)
-        return ResponseEntity.ok(response)
+        return posStreamWatermarkService.ok(storeId, response)
     }
 
     @GetMapping("/table-zones-with-tables")
@@ -53,7 +55,7 @@ class HostTableController(
         @PathVariable storeId: UUID
     ): ResponseEntity<List<HostStoreTableZoneWithTablesResponse>> {
         val response = storeTableService.getStoreTableZonesWithTables(storeId)
-        return ResponseEntity.ok(response)
+        return posStreamWatermarkService.ok(storeId, response)
     }
 
     @GetMapping("/tables")
@@ -65,7 +67,7 @@ class HostTableController(
         val response = storeTableService.getStoreTables(storeId)
             .map(HostStoreTableMapper::toResponse)
 
-        return ResponseEntity.ok(response)
+        return posStreamWatermarkService.ok(storeId, response)
     }
 
     @GetMapping("/table-zones/{zoneId}/tables")
@@ -76,7 +78,7 @@ class HostTableController(
         @PathVariable zoneId: UUID
     ): ResponseEntity<List<HostStoreTableResponse>> {
         val response = storeTableService.getStoreTablesByZone(storeId, zoneId)
-        return ResponseEntity.ok(response)
+        return posStreamWatermarkService.ok(storeId, response)
     }
 
 

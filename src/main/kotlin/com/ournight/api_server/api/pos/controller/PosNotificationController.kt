@@ -35,13 +35,15 @@ class PosNotificationController(
         @PathVariable storeId: UUID,
         @RequestParam ticket: String,
         @RequestParam(required = false) connectionId: String?,
-        @RequestHeader(value = "Last-Event-ID", required = false) lastEventId: String?
+        @RequestParam(required = false) lastEventId: String?,
+        @RequestHeader(value = "Last-Event-ID", required = false) lastEventIdHeader: String?
     ): SseEmitter {
         return sseNotificationService.subscribe(
             expectedStoreId = storeId,
             ticket = ticket,
             connectionId = connectionId,
-            lastEventId = lastEventId
+            lastEventId = lastEventId?.takeIf { it.isNotBlank() }
+                ?: lastEventIdHeader?.takeIf { it.isNotBlank() }
         )
     }
 }

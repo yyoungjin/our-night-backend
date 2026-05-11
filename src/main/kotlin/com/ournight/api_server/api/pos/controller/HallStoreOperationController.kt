@@ -5,6 +5,7 @@ import com.ournight.api_server.api.host.dto.StoreMenuResponse
 import com.ournight.api_server.api.pos.dto.OrderRoundResponse
 import com.ournight.api_server.api.pos.dto.StoreMenuCategoryWithMenusResult
 import com.ournight.api_server.api.pos.dto.StoreMenuResult
+import com.ournight.api_server.domain.notification.service.PosStreamWatermarkService
 import com.ournight.api_server.domain.order.service.OrderService
 import com.ournight.api_server.domain.store.application.StoreMenuService
 import org.springframework.http.ResponseEntity
@@ -19,6 +20,7 @@ import java.util.UUID
 class HallStoreOperationController(
     private val storeMenuService: StoreMenuService,
     private val orderService: OrderService,
+    private val posStreamWatermarkService: PosStreamWatermarkService,
 ) {
 
     @GetMapping("/categories-with-menus")
@@ -35,6 +37,6 @@ class HallStoreOperationController(
         @PathVariable tableId: UUID
     ): ResponseEntity<List<OrderRoundResponse>> {
         val rounds = orderService.findRoundsByTable(storeId, tableId)
-        return ResponseEntity.ok(rounds)
+        return posStreamWatermarkService.ok(storeId, rounds)
     }
 }

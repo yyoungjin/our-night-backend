@@ -75,7 +75,7 @@ class CallRequest(
     @Enumerated(EnumType.STRING)
     var status: CallStatus = CallStatus.PENDING, // 대기중, 처리완료 등
 
-    val createdAt: LocalDateTime = LocalDateTime.now()
+    val createdAt: LocalDateTime
 ) {
 
     fun complete() {

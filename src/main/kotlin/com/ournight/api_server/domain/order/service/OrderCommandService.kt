@@ -196,6 +196,7 @@ class OrderCommandService(
 
         val previousStatus = item.status
         val beforeQty = item.quantity
+        val now = LocalDateTime.now(clock)
 
         if (request.quantity <= 0) {
             throw BusinessException(ErrorCode.INVALID_ORDER_STATUS, "감소 수량은 1 이상이어야 합니다.")
@@ -216,13 +217,14 @@ class OrderCommandService(
                 delta = request.quantity,
                 beforeQty = beforeQty,
                 afterQty = afterQty,
+                createdAt = now,
                 reasonType = request.reasonType
             )
         )
 
         item.applyDecrease(request.quantity)
         order.recomputeTotalAmount()
-        order.checkAndCompleteOrder(LocalDateTime.now(clock))
+        order.checkAndCompleteOrder(now)
 
         if (requiresIssue(previousStatus)) {
             createIssueForDecrease(
@@ -347,6 +349,7 @@ class OrderCommandService(
 
         val previousStatus = item.status
         val beforeQty = item.quantity
+        val now = LocalDateTime.now(clock)
 
         val change = orderItemChangeRepository.save(
             OrderItemChange(
@@ -355,13 +358,14 @@ class OrderCommandService(
                 delta = beforeQty,
                 beforeQty = beforeQty,
                 afterQty = 0,
+                createdAt = now,
                 reasonType = request.reasonType
             )
         )
 
         item.cancelAll()
         order.recomputeTotalAmount()
-        order.checkAndCompleteOrder(LocalDateTime.now(clock))
+        order.checkAndCompleteOrder(now)
 
         if (requiresIssue(previousStatus)) {
             createIssueForCancelOrderItem(
@@ -436,6 +440,7 @@ class OrderCommandService(
         }
 
         val refundableItems = mutableListOf<RefundableItemSnapshot>()
+        val now = LocalDateTime.now(clock)
 
         items.forEach { item ->
             if (item.status == OrderItemStatus.CANCELED) return@forEach
@@ -450,6 +455,7 @@ class OrderCommandService(
                     delta = beforeQty,
                     beforeQty = beforeQty,
                     afterQty = 0,
+                    createdAt = now,
                     reasonType = AdjustmentReasonType.VOID,
                 )
             )

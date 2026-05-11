@@ -27,6 +27,7 @@ import jakarta.transaction.Transactional
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
 import java.math.BigDecimal
+import java.time.Clock
 import java.time.LocalDateTime
 import java.util.UUID
 import org.springframework.core.env.Environment
@@ -46,6 +47,7 @@ class PosDevSeedService(
     private val userRepository: UserRepository,
     private val storeMenuCategoryRepository: StoreMenuCategoryRepository,
     private val storeTimeSlotRepository: StoreTimeSlotRepository,
+    private val clock: Clock,
 ) {
 
     private val log = LoggerFactory.getLogger(PosDevSeedService::class.java)
@@ -228,12 +230,14 @@ class PosDevSeedService(
     private fun createSession(table: StoreTable, currentOrderSequence: Int): TableSession {
         table.occupy()
         val timeSlot = storeTimeSlotRepository.findAllByStoreId(table.store.id!!).first()
+        val now = LocalDateTime.now(clock)
 
         val session = TableSession(
             table = table,
             timeSlot = timeSlot,
             currentOrderSequence = currentOrderSequence,
             status = SessionStatus.ACTIVE,
+            startedAt = now,
         )
         return tableSessionRepository.save(session)
     }
@@ -251,6 +255,7 @@ class PosDevSeedService(
             commitId = UUID.randomUUID(),
             cartVersion = 1,
             sessionOrderSequence = sessionOrderSequence,
+            orderedAt = LocalDateTime.now(clock),
         )
         return orderRepository.save(order)
     }
@@ -280,7 +285,7 @@ class PosDevSeedService(
     }
 
     private fun createTimeSlot(store: Store): StoreTimeSlot {
-        val now = LocalDateTime.now()
+        val now = LocalDateTime.now(clock)
 
         val slot = StoreTimeSlot(
             store = store,

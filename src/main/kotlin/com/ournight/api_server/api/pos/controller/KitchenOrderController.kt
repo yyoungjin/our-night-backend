@@ -6,6 +6,7 @@ import com.ournight.api_server.api.pos.dto.KitchenOrderListResponse
 import com.ournight.api_server.domain.order.model.OrderStatus
 import com.ournight.api_server.domain.order.model.decodeCursor
 import com.ournight.api_server.domain.order.model.encodeCursor
+import com.ournight.api_server.domain.notification.service.PosStreamWatermarkService
 import com.ournight.api_server.domain.order.service.OrderService
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.GetMapping
@@ -25,6 +26,7 @@ import java.util.UUID
 class KitchenOrderController(
     private val orderService: OrderService,
     private val clock: Clock,
+    private val posStreamWatermarkService: PosStreamWatermarkService,
 ) {
 
     // 조리 완료
@@ -81,6 +83,6 @@ class KitchenOrderController(
             hasNext = result.hasNext,
         )
 
-        return ResponseEntity.ok(response)
+        return posStreamWatermarkService.ok(storeId, response)
     }
 }

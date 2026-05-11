@@ -61,10 +61,11 @@ class OrderCreationService(
 
         val storeId = session.table.store.id!!
         val activeSlot = storeTimeSlotService.getActiveSlot(storeId)
+        val now = LocalDateTime.now(clock)
         val pass = passRepository.findByUserIdAndTimeSlotId(userId, activeSlot.id!!)
             ?: throw BusinessException(ErrorCode.PASS_NOT_FOUND)
 
-        if (!pass.isOrderable(LocalDateTime.now(clock))) {
+        if (!pass.isOrderable(now)) {
             throw BusinessException(ErrorCode.PASS_NOT_ORDERABLE)
         }
 
@@ -92,7 +93,7 @@ class OrderCreationService(
             cartVersion = cartVersion,
             status = OrderStatus.PENDING_PAYMENT,
             sessionOrderSequence = session.currentOrderSequence,
-            orderedAt = LocalDateTime.now(clock),
+            orderedAt = now,
         )
 
         items.forEach { cartItem ->

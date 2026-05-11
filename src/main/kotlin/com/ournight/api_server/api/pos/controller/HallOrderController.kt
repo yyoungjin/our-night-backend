@@ -15,6 +15,7 @@ import com.ournight.api_server.domain.order.model.OrderStatus
 import com.ournight.api_server.domain.order.model.decodeCursor
 import com.ournight.api_server.domain.order.model.encodeCursor
 import com.ournight.api_server.domain.order.service.OrderService
+import com.ournight.api_server.domain.notification.service.PosStreamWatermarkService
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PatchMapping
@@ -37,6 +38,7 @@ import java.util.UUID
 class HallOrderController(
     private val orderService: OrderService,
     private val clock: Clock,
+    private val posStreamWatermarkService: PosStreamWatermarkService,
 ) {
     // 1. 입금 확인 및 주문 확정
     @PostMapping("/{orderId}/confirm")
@@ -110,7 +112,7 @@ class HallOrderController(
         @PathVariable storeId: UUID
     ): ResponseEntity<List<HallPaymentResponse>> {
         val orders = orderService.getPendingPaymentOrders(storeId)
-        return ResponseEntity.ok(orders)
+        return posStreamWatermarkService.ok(storeId, orders)
     }
 
     @GetMapping("/pending-servings")
@@ -118,7 +120,7 @@ class HallOrderController(
         @PathVariable storeId: UUID
     ): ResponseEntity<List<HallServingResponse>> {
         val items = orderService.getServingPendingItems(storeId)
-        return ResponseEntity.ok(items)
+        return posStreamWatermarkService.ok(storeId, items)
     }
 
     private val ZONE: ZoneId = ZoneId.of("Asia/Seoul")
@@ -169,7 +171,7 @@ class HallOrderController(
             hasNext = result.hasNext,
         )
 
-        return ResponseEntity.ok(response)
+        return posStreamWatermarkService.ok(storeId, response)
     }
 
 }

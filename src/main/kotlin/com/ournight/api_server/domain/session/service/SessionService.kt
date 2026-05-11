@@ -59,6 +59,12 @@ class SessionService(
         OrderStatus.CONFIRMED,
     )
 
+    private val MERGE_REASSIGNABLE_ORDER_STATUSES = setOf(
+        OrderStatus.PAYMENT_REQUESTED,
+        OrderStatus.PENDING_PAYMENT,
+        OrderStatus.CONFIRMED,
+    )
+
     @Transactional
     fun getOrCreateActiveSession(tableId: UUID): TableSession {
         val table = storeTableRepository.findByIdForUpdate(tableId)
@@ -194,6 +200,7 @@ class SessionService(
         leaveCurrentSession(pass)
         val session = getOrCreateActiveSession(table.id!!)
         addParticipant(session, pass)
+        publishTableSummary(table.id!!)
 
         return CustomerTableResponse(
             id = table.id!!,
@@ -285,12 +292,12 @@ class SessionService(
             targetSession = targetSession,
         )
 
-        val movableOrders = orderRepository.findBySessionIdAndStatuses(
+        val reassignableOrders = orderRepository.findBySessionIdAndStatuses(
             sourceSession.id!!,
-            OPEN_ORDER_STATUSES
+            MERGE_REASSIGNABLE_ORDER_STATUSES
         )
 
-        movableOrders.forEach { order ->
+        reassignableOrders.forEach { order ->
             order.reassignTo(targetSession)
         }
 
@@ -309,7 +316,7 @@ class SessionService(
         }
 
         // 3. 이벤트 발행
-        val movedOrderIds = movableOrders.mapNotNull { it.id }
+        val movedOrderIds = reassignableOrders.mapNotNull { it.id }
         if (movedOrderIds.isNotEmpty()) {
             eventPublisher.publishEvent(
                 OrdersReassignedToSessionEvent(
@@ -385,10 +392,12 @@ class SessionService(
     private fun leaveCurrentSession(pass: Pass) {
         val sessionParticipant = sessionParticipantRepository.findByPassId(pass.id!!) ?: return
         val session = sessionParticipant.session
+        val tableId = session.table.id!!
 
         sessionParticipantRepository.delete(sessionParticipant)
         refreshSessionExpiresAt(session)
         tryCloseSessionIfEmpty(session)
+        publishTableSummary(tableId)
     }
 
     private fun refreshSessionExpiresAt(session: TableSession) {
@@ -396,6 +405,10 @@ class SessionService(
         session.expiresAt = participants
             .mapNotNull { it.pass.expiresAt }
             .maxOrNull()
+    }
+
+    private fun publishTableSummary(tableId: UUID) {
+        eventPublisher.publishEvent(tableSummaryEventFactory.create(tableId))
     }
 
 }

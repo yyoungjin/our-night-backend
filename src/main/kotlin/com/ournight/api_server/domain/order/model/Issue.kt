@@ -96,7 +96,7 @@ class Issue(
     val clientRequestId: UUID,
 
     @Column(name = "opened_at", nullable = false)
-    val openedAt: LocalDateTime = LocalDateTime.now(),
+    val openedAt: LocalDateTime,
 
     @Column(name = "closed_at")
     var closedAt: LocalDateTime? = null,
@@ -128,13 +128,13 @@ class Issue(
         return originalQuantity!! - afterQuantity!!
     }
 
-    fun execute(now: LocalDateTime = LocalDateTime.now()) {
+    fun execute(now: LocalDateTime) {
         check(status == IssueStatus.OPEN) { "Only OPEN issue can be executed." }
         status = IssueStatus.EXECUTED
         closedAt = now
     }
 
-    fun reject(reason: String? = null, now: LocalDateTime = LocalDateTime.now()) {
+    fun reject(reason: String? = null, now: LocalDateTime) {
         check(status == IssueStatus.OPEN) { "Only OPEN issue can be rejected." }
         status = IssueStatus.REJECTED
         closedAt = now
