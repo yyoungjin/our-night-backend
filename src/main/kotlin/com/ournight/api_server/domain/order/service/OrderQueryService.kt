@@ -340,31 +340,23 @@ class OrderQueryService(
 
         val executedByOrderId = executedIssues.groupBy { it.orderId }
 
-        val tables = orders
-            .map { it.session.table }
+        val sessions = orders
+            .map { it.session }
             .distinctBy { it.id }
 
-        val sessionIdByTableId = orders
-            .groupBy { it.session.table.id!! }
-            .mapValues { (_, list) -> list.maxByOrNull { it.orderedAt }?.session?.id }
+        val now = LocalDateTime.now(clock)
+        val timeBySessionId = sessions.associate { session ->
+            session.id!! to resolveSessionTime(session, now)
+        }
 
-        val timeByTableId = orders
-            .groupBy { it.session.table.id!! }
-            .mapNotNull { (tableId, list) ->
-                val session = list.maxByOrNull { it.orderedAt }?.session ?: return@mapNotNull null
-                tableId to resolveSessionTime(session, LocalDateTime.now(clock))
-            }
-            .toMap()
-
-        return PosOrderAssembler.summaryList(
+        return PosOrderAssembler.summaryListBySession(
             storeId = storeId,
             timeSlotId = slot.id!!,
             mode = PosOrderViewMode.HISTORY,
-            tables = tables,
+            sessions = sessions,
             ordersInSlot = orders,
             executedIssuesByOrderId = executedByOrderId,
-            timeByTableId = timeByTableId,
-            sessionIdByTableId = sessionIdByTableId
+            timeBySessionId = timeBySessionId,
         )
     }
     // POS: active table detail
@@ -373,15 +365,15 @@ class OrderQueryService(
         tableId: UUID,
     ): PosTableOrderDetailResponse {
         validateTableScope(storeId, tableId)
+        val session = tableSessionRepository.findActiveSessionBasicByTableId(tableId)
+            ?: throw BusinessException(ErrorCode.ACTIVE_SESSION_NOT_FOUND)
         val slot = storeTimeSlotService.findActiveSlotOrNull(storeId)
-            ?: tableSessionRepository.findActiveSessionBasicByTableId(tableId)?.timeSlot
-            ?: throw BusinessException(ErrorCode.ACTIVE_TIME_SLOT_NOT_FOUND)
+            ?: session.timeSlot
 
-        return buildTableDetail(
+        return buildSessionDetail(
             slot = slot,
             storeId = storeId,
-            tableId = tableId,
-            sessionStatuses = LIVE_SESSION_STATUSES,
+            session = session,
             mode = PosOrderViewMode.ACTIVE
         )
     }
@@ -409,62 +401,6 @@ class OrderQueryService(
         )
     }
 
-    private fun buildTableDetail(
-        slot: StoreTimeSlot,
-        storeId: UUID,
-        tableId: UUID,
-        sessionStatuses: List<SessionStatus>,
-        mode: PosOrderViewMode,
-    ): PosTableOrderDetailResponse {
-        val table = storeTableRepository.findById(tableId)
-            .orElseThrow { BusinessException(ErrorCode.TABLE_NOT_FOUND) }
-
-        if (table.store.id != storeId) {
-            throw BusinessException(ErrorCode.TABLE_NOT_FOUND, "table not in store")
-        }
-
-        val orders = orderRepository.findAllPosOrdersByTimeSlotIdAndTableAndSessionStatus(
-            storeId = storeId,
-            tableId = tableId,
-            timeSlotId = slot.id!!,
-            sessionStatuses = sessionStatuses
-        )
-
-        val orderIds = orders.mapNotNull { it.id }
-        val orderItemIds = orders.flatMap { it.orderItems }.mapNotNull { it.id }
-
-        val itemIssues = if (orderItemIds.isEmpty()) emptyList()
-        else issueRepository.findAllByOrderItemIds(orderItemIds)
-
-        val latestIssueByItemId = itemIssues
-            .filter { it.orderItemId != null }
-            .groupBy { it.orderItemId!! }
-            .mapValues { (_, list) -> list.maxBy { it.openedAt } }
-
-        val executedIssues = if (orderIds.isEmpty()) emptyList()
-        else issueRepository.findAllByStatusAndOrderIds(IssueStatus.EXECUTED, orderIds)
-
-        val targetSession = if (sessionStatuses.any { it in LIVE_SESSION_STATUSES }) {
-            tableSessionRepository.findActiveSessionWithParticipantsByTableId(tableId)
-        } else {
-            null
-        }
-
-        val time = targetSession?.let { resolveSessionTime(it, LocalDateTime.now(clock)) }
-
-        return PosOrderAssembler.detail(
-            storeId = storeId,
-            timeSlotId = slot.id!!,
-            sessionId = targetSession?.id,
-            mode = mode,
-            table = table,
-            orders = orders,
-            latestIssueByOrderItemId = latestIssueByItemId,
-            executedIssuesByOrderId = executedIssues,
-            time = time,
-        )
-    }
-
     private fun buildSessionDetail(
         slot: StoreTimeSlot,
         storeId: UUID,
@@ -472,14 +408,11 @@ class OrderQueryService(
         mode: PosOrderViewMode,
     ): PosTableOrderDetailResponse {
         val table = session.table
-        val tableId = table.id!!
 
-        val orders = orderRepository.findAllPosOrdersByTimeSlotIdAndTableAndSessionStatus(
-            storeId = storeId,
-            tableId = tableId,
+        val orders = orderRepository.findWithItemsBySessionIdAndTimeSlotId(
+            sessionId = session.id!!,
             timeSlotId = slot.id!!,
-            sessionStatuses = listOf(SessionStatus.CLOSED)
-        ).filter { it.session.id == session.id }
+        )
 
         val orderIds = orders.mapNotNull { it.id }
         val orderItemIds = orders.flatMap { it.orderItems }.mapNotNull { it.id }

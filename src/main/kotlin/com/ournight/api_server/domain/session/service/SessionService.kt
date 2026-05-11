@@ -292,7 +292,8 @@ class SessionService(
         val sourceSession = findActiveSession(sourceTableId)
         require(sourceSession.status in LIVE_SESSION_STATUSES) { "source session이 종료되지 않은 상태가 아닙니다." }
 
-        val targetSession = getOrCreateActiveSession(targetTable.id!!)
+        val targetSession = findActiveSessionOrNull(targetTable.id!!)
+            ?: getOrCreateActiveSession(targetTable.id!!)
         require(sourceSession.id != targetSession.id) { "같은 session으로는 merge 할 수 없습니다." }
 
         // 2. 비즈니스 로직 실행

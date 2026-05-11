@@ -12,6 +12,7 @@ import com.ournight.api_server.api.pos.dto.PosTableOrderSummaryListResponse
 import com.ournight.api_server.domain.order.domain.Order
 import com.ournight.api_server.domain.order.model.Issue
 import com.ournight.api_server.domain.order.model.OrderItemStatus
+import com.ournight.api_server.domain.session.model.TableSession
 import com.ournight.api_server.domain.store.domain.StoreTable
 import java.math.BigDecimal
 import java.time.LocalDateTime
@@ -68,6 +69,66 @@ object PosOrderAssembler {
                 timeOver = time?.timeOver ?: false,
             )
         }.sortedByDescending { it.lastEventAt }
+
+        return PosTableOrderSummaryListResponse(
+            storeId = storeId,
+            timeSlotId = timeSlotId,
+            mode = mode,
+            tables = tableViews
+        )
+    }
+
+    fun summaryListBySession(
+        storeId: UUID,
+        timeSlotId: UUID,
+        mode: PosOrderViewMode,
+        sessions: List<TableSession>,
+        ordersInSlot: List<Order>,
+        executedIssuesByOrderId: Map<UUID, List<Issue>>,
+        timeBySessionId: Map<UUID, PosSessionTime>,
+    ): PosTableOrderSummaryListResponse {
+        val ordersBySessionId = ordersInSlot.groupBy { it.session.id!! }
+
+        val tableViews = sessions
+            .distinctBy { it.id }
+            .map { session ->
+                val sessionId = session.id!!
+                val table = session.table
+                val sessionOrders = ordersBySessionId[sessionId].orEmpty()
+                val time = timeBySessionId[sessionId]
+
+                val lastEventAt = sessionOrders
+                    .flatMap { listOf(it.orderedAt, it.completedAt) }
+                    .filterNotNull()
+                    .maxOrNull() ?: session.endedAt ?: session.startedAt
+
+                val grossOrderAmount = sumNonCanceledItemsAmount(sessionOrders)
+
+                val refundAmount = sessionOrders
+                    .mapNotNull { it.id }
+                    .flatMap { orderId -> executedIssuesByOrderId[orderId].orEmpty() }
+                    .sumAmount()
+
+                val netAmount = (grossOrderAmount - refundAmount).coerceAtLeast(0L)
+
+                val (itemCount, preview) = buildPreview(sessionOrders)
+
+                PosTableOrderSummary(
+                    sessionId = sessionId,
+                    tableId = table.id!!,
+                    tableNumber = table.tableNumber,
+                    tableStatus = table.status,
+                    lastEventAt = lastEventAt,
+                    netAmount = netAmount,
+                    itemCount = itemCount,
+                    itemPreview = preview,
+                    enteredAt = time?.enteredAt,
+                    expiresAt = time?.expiresAt,
+                    remainingMinutes = time?.remainingMinutes,
+                    timeOver = time?.timeOver ?: false,
+                )
+            }
+            .sortedByDescending { it.lastEventAt }
 
         return PosTableOrderSummaryListResponse(
             storeId = storeId,
