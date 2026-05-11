@@ -191,6 +191,7 @@ class SessionService(
             throw BusinessException(ErrorCode.PASS_NOT_ORDERABLE)
         }
 
+        ensureCanEnterTable(pass, table.id!!)
         leaveCurrentSession(pass)
         val session = getOrCreateActiveSession(table.id!!)
         addParticipant(session, pass)
@@ -208,6 +209,20 @@ class SessionService(
                 store.accountNumber,
             )
         )
+    }
+
+    private fun ensureCanEnterTable(pass: Pass, targetTableId: UUID) {
+        val sessionParticipant = sessionParticipantRepository.findByPassId(pass.id!!) ?: return
+        val currentSession = sessionParticipant.session
+        if (currentSession.table.id == targetTableId) return
+
+        val hasOpenOrders = orderRepository.existsBySessionIdAndStatuses(
+            currentSession.id!!,
+            OPEN_ORDER_STATUSES
+        )
+        if (hasOpenOrders) {
+            throw BusinessException(ErrorCode.SESSION_HAS_OPEN_ORDERS)
+        }
     }
 
     fun tryCloseSessionIfEmpty(session: TableSession) {
