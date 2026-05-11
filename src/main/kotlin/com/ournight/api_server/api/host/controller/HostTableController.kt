@@ -43,9 +43,10 @@ class HostTableController(
         @LoginUser user: User,
         @PathVariable storeId: UUID
     ): ResponseEntity<List<HostStoreTableZoneResponse>> {
+        val watermark = posStreamWatermarkService.currentWatermark(storeId)
         val response = storeTableZoneService.getZones(storeId)
             .map(HostStoreTableMapper::toZoneResponse)
-        return posStreamWatermarkService.ok(storeId, response)
+        return posStreamWatermarkService.okWithWatermark(watermark, response)
     }
 
     @GetMapping("/table-zones-with-tables")
@@ -54,8 +55,9 @@ class HostTableController(
         @LoginUser user: User,
         @PathVariable storeId: UUID
     ): ResponseEntity<List<HostStoreTableZoneWithTablesResponse>> {
+        val watermark = posStreamWatermarkService.currentWatermark(storeId)
         val response = storeTableService.getStoreTableZonesWithTables(storeId)
-        return posStreamWatermarkService.ok(storeId, response)
+        return posStreamWatermarkService.okWithWatermark(watermark, response)
     }
 
     @GetMapping("/tables")
@@ -64,10 +66,11 @@ class HostTableController(
         @LoginUser user: User,
         @PathVariable storeId: UUID
     ): ResponseEntity<List<HostStoreTableResponse>> {
+        val watermark = posStreamWatermarkService.currentWatermark(storeId)
         val response = storeTableService.getStoreTables(storeId)
             .map(HostStoreTableMapper::toResponse)
 
-        return posStreamWatermarkService.ok(storeId, response)
+        return posStreamWatermarkService.okWithWatermark(watermark, response)
     }
 
     @GetMapping("/table-zones/{zoneId}/tables")
@@ -77,8 +80,9 @@ class HostTableController(
         @PathVariable storeId: UUID,
         @PathVariable zoneId: UUID
     ): ResponseEntity<List<HostStoreTableResponse>> {
+        val watermark = posStreamWatermarkService.currentWatermark(storeId)
         val response = storeTableService.getStoreTablesByZone(storeId, zoneId)
-        return posStreamWatermarkService.ok(storeId, response)
+        return posStreamWatermarkService.okWithWatermark(watermark, response)
     }
 
 

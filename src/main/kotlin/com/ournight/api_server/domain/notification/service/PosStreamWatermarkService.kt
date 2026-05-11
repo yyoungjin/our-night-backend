@@ -29,7 +29,10 @@ class PosStreamWatermarkService(
     }
 
     fun <T> ok(storeId: UUID, body: T): ResponseEntity<T> =
+        okWithWatermark(currentWatermark(storeId), body)
+
+    fun <T> okWithWatermark(watermark: String, body: T): ResponseEntity<T> =
         ResponseEntity.ok()
-            .header(POS_STREAM_WATERMARK_HEADER, currentWatermark(storeId))
+            .header(POS_STREAM_WATERMARK_HEADER, watermark)
             .body(body)
 }

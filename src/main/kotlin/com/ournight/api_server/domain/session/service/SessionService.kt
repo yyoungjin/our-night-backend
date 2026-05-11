@@ -59,12 +59,6 @@ class SessionService(
         OrderStatus.CONFIRMED,
     )
 
-    private val MERGE_REASSIGNABLE_ORDER_STATUSES = setOf(
-        OrderStatus.PAYMENT_REQUESTED,
-        OrderStatus.PENDING_PAYMENT,
-        OrderStatus.CONFIRMED,
-    )
-
     @Transactional
     fun getOrCreateActiveSession(tableId: UUID): TableSession {
         val table = storeTableRepository.findByIdForUpdate(tableId)
@@ -294,7 +288,7 @@ class SessionService(
 
         val reassignableOrders = orderRepository.findBySessionIdAndStatuses(
             sourceSession.id!!,
-            MERGE_REASSIGNABLE_ORDER_STATUSES
+            OPEN_ORDER_STATUSES
         )
 
         reassignableOrders.forEach { order ->

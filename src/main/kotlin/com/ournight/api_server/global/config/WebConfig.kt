@@ -1,13 +1,17 @@
 package com.ournight.api_server.common.config
 
-import com.ournight.api_server.global.debug.RequestMappingInterceptor
+import org.springframework.beans.factory.annotation.Value
 import org.springframework.context.annotation.Configuration
 import org.springframework.web.servlet.config.annotation.CorsRegistry
-import org.springframework.web.servlet.config.annotation.InterceptorRegistry
+import org.springframework.web.servlet.config.annotation.ResourceHandlerRegistry
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer
 
 @Configuration
 class WebConfig(
+    @Value("\${aws.s3.local-storage-enabled:false}")
+    private val localStorageEnabled: Boolean,
+    @Value("\${aws.s3.local-storage-dir:build/local-uploads}")
+    private val localStorageDir: String
 ) : WebMvcConfigurer {
     override fun addCorsMappings(registry: CorsRegistry) {
         registry.addMapping("/**")
@@ -18,4 +22,10 @@ class WebConfig(
             .allowCredentials(true) // 인증 정보 포함 허용
     }
 
+    override fun addResourceHandlers(registry: ResourceHandlerRegistry) {
+        if (!localStorageEnabled) return
+
+        registry.addResourceHandler("/local-uploads/**")
+            .addResourceLocations("file:${localStorageDir.trimEnd('/')}/")
+    }
 }

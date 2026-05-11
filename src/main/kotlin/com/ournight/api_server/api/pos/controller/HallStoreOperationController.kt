@@ -36,7 +36,8 @@ class HallStoreOperationController(
         @PathVariable storeId: UUID,
         @PathVariable tableId: UUID
     ): ResponseEntity<List<OrderRoundResponse>> {
+        val watermark = posStreamWatermarkService.currentWatermark(storeId)
         val rounds = orderService.findRoundsByTable(storeId, tableId)
-        return posStreamWatermarkService.ok(storeId, rounds)
+        return posStreamWatermarkService.okWithWatermark(watermark, rounds)
     }
 }

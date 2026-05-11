@@ -49,6 +49,7 @@ class KitchenOrderController(
         @RequestParam(required = false) cursor: String?,
         @RequestParam(required = false, defaultValue = "10") limit: Int,
     ): ResponseEntity<KitchenOrderListResponse> {
+        val watermark = posStreamWatermarkService.currentWatermark(storeId)
         val safeLimit = limit.coerceIn(1, 50)
 
         val decodedCursor = cursor?.let { decodeCursor(it) }
@@ -83,6 +84,6 @@ class KitchenOrderController(
             hasNext = result.hasNext,
         )
 
-        return posStreamWatermarkService.ok(storeId, response)
+        return posStreamWatermarkService.okWithWatermark(watermark, response)
     }
 }

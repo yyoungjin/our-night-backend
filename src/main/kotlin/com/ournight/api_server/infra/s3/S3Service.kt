@@ -5,6 +5,8 @@ import org.springframework.stereotype.Service
 import software.amazon.awssdk.core.sync.RequestBody
 import software.amazon.awssdk.services.s3.S3Client
 import software.amazon.awssdk.services.s3.model.PutObjectRequest
+import java.nio.file.Files
+import java.nio.file.Path
 import java.util.UUID
 
 @Service
@@ -15,7 +17,13 @@ class S3Service(
     @Value("\${aws.s3.region:ap-northeast-2}")
     private val region: String,
     @Value("\${aws.s3.domain:image.ournight.co.kr}")
-    private val domain: String
+    private val domain: String,
+    @Value("\${aws.s3.local-storage-enabled:false}")
+    private val localStorageEnabled: Boolean,
+    @Value("\${aws.s3.local-storage-dir:build/local-uploads}")
+    private val localStorageDir: String,
+    @Value("\${aws.s3.local-base-url:http://localhost:8080/local-uploads}")
+    private val localBaseUrl: String
 ) {
     /**
      * 파일을 S3에 업로드하고 URL을 반환합니다.
@@ -34,6 +42,10 @@ class S3Service(
         val fileExtension = fileName.substringAfterLast('.', "")
         val uniqueFileName = "${UUID.randomUUID()}.${fileExtension}"
         val key = "$folder/$userId/$uniqueFileName"
+
+        if (localStorageEnabled) {
+            return storeLocal(key, fileBytes)
+        }
 
         val putObjectRequest = PutObjectRequest.builder()
             .bucket(bucketName)
@@ -55,6 +67,10 @@ class S3Service(
     ): String {
         val key = "$folder/${UUID.randomUUID()}.${fileExtension}"
 
+        if (localStorageEnabled) {
+            return storeLocal(key, bytes)
+        }
+
         val putObjectRequest = PutObjectRequest.builder()
             .bucket(bucketName)
             .key(key)
@@ -64,6 +80,14 @@ class S3Service(
         s3Client.putObject(putObjectRequest, RequestBody.fromBytes(bytes))
 
         return "https://$domain/$key"
+    }
+
+    private fun storeLocal(key: String, bytes: ByteArray): String {
+        val safeKey = key.trimStart('/').replace("..", "")
+        val target = Path.of(localStorageDir).resolve(safeKey).normalize()
+        Files.createDirectories(target.parent)
+        Files.write(target, bytes)
+        return "${localBaseUrl.trimEnd('/')}/$safeKey"
     }
 
     /**

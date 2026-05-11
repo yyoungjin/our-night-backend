@@ -40,8 +40,9 @@ class HallCallController(
     fun getActiveCallRequests(
         @PathVariable storeId: UUID
     ): ResponseEntity<List<HallCallRequestResponse>> {
+        val watermark = posStreamWatermarkService.currentWatermark(storeId)
         val result = callService.getActiveCallRequests(storeId)
-        return posStreamWatermarkService.ok(storeId, result)
+        return posStreamWatermarkService.okWithWatermark(watermark, result)
     }
 
 }

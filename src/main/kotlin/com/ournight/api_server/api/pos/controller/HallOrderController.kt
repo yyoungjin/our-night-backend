@@ -111,16 +111,18 @@ class HallOrderController(
     fun getPendingPayments(
         @PathVariable storeId: UUID
     ): ResponseEntity<List<HallPaymentResponse>> {
+        val watermark = posStreamWatermarkService.currentWatermark(storeId)
         val orders = orderService.getPendingPaymentOrders(storeId)
-        return posStreamWatermarkService.ok(storeId, orders)
+        return posStreamWatermarkService.okWithWatermark(watermark, orders)
     }
 
     @GetMapping("/pending-servings")
     fun getPendingServings(
         @PathVariable storeId: UUID
     ): ResponseEntity<List<HallServingResponse>> {
+        val watermark = posStreamWatermarkService.currentWatermark(storeId)
         val items = orderService.getServingPendingItems(storeId)
-        return posStreamWatermarkService.ok(storeId, items)
+        return posStreamWatermarkService.okWithWatermark(watermark, items)
     }
 
     private val ZONE: ZoneId = ZoneId.of("Asia/Seoul")
@@ -132,6 +134,7 @@ class HallOrderController(
         @RequestParam(required = false) cursor: String?,
         @RequestParam(required = false, defaultValue = "10") limit: Int,
     ): ResponseEntity<HallOrderListResponse> {
+        val watermark = posStreamWatermarkService.currentWatermark(storeId)
 
         val safeLimit = limit.coerceIn(1, 50)
         val decodedCursor: OrderCursor? = cursor?.let { decodeCursor(it) }
@@ -171,7 +174,7 @@ class HallOrderController(
             hasNext = result.hasNext,
         )
 
-        return posStreamWatermarkService.ok(storeId, response)
+        return posStreamWatermarkService.okWithWatermark(watermark, response)
     }
 
 }
