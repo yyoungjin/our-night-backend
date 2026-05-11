@@ -7,8 +7,7 @@ import com.ournight.api_server.domain.order.domain.Order
 import com.ournight.api_server.domain.order.model.OrderItemStatus
 import com.ournight.api_server.domain.order.model.OrderStatus
 import com.ournight.api_server.domain.order.repository.OrderRepository
-import com.ournight.api_server.domain.session.model.SessionStatus
-import com.ournight.api_server.domain.session.repository.SessionParticipantRepository
+import com.ournight.api_server.domain.session.service.SessionTimeResolver
 import com.ournight.api_server.domain.session.repository.TableSessionRepository
 import com.ournight.api_server.domain.session.view.TableMoveView
 import com.ournight.api_server.domain.store.dao.StoreRepository
@@ -25,7 +24,6 @@ import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.math.BigDecimal
 import java.time.Clock
-import java.time.Duration
 import java.time.LocalDateTime
 import java.util.UUID
 
@@ -37,6 +35,7 @@ class StoreTableService(
 	private val storeTableZoneRepository: StoreTableZoneRepository,
 	private val tableSessionRepository: TableSessionRepository,
 	private val orderRepository: OrderRepository,
+	private val sessionTimeResolver: SessionTimeResolver,
 	private val clock: Clock,
 	@Value("\${app.client.base-url}")
 	private val clientBaseUrl: String,
@@ -311,18 +310,16 @@ class StoreTableService(
 				.filter { it.status != OrderStatus.CANCELED }
 				.fold(BigDecimal.ZERO) { acc, order -> acc + order.totalAmount }
 
-			val remainingMinutes = session.expiresAt?.let {
-				Duration.between(now, it).toMinutes().coerceAtLeast(0)
-			}
+			val sessionTime = sessionTimeResolver.resolve(session, now)
 
 			HostActiveTableSessionSummaryResponse(
 				sessionId = session.id!!,
 				sessionStatus = session.status.name,
-				timeOver = session.status == com.ournight.api_server.domain.session.model.SessionStatus.TIME_OVER,
-				enteredAt = session.startedAt,
+				timeOver = sessionTime.timeOver,
+				enteredAt = sessionTime.enteredAt,
 				servedOrderCount = servingProgress.servedItemCount,
 				confirmedOrderCount = servingProgress.unservedItemCount,
-				remainingMinutes = remainingMinutes,
+				remainingMinutes = sessionTime.remainingMinutes,
 				totalAmount = totalAmount
 			)
 		}

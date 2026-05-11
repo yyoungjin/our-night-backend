@@ -6,14 +6,13 @@ import com.ournight.api_server.domain.order.model.OrderItemStatus
 import com.ournight.api_server.domain.order.model.OrderStatus
 import com.ournight.api_server.domain.order.repository.OrderRepository
 import com.ournight.api_server.domain.session.repository.TableSessionRepository
-import com.ournight.api_server.domain.session.model.SessionStatus
+import com.ournight.api_server.domain.session.service.SessionTimeResolver
 import com.ournight.api_server.domain.store.dao.StoreTableRepository
 import com.ournight.api_server.global.error.ErrorCode
 import com.ournight.api_server.global.error.exception.BusinessException
 import org.springframework.stereotype.Component
 import java.math.BigDecimal
 import java.time.Clock
-import java.time.Duration
 import java.time.LocalDateTime
 import java.util.UUID
 
@@ -22,6 +21,7 @@ class TableSummaryEventFactory(
     private val storeTableRepository: StoreTableRepository,
     private val tableSessionRepository: TableSessionRepository,
     private val orderRepository: OrderRepository,
+    private val sessionTimeResolver: SessionTimeResolver,
     private val clock: Clock,
 ) {
     private data class ServingProgress(
@@ -47,9 +47,7 @@ class TableSummaryEventFactory(
             .filter { it.status != OrderStatus.CANCELED }
             .fold(BigDecimal.ZERO) { acc, order -> acc + order.totalAmount }
 
-        val remainingMinutes = activeSession?.expiresAt?.let {
-            Duration.between(now, it).toMinutes().coerceAtLeast(0)
-        }
+        val sessionTime = activeSession?.let { sessionTimeResolver.resolve(it, now) }
 
         return TableSummaryChangedEvent(
             storeId = table.store.id!!,
@@ -58,11 +56,11 @@ class TableSummaryEventFactory(
             status = table.status,
             sessionId = activeSession?.id,
             sessionStatus = activeSession?.status,
-            timeOver = activeSession?.let { it.status == SessionStatus.TIME_OVER } ?: false,
-            enteredAt = activeSession?.startedAt,
+            timeOver = sessionTime?.timeOver ?: false,
+            enteredAt = sessionTime?.enteredAt,
             servedOrderItemCount = servingProgress.servedItemCount,
             unservedOrderItemCount = servingProgress.unservedItemCount,
-            remainingMinutes = remainingMinutes,
+            remainingMinutes = sessionTime?.remainingMinutes,
             totalAmount = totalAmount,
         )
     }

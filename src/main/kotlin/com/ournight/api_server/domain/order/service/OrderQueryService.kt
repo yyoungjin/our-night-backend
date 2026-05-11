@@ -27,6 +27,7 @@ import com.ournight.api_server.api.pos.mapper.PosSessionTime
 import com.ournight.api_server.domain.session.model.SessionStatus
 import com.ournight.api_server.domain.session.model.TableSession
 import com.ournight.api_server.domain.session.repository.TableSessionRepository
+import com.ournight.api_server.domain.session.service.SessionTimeResolver
 import com.ournight.api_server.domain.store.dao.StoreTableRepository
 import com.ournight.api_server.domain.store.model.StoreTimeSlot
 import com.ournight.api_server.domain.store.service.StoreTimeSlotService
@@ -36,7 +37,6 @@ import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.math.BigDecimal
 import java.time.Clock
-import java.time.Duration
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.util.UUID
@@ -50,6 +50,7 @@ class OrderQueryService(
     private val storeTableRepository: StoreTableRepository,
     private val issueRepository: IssueRepository,
     private val storeTimeSlotService: StoreTimeSlotService,
+    private val sessionTimeResolver: SessionTimeResolver,
     private val clock: Clock,
 ) {
     private val LIVE_SESSION_STATUSES = listOf(
@@ -445,36 +446,13 @@ class OrderQueryService(
         session: TableSession,
         now: LocalDateTime
     ): PosSessionTime {
-        val participantPasses = session.participants.map { it.pass }
-
-        if (participantPasses.isNotEmpty()) {
-            val enteredAt = participantPasses.mapNotNull { it.activatedAt }.minOrNull()
-            val expiresAt = participantPasses.mapNotNull { it.expiresAt }.maxOrNull()
-            val remainingMinutes = expiresAt
-                ?.let { Duration.between(now, it).toMinutes().coerceAtLeast(0) }
-
-            val timeOver = participantPasses.none { it.isOrderable(now) }
-
-            return PosSessionTime(
-                enteredAt = enteredAt,
-                expiresAt = expiresAt,
-                remainingMinutes = remainingMinutes,
-                timeOver = timeOver,
-            )
-        }
-
-        val enteredAt = session.startedAt
-        val expiresAt = enteredAt?.plusMinutes(session.table.store.timeLimit.toLong())
-        val remainingMinutes = expiresAt
-            ?.let { Duration.between(now, it).toMinutes().coerceAtLeast(0) }
-
-        val timeOver = expiresAt?.let { !it.isAfter(now) } ?: false
+        val sessionTime = sessionTimeResolver.resolve(session, now)
 
         return PosSessionTime(
-            enteredAt = enteredAt,
-            expiresAt = expiresAt,
-            remainingMinutes = remainingMinutes,
-            timeOver = timeOver,
+            enteredAt = sessionTime.enteredAt,
+            expiresAt = sessionTime.expiresAt,
+            remainingMinutes = sessionTime.remainingMinutes,
+            timeOver = sessionTime.timeOver,
         )
     }
 

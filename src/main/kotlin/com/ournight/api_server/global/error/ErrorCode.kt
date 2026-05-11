@@ -52,7 +52,7 @@ enum class ErrorCode(
 	TABLE_NOT_VACANT(HttpStatus.CONFLICT, "SESSION_002", "대상 테이블이 비어 있지 않습니다."),
 	TABLE_STORE_MISMATCH(HttpStatus.BAD_REQUEST, "SESSION_003", "해당 스토어의 테이블이 아닙니다."),
 	FORBIDDEN_USER_IN_SESSION(HttpStatus.FORBIDDEN, "SESSION_004", "해당 유저는 세션 참가자가 아닙니다."),
-	SESSION_HAS_OPEN_ORDERS(HttpStatus.UNAUTHORIZED, "SESSION_005", "현재 세션에 완료(completed or canceled)되지 못한 주문이 있어."),
+	SESSION_HAS_OPEN_ORDERS(HttpStatus.CONFLICT, "SESSION_005", "현재 세션에 완료(completed or canceled)되지 못한 주문이 있어서 다른 테이블로 옮길 수 없습니다."),
 	PASS_ALREADY_JOINED_OTHER_SESSION(HttpStatus.UNAUTHORIZED, "SESSION_006", "한 사용자는 여러 세션에 참가할 수 없습니다."),
 	SESSION_INVALID_STATE_IN_MERGE(HttpStatus.UNAUTHORIZED, "SESSION_007", "session, sessionParticipant의 무결성이 깨졌습니다."),
 	TABLE_CLEAR_NOT_ALLOWED_WITH_OPEN_ORDERS(HttpStatus.CONFLICT, "SESSION_008", "아직 진행 중인 주문이 있어요. 주문을 완료하거나 취소한 뒤 정리해주세요."),
@@ -91,4 +91,3 @@ enum class ErrorCode(
 	INVALID_ISSUE_WITH_NO_QUANTITY(HttpStatus.FORBIDDEN, "ISSUE_002", "QTY 하나 이상이 없어서 환불금 계산을 할 수 없습니다.")
 	;
 }
-

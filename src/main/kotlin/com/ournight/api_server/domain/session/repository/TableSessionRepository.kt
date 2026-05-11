@@ -103,9 +103,11 @@ interface TableSessionRepository : JpaRepository<TableSession, UUID> {
     fun findSessionsByTableIdAndStatuses(tableId: UUID, statuses: List<SessionStatus>): List<TableSession>
 
     @Query("""
-        select ts
+        select distinct ts
         from TableSession ts
         join fetch ts.table t
+        left join fetch ts.participants p
+        left join fetch p.pass
         where t.id in :tableIds
           and ts.status in ('ACTIVE', 'TIME_OVER')
     """)

@@ -65,10 +65,14 @@ class SessionService(
             ?: throw BusinessException(ErrorCode.TABLE_STORE_MISMATCH)
 
         val activeSlot = storeTimeSlotService.getActiveSlot(table.store.id!!)
+        val now = LocalDateTime.now(clock)
         val existing = tableSessionRepository.findSimpleActiveSessionByTableId(tableId)
         if (existing != null) {
             if (existing.status == SessionStatus.TIME_OVER) {
                 throw BusinessException(ErrorCode.PASS_NOT_ORDERABLE)
+            }
+            if (existing.expiresAt == null) {
+                refreshSessionExpiresAt(existing)
             }
             if (table.status != StoreTableStatus.OCCUPIED) {
                 table.status = StoreTableStatus.OCCUPIED
@@ -82,7 +86,8 @@ class SessionService(
             table = table,
             timeSlot = activeSlot,
             status = SessionStatus.ACTIVE,
-            startedAt = LocalDateTime.now(clock),
+            startedAt = now,
+            expiresAt = now.plusMinutes(table.store.timeLimit.toLong()),
         )
         return tableSessionRepository.save(session)
     }
@@ -297,6 +302,9 @@ class SessionService(
         require(sourceSession.id != targetSession.id) { "같은 session으로는 merge 할 수 없습니다." }
 
         // 2. 비즈니스 로직 실행
+        val sourceExpiresAtBeforeMerge = resolveSessionExpiresAt(sourceSession)
+        val targetExpiresAtBeforeMerge = resolveSessionExpiresAt(targetSession)
+
         moveParticipantsToTarget(
             sourceSession = sourceSession,
             targetSession = targetSession,
@@ -312,7 +320,10 @@ class SessionService(
         }
 
         refreshSessionExpiresAt(sourceSession)
-        refreshSessionExpiresAt(targetSession)
+        refreshSessionExpiresAt(
+            session = targetSession,
+            additionalExpiresAt = listOf(sourceExpiresAtBeforeMerge, targetExpiresAtBeforeMerge),
+        )
 
         if (targetTable.status == StoreTableStatus.VACANT) {
             targetTable.occupy()
@@ -410,11 +421,23 @@ class SessionService(
         publishTableSummary(tableId)
     }
 
-    private fun refreshSessionExpiresAt(session: TableSession) {
+    private fun refreshSessionExpiresAt(
+        session: TableSession,
+        additionalExpiresAt: List<LocalDateTime> = emptyList(),
+    ) {
+        session.expiresAt = resolveSessionExpiresAt(session, additionalExpiresAt)
+    }
+
+    private fun resolveSessionExpiresAt(
+        session: TableSession,
+        additionalExpiresAt: List<LocalDateTime> = emptyList(),
+    ): LocalDateTime {
         val participants = sessionParticipantRepository.findAllBySessionId(session.id!!)
-        session.expiresAt = participants
-            .mapNotNull { it.pass.expiresAt }
+        val sessionDefaultExpiresAt = session.startedAt.plusMinutes(session.table.store.timeLimit.toLong())
+
+        return (listOf(sessionDefaultExpiresAt) + participants.mapNotNull { it.pass.expiresAt } + additionalExpiresAt)
             .maxOrNull()
+            ?: sessionDefaultExpiresAt
     }
 
     private fun publishTableSummary(tableId: UUID) {
