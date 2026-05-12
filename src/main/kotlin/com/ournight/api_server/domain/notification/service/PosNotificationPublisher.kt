@@ -7,13 +7,16 @@ import com.ournight.api_server.domain.notification.event.CustomerCallEvent
 import com.ournight.api_server.domain.notification.event.CustomerCallResolvedEvent
 import com.ournight.api_server.domain.notification.event.HallOrderItemCanceledEvent
 import com.ournight.api_server.domain.notification.event.HallOrderItemDecreasedEvent
+import com.ournight.api_server.domain.notification.event.HallPaymentCanceledEvent
 import com.ournight.api_server.domain.notification.event.HallPaymentResolvedEvent
 import com.ournight.api_server.domain.notification.event.HallServeResolvedEvent
 import com.ournight.api_server.domain.notification.event.KitchenCookResolvedEvent
 import com.ournight.api_server.domain.notification.event.KitchenOrderItemCanceledEvent
 import com.ournight.api_server.domain.notification.event.KitchenOrderItemDecreasedEvent
+import com.ournight.api_server.domain.notification.event.KitchenMenuChangedEvent
 import com.ournight.api_server.domain.notification.event.OrdersReassignedToSessionEvent
 import com.ournight.api_server.domain.notification.event.PaymentVerificationNeededEvent
+import com.ournight.api_server.domain.notification.event.PosReloadRequiredEvent
 import com.ournight.api_server.domain.notification.event.ServingRequestedEvent
 import com.ournight.api_server.domain.notification.event.TableSummaryChangedEvent
 import com.ournight.api_server.domain.order.repository.OrderRepository
@@ -66,6 +69,12 @@ class PosNotificationPublisher(
     fun handleHallPaymentResolved(event: HallPaymentResolvedEvent) {
         if (!isCurrentSlotOrderEvent(event.storeId, event.orderId)) return
         publishToStoreStream(event.storeId, "HALL_PAYMENT_RESOLVED", event)
+    }
+
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    fun handleHallPaymentCanceled(event: HallPaymentCanceledEvent) {
+        if (!isCurrentSlotOrderEvent(event.storeId, event.orderId)) return
+        publishToStoreStream(event.storeId, "HALL_PAYMENT_CANCELED", event)
     }
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
@@ -129,6 +138,16 @@ class PosNotificationPublisher(
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     fun handleTableSummaryChanged(event: TableSummaryChangedEvent) {
         publishToStoreStream(event.storeId, "TABLE_SUMMARY_CHANGED", event)
+    }
+
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    fun handleReloadRequired(event: PosReloadRequiredEvent) {
+        publishToStoreStream(event.storeId, "RELOAD_REQUIRED", event)
+    }
+
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    fun handleKitchenMenuChanged(event: KitchenMenuChangedEvent) {
+        publishToStoreStream(event.storeId, "KITCHEN_MENU_CHANGED", event)
     }
 
     private fun publishToStoreStream(storeId: UUID, type: String, payload: Any) {

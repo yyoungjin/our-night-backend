@@ -14,8 +14,8 @@ import com.ournight.api_server.domain.order.model.OrderCursor
 import com.ournight.api_server.domain.order.model.OrderStatus
 import com.ournight.api_server.domain.order.model.decodeCursor
 import com.ournight.api_server.domain.order.model.encodeCursor
-import com.ournight.api_server.domain.order.service.OrderService
 import com.ournight.api_server.domain.notification.service.PosStreamWatermarkService
+import com.ournight.api_server.domain.order.service.OrderService
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PatchMapping
@@ -27,10 +27,8 @@ import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
 import java.time.Clock
 import java.time.Duration
-import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
-import java.util.Base64
 import java.util.UUID
 
 @RestController
@@ -176,5 +174,4 @@ class HallOrderController(
 
         return posStreamWatermarkService.okWithWatermark(watermark, response)
     }
-
 }

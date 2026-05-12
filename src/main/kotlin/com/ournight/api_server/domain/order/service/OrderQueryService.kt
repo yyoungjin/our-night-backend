@@ -295,7 +295,12 @@ class OrderQueryService(
         }
 
         val sessionIds = sessions.mapNotNull { it.id }
-        val orders = if (sessionIds.isEmpty()) emptyList() else orderRepository.findBySessionIds(sessionIds)
+        val orders = if (sessionIds.isEmpty()) {
+            emptyList()
+        } else {
+            orderRepository.findBySessionIds(sessionIds)
+                .filter { it.timeSlot.id == timeSlotId }
+        }
 
         val orderIds = orders.mapNotNull { it.id }
 

@@ -274,6 +274,7 @@ class SseNotificationService(
     private fun replayMissingEvents(streamKey: String, lastEventId: String, emitter: SseEmitter) {
         try {
             if (isReplayGapExpired(streamKey, lastEventId)) {
+                logger.warn("Replay gap expired for $streamKey. lastEventId=$lastEventId. Requesting Reload.")
                 sendReloadSignal(emitter)
                 return
             }
