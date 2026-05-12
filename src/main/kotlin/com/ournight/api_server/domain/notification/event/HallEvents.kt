@@ -104,6 +104,7 @@ data class HallServeResolvedEvent(
     val currentQty: Int,
     val requiresCooking: Boolean,
     val currentItemStatus: String = "SERVED",
+    val currentOrderStatus: String,
     override val eventStatus: String = "RESOLVED",
 ) : PosEvent {
     override val entityId: UUID get() = orderItemId

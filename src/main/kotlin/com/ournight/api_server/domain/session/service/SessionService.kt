@@ -45,6 +45,7 @@ class SessionService(
     private val storeTableRepository: StoreTableRepository,
     private val eventPublisher: ApplicationEventPublisher,
     private val tableSummaryEventFactory: TableSummaryEventFactory,
+    private val sessionTimeResolver: SessionTimeResolver,
     private val clock: Clock,
 ) {
 
@@ -65,9 +66,16 @@ class SessionService(
             ?: throw BusinessException(ErrorCode.TABLE_STORE_MISMATCH)
 
         val activeSlot = storeTimeSlotService.getActiveSlot(table.store.id!!)
+        val now = LocalDateTime.now(clock)
         val existing = tableSessionRepository.findSimpleActiveSessionByTableId(tableId)
         if (existing != null) {
             if (existing.status == SessionStatus.TIME_OVER) {
+                throw BusinessException(ErrorCode.PASS_NOT_ORDERABLE)
+            }
+            if (existing.expiresAt == null) {
+                refreshSessionExpiresAt(existing)
+            }
+            if (sessionTimeResolver.resolve(existing, now).timeOver) {
                 throw BusinessException(ErrorCode.PASS_NOT_ORDERABLE)
             }
             if (table.status != StoreTableStatus.OCCUPIED) {
@@ -82,7 +90,8 @@ class SessionService(
             table = table,
             timeSlot = activeSlot,
             status = SessionStatus.ACTIVE,
-            startedAt = LocalDateTime.now(clock),
+            startedAt = now,
+            expiresAt = now.plusMinutes(table.store.timeLimit.toLong()),
         )
         return tableSessionRepository.save(session)
     }
@@ -154,7 +163,7 @@ class SessionService(
         pass: Pass,
     ): SessionParticipant {
         require(pass.store.id == session.table.store.id) { "pass와 session의 store가 다릅니다." }
-        require(pass.isOrderable()) { "주문 가능한 pass가 아닙니다." }
+        require(pass.isOrderable(LocalDateTime.now(clock))) { "주문 가능한 pass가 아닙니다." }
         require(session.status == SessionStatus.ACTIVE) { "종료된 session에는 참가할 수 없습니다." }
 
         val existingByPass = sessionParticipantRepository.findByPassId(pass.id!!)
@@ -180,38 +189,75 @@ class SessionService(
 
     fun enterByQr(tableId: UUID, userId: UUID): CustomerTableResponse {
         val table = storeTableService.getTableForUpdate(tableId)
-        val store = table.store
-
-        val activeSlot = storeTimeSlotService.getActiveSlot(store.id!!)
-
-        val pass = passRepository.findByUserIdAndTimeSlotId(userId, activeSlot.id!!)
-            ?: throw BusinessException(ErrorCode.PASS_NOT_FOUND)
-
-        if (!pass.isOrderable()) {
-            throw BusinessException(ErrorCode.PASS_NOT_ORDERABLE)
-        }
-
-        val previousTableId = leaveCurrentSession(pass)
-        val session = getOrCreateActiveSession(table.id!!)
-        addParticipant(session, pass)
-
-        previousTableId
-            ?.takeIf { it != table.id }
-            ?.let { eventPublisher.publishEvent(tableSummaryEventFactory.create(it)) }
-        eventPublisher.publishEvent(tableSummaryEventFactory.create(table.id!!))
+        joinActiveTableSession(table.id!!, userId)
 
         return CustomerTableResponse(
             id = table.id!!,
             tableNumber = table.tableNumber,
             store = CustomerStoreInfo(
-                store.id,
-                store.name,
-                store.description,
-                store.type,
-                store.bankName,
-                store.accountNumber,
+                table.store.id,
+                table.store.name,
+                table.store.description,
+                table.store.type,
+                table.store.bankName,
+                table.store.accountNumber,
             )
         )
+    }
+
+    fun ensureParticipant(tableId: UUID, userId: UUID) {
+        joinActiveTableSession(tableId, userId)
+    }
+
+    private fun joinActiveTableSession(tableId: UUID, userId: UUID): SessionParticipant {
+        val table = storeTableService.getTableForUpdate(tableId)
+        val pass = findOrderablePassForCurrentSlot(userId, table.store.id!!)
+        val existingParticipant = sessionParticipantRepository.findByPassId(pass.id!!)
+
+        if (
+            existingParticipant != null &&
+            existingParticipant.session.table.id == table.id &&
+            existingParticipant.session.status == SessionStatus.ACTIVE
+        ) {
+            if (table.status != StoreTableStatus.OCCUPIED) {
+                table.status = StoreTableStatus.OCCUPIED
+            }
+            return existingParticipant
+        }
+
+        ensureCanEnterTable(pass, table.id!!)
+        leaveCurrentSession(pass)
+
+        val session = getOrCreateActiveSession(table.id!!)
+        val participant = addParticipant(session, pass)
+        publishTableSummary(table.id!!)
+        return participant
+    }
+
+    private fun findOrderablePassForCurrentSlot(userId: UUID, storeId: UUID): Pass {
+        val activeSlot = storeTimeSlotService.getActiveSlot(storeId)
+        val pass = passRepository.findByUserIdAndTimeSlotId(userId, activeSlot.id!!)
+            ?: throw BusinessException(ErrorCode.PASS_NOT_FOUND)
+
+        if (!pass.isOrderable(LocalDateTime.now(clock))) {
+            throw BusinessException(ErrorCode.PASS_NOT_ORDERABLE)
+        }
+
+        return pass
+    }
+
+    private fun ensureCanEnterTable(pass: Pass, targetTableId: UUID) {
+        val sessionParticipant = sessionParticipantRepository.findByPassId(pass.id!!) ?: return
+        val currentSession = sessionParticipant.session
+        if (currentSession.table.id == targetTableId) return
+
+        val hasOpenOrders = orderRepository.existsBySessionIdAndStatuses(
+            currentSession.id!!,
+            OPEN_ORDER_STATUSES
+        )
+        if (hasOpenOrders) {
+            throw BusinessException(ErrorCode.SESSION_HAS_OPEN_ORDERS)
+        }
     }
 
     fun tryCloseSessionIfEmpty(session: TableSession) {
@@ -281,26 +327,33 @@ class SessionService(
         val sourceSession = findActiveSession(sourceTableId)
         require(sourceSession.status in LIVE_SESSION_STATUSES) { "source session이 종료되지 않은 상태가 아닙니다." }
 
-        val targetSession = getOrCreateActiveSession(targetTable.id!!)
+        val targetSession = findActiveSessionOrNull(targetTable.id!!)
+            ?: getOrCreateActiveSession(targetTable.id!!)
         require(sourceSession.id != targetSession.id) { "같은 session으로는 merge 할 수 없습니다." }
 
         // 2. 비즈니스 로직 실행
+        val sourceExpiresAtBeforeMerge = resolveSessionExpiresAt(sourceSession)
+        val targetExpiresAtBeforeMerge = resolveSessionExpiresAt(targetSession)
+
         moveParticipantsToTarget(
             sourceSession = sourceSession,
             targetSession = targetSession,
         )
 
-        val movableOrders = orderRepository.findBySessionIdAndStatuses(
+        val reassignableOrders = orderRepository.findBySessionIdAndStatuses(
             sourceSession.id!!,
             OPEN_ORDER_STATUSES
         )
 
-        movableOrders.forEach { order ->
+        reassignableOrders.forEach { order ->
             order.reassignTo(targetSession)
         }
 
         refreshSessionExpiresAt(sourceSession)
-        refreshSessionExpiresAt(targetSession)
+        refreshSessionExpiresAt(
+            session = targetSession,
+            additionalExpiresAt = listOf(sourceExpiresAtBeforeMerge, targetExpiresAtBeforeMerge),
+        )
 
         if (targetTable.status == StoreTableStatus.VACANT) {
             targetTable.occupy()
@@ -314,7 +367,7 @@ class SessionService(
         }
 
         // 3. 이벤트 발행
-        val movedOrderIds = movableOrders.mapNotNull { it.id }
+        val movedOrderIds = reassignableOrders.mapNotNull { it.id }
         if (movedOrderIds.isNotEmpty()) {
             eventPublisher.publishEvent(
                 OrdersReassignedToSessionEvent(
@@ -349,20 +402,13 @@ class SessionService(
         val sourceParticipants = sessionParticipantRepository.findAllBySessionId(sourceSession.id!!)
 
         sourceParticipants.forEach { participant ->
-            sessionParticipantRepository.delete(participant)
-
             val exists = sessionParticipantRepository.findBySessionIdAndPassId(
                 targetSession.id!!,
                 participant.pass.id!!
             )
 
             if (exists == null) {
-                sessionParticipantRepository.save(
-                    SessionParticipant(
-                        session = targetSession,
-                        pass = participant.pass,
-                    )
-                )
+                participant.moveTo(targetSession)
             }
         }
     }
@@ -387,22 +433,39 @@ class SessionService(
         sourceSession.close(LocalDateTime.now(clock))
     }
 
-    private fun leaveCurrentSession(pass: Pass): UUID? {
-        val sessionParticipant = sessionParticipantRepository.findByPassId(pass.id!!) ?: return null
+    private fun leaveCurrentSession(pass: Pass) {
+        val sessionParticipant = sessionParticipantRepository.findByPassId(pass.id!!) ?: return
         val session = sessionParticipant.session
         val tableId = session.table.id!!
 
         sessionParticipantRepository.delete(sessionParticipant)
         refreshSessionExpiresAt(session)
         tryCloseSessionIfEmpty(session)
-        return tableId
+        publishTableSummary(tableId)
     }
 
-    private fun refreshSessionExpiresAt(session: TableSession) {
+    private fun refreshSessionExpiresAt(
+        session: TableSession,
+        additionalExpiresAt: List<LocalDateTime> = emptyList(),
+    ) {
+        session.expiresAt = resolveSessionExpiresAt(session, additionalExpiresAt)
+    }
+
+    private fun resolveSessionExpiresAt(
+        session: TableSession,
+        additionalExpiresAt: List<LocalDateTime> = emptyList(),
+    ): LocalDateTime {
         val participants = sessionParticipantRepository.findAllBySessionId(session.id!!)
-        session.expiresAt = participants
-            .mapNotNull { it.pass.expiresAt }
+        val sessionDefaultExpiresAt = session.startedAt.plusMinutes(session.table.store.timeLimit.toLong())
+        val participantExpiresAt = participants.mapNotNull { it.pass.expiresAt }
+
+        return (participantExpiresAt + additionalExpiresAt)
             .maxOrNull()
+            ?: sessionDefaultExpiresAt
+    }
+
+    private fun publishTableSummary(tableId: UUID) {
+        eventPublisher.publishEvent(tableSummaryEventFactory.create(tableId))
     }
 
 }

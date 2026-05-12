@@ -35,7 +35,7 @@ class TableSession(
     var status: SessionStatus = SessionStatus.ACTIVE,
 
     @Column(name = "started_at", nullable = false, updatable = false)
-    val startedAt: LocalDateTime = LocalDateTime.now(),
+    val startedAt: LocalDateTime,
 
     @Column(name = "ended_at")
     var endedAt: LocalDateTime? = null,
@@ -60,7 +60,7 @@ class TableSession(
         return this.currentOrderSequence
     }
 
-    fun close(now: LocalDateTime = LocalDateTime.now()) {
+    fun close(now: LocalDateTime) {
         require(status == SessionStatus.ACTIVE || status == SessionStatus.TIME_OVER) { "이미 종료된 session 입니다." }
         status = SessionStatus.CLOSED
         endedAt = now

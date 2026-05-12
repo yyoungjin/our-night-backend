@@ -40,6 +40,7 @@ class PosNotificationPublisher(
     private val storeTimeSlotService: StoreTimeSlotService,
 ) {
     private val touchedKeys = ConcurrentHashMap<String, Boolean>()
+    private val streamMaxLen = 10_000L
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     fun handlePaymentVerification(event: PaymentVerificationNeededEvent) {
@@ -172,7 +173,7 @@ class PosNotificationPublisher(
     fun trimStreams() {
         touchedKeys.keys.forEach { key ->
             try {
-                redisTemplate.opsForStream<String, String>().trim(key, 1000)
+                redisTemplate.opsForStream<String, String>().trim(key, streamMaxLen)
             } catch (_: Exception) {
             } finally {
                 touchedKeys.remove(key)

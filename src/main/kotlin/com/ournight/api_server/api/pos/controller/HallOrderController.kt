@@ -27,18 +27,16 @@ import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
 import java.time.Clock
 import java.time.Duration
-import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
-import java.util.Base64
 import java.util.UUID
 
 @RestController
 @RequestMapping("/api/pos/{storeId}/hall/orders")
 class HallOrderController(
     private val orderService: OrderService,
-    private val streamWatermarkService: PosStreamWatermarkService,
     private val clock: Clock,
+    private val posStreamWatermarkService: PosStreamWatermarkService,
 ) {
     // 1. 입금 확인 및 주문 확정
     @PostMapping("/{orderId}/confirm")
@@ -111,18 +109,18 @@ class HallOrderController(
     fun getPendingPayments(
         @PathVariable storeId: UUID
     ): ResponseEntity<List<HallPaymentResponse>> {
-        return streamWatermarkService.ok(storeId) {
-            orderService.getPendingPaymentOrders(storeId)
-        }
+        val watermark = posStreamWatermarkService.currentWatermark(storeId)
+        val orders = orderService.getPendingPaymentOrders(storeId)
+        return posStreamWatermarkService.okWithWatermark(watermark, orders)
     }
 
     @GetMapping("/pending-servings")
     fun getPendingServings(
         @PathVariable storeId: UUID
     ): ResponseEntity<List<HallServingResponse>> {
-        return streamWatermarkService.ok(storeId) {
-            orderService.getServingPendingItems(storeId)
-        }
+        val watermark = posStreamWatermarkService.currentWatermark(storeId)
+        val items = orderService.getServingPendingItems(storeId)
+        return posStreamWatermarkService.okWithWatermark(watermark, items)
     }
 
     private val ZONE: ZoneId = ZoneId.of("Asia/Seoul")
@@ -134,46 +132,46 @@ class HallOrderController(
         @RequestParam(required = false) cursor: String?,
         @RequestParam(required = false, defaultValue = "10") limit: Int,
     ): ResponseEntity<HallOrderListResponse> {
+        val watermark = posStreamWatermarkService.currentWatermark(storeId)
 
-        return streamWatermarkService.ok(storeId) {
-            val safeLimit = limit.coerceIn(1, 50)
-            val decodedCursor: OrderCursor? = cursor?.let { decodeCursor(it) }
+        val safeLimit = limit.coerceIn(1, 50)
+        val decodedCursor: OrderCursor? = cursor?.let { decodeCursor(it) }
 
-            val result = orderService.listHallOrders(
-                storeId = storeId,
-                status = status,
-                cursor = decodedCursor,
-                limit = safeLimit
-            )
+        val result = orderService.listHallOrders(
+            storeId = storeId,
+            status = status,
+            cursor = decodedCursor,
+            limit = safeLimit
+        )
 
-            val now = LocalDateTime.now(clock)
+        val now = LocalDateTime.now(clock)
 
-            HallOrderListResponse(
-                items = result.items.map { c ->
-                    HallOrderCardDto(
-                        orderId = c.orderId,
-                        tableId = c.tableId,
-                        tableNumber = c.tableNumber,
-                        tableOrderSequence = c.tableOrderSequence,
-                        status = c.status,
-                        totalPrice = c.totalAmount.toInt(),
-                        createdAt = c.orderedAt.atZone(ZONE).toInstant(),
-                        elapsedMinutes = Duration.between(c.orderedAt, now).toMinutes(),
-                        items = c.items.map { i ->
-                            HallOrderItemDto(
-                                orderItemId = i.orderItemId,
-                                menuId = i.menuId,
-                                menuName = i.name,
-                                qty = i.quantity,
-                                status = i.status
-                            )
-                        }
-                    )
-                },
-                nextCursor = result.nextCursor?.let { encodeCursor(it) },
-                hasNext = result.hasNext,
-            )
-        }
+        val response = HallOrderListResponse(
+            items = result.items.map { c ->
+                HallOrderCardDto(
+                    orderId = c.orderId,
+                    tableId = c.tableId,
+                    tableNumber = c.tableNumber,
+                    tableOrderSequence = c.tableOrderSequence,
+                    status = c.status,
+                    totalPrice = c.totalAmount.toInt(),
+                    createdAt = c.orderedAt.atZone(ZONE).toInstant(),
+                    elapsedMinutes = Duration.between(c.orderedAt, now).toMinutes(),
+                    items = c.items.map { i ->
+                        HallOrderItemDto(
+                            orderItemId = i.orderItemId,
+                            menuId = i.menuId,
+                            menuName = i.name,
+                            qty = i.quantity,
+                            status = i.status
+                        )
+                    }
+                )
+            },
+            nextCursor = result.nextCursor?.let { encodeCursor(it) },
+            hasNext = result.hasNext,
+        )
+
+        return posStreamWatermarkService.okWithWatermark(watermark, response)
     }
-
 }

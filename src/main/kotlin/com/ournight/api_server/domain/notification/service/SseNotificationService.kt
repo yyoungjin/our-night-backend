@@ -53,7 +53,7 @@ class SseNotificationService(
 
     fun createTicket(storeId: UUID): String {
         val ticket = UUID.randomUUID().toString().replace("-", "")
-        redisTemplate.opsForValue().set("ticket:$ticket", storeId.toString(), Duration.ofSeconds(10))
+        redisTemplate.opsForValue().set("ticket:$ticket", storeId.toString(), Duration.ofSeconds(30))
         return ticket
     }
 
@@ -275,7 +275,7 @@ class SseNotificationService(
         try {
             if (isReplayGapExpired(streamKey, lastEventId)) {
                 logger.warn("Replay gap expired for $streamKey. lastEventId=$lastEventId. Requesting Reload.")
-                enqueueReplay(emitter, SseMsg("RELOAD_REQUIRED", "{}", "0-0"))
+                sendReloadSignal(emitter)
                 return
             }
 
@@ -299,36 +299,33 @@ class SseNotificationService(
             }
         } catch (e: Exception) {
             logger.warn("Replay failed for $streamKey ID: $lastEventId. Requesting Reload.")
-            checkIfExpiredAndReload(streamKey, lastEventId, emitter)
-        }
-    }
-
-    private fun checkIfExpiredAndReload(streamKey: String, lastEventId: String, emitter: SseEmitter) {
-        if (isReplayGapExpired(streamKey, lastEventId)) {
             sendReloadSignal(emitter)
         }
     }
 
     private fun isReplayGapExpired(streamKey: String, lastEventId: String): Boolean {
-        val info = redisTemplate.opsForStream<String, String>().info(streamKey)
+        val lastId = parseStreamId(lastEventId) ?: return true
+        val info = try {
+            redisTemplate.opsForStream<String, String>().info(streamKey)
+        } catch (_: Exception) {
+            return false
+        }
         val firstId = info.firstEntryId() ?: return false
-        return compareStreamIds(firstId, lastEventId) > 0
-    }
-
-    private fun compareStreamIds(left: String, right: String): Int {
-        val leftParts = parseStreamId(left) ?: return 0
-        val rightParts = parseStreamId(right) ?: return 1
-
-        val timeCompare = leftParts.first.compareTo(rightParts.first)
-        if (timeCompare != 0) return timeCompare
-        return leftParts.second.compareTo(rightParts.second)
+        return compareStreamIds(parseStreamId(firstId) ?: return false, lastId) > 0
     }
 
     private fun parseStreamId(id: String): Pair<Long, Long>? {
         val parts = id.split("-", limit = 2)
-        val time = parts.getOrNull(0)?.toLongOrNull() ?: return null
-        val sequence = parts.getOrNull(1)?.toLongOrNull() ?: return null
-        return time to sequence
+        if (parts.size != 2) return null
+        val millisecondsTime = parts[0].toLongOrNull() ?: return null
+        val sequence = parts[1].toLongOrNull() ?: return null
+        return millisecondsTime to sequence
+    }
+
+    private fun compareStreamIds(a: Pair<Long, Long>, b: Pair<Long, Long>): Int {
+        val timeCompare = a.first.compareTo(b.first)
+        if (timeCompare != 0) return timeCompare
+        return a.second.compareTo(b.second)
     }
 
     private fun sendReloadSignal(emitter: SseEmitter) {

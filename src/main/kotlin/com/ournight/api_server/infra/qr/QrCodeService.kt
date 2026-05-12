@@ -7,6 +7,7 @@ import com.google.zxing.client.j2se.MatrixToImageWriter
 import com.ournight.api_server.domain.store.dao.StoreTableRepository
 import com.ournight.api_server.domain.store.domain.StoreTable
 import com.ournight.api_server.infra.s3.S3Service
+import org.springframework.beans.factory.annotation.Value
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.io.ByteArrayOutputStream
@@ -17,7 +18,11 @@ import java.util.UUID
 @Service
 class QrCodeService(
     private val storeTableRepository: StoreTableRepository,
-    private val s3Service: S3Service
+    private val s3Service: S3Service,
+    @Value("\${aws.s3.local-storage-enabled:false}")
+    private val localStorageEnabled: Boolean,
+    @Value("\${aws.s3.local-base-url:http://localhost:8080/local-uploads}")
+    private val localBaseUrl: String
 ) {
 
     @Transactional
@@ -34,7 +39,7 @@ class QrCodeService(
                 table.qrImageUrl = null
             }
 
-            val imageUrl = table.qrImageUrl ?: run {
+            val imageUrl = table.qrImageUrl?.takeIf { canReuseQrImageUrl(it) } ?: run {
                 val qrBytes = generateQrPng(link)
                 val uploadedUrl = s3Service.uploadBytes(qrBytes, "image/png", "qr-codes")
                 table.qrImageUrl = uploadedUrl
@@ -43,6 +48,11 @@ class QrCodeService(
 
             QrGenerateResult(qrLink = link, qrImageUrl = imageUrl)
         }
+    }
+
+    private fun canReuseQrImageUrl(imageUrl: String): Boolean {
+        if (!localStorageEnabled) return true
+        return imageUrl.startsWith(localBaseUrl.trimEnd('/'))
     }
 
     private fun findTableByLink(link: String): StoreTable? {

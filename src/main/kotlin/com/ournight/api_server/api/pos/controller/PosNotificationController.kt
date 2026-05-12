@@ -42,7 +42,8 @@ class PosNotificationController(
             expectedStoreId = storeId,
             ticket = ticket,
             connectionId = connectionId,
-            lastEventId = lastEventId ?: lastEventIdHeader
+            lastEventId = lastEventId?.takeIf { it.isNotBlank() }
+                ?: lastEventIdHeader?.takeIf { it.isNotBlank() }
         )
     }
 }

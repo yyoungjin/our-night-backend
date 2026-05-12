@@ -37,6 +37,7 @@ class PassService(
     fun updateAdminPassStatus(passId: UUID, status: PassStatus): AdminPassView {
         val pass = passRepository.findById(passId)
             .orElseThrow { BusinessException(ErrorCode.PASS_NOT_FOUND) }
+        val now = LocalDateTime.now(clock)
 
         when (status) {
             PassStatus.INACTIVE -> {
@@ -45,11 +46,11 @@ class PassService(
                 pass.expiresAt = null
             }
             PassStatus.ACTIVATED -> {
-                if (pass.activatedAt == null || pass.expiresAt == null || pass.isExpired()) {
+                if (pass.activatedAt == null || pass.expiresAt == null || pass.isExpired(now)) {
                     pass.activatedAt = null
                     pass.expiresAt = null
                     pass.status = PassStatus.INACTIVE
-                    pass.activate(now = LocalDateTime.now(clock), timeLimitMinutes = pass.store.timeLimit.toLong())
+                    pass.activate(now = now, timeLimitMinutes = pass.store.timeLimit.toLong())
                 } else {
                     pass.status = PassStatus.ACTIVATED
                 }
@@ -59,7 +60,7 @@ class PassService(
             }
         }
 
-        return passRepository.save(pass).toAdminPassView(LocalDateTime.now(clock))
+        return passRepository.save(pass).toAdminPassView(now)
     }
 
     @Transactional(readOnly = true)
@@ -118,12 +119,13 @@ class PassService(
                 activatedAt = null,
                 expiresAt = null,
             )
+        val now = LocalDateTime.now(clock)
 
         return PassStatusView(
             slotId = slotId,
             hasPass = true,
             status = pass.status.name,
-            orderable = pass.isOrderable(),
+            orderable = pass.isOrderable(now),
             passId = pass.id,
             activatedAt = pass.activatedAt,
             expiresAt = pass.expiresAt,

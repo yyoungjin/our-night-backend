@@ -34,7 +34,7 @@ class SessionParticipant(
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "session_id", nullable = false, columnDefinition = "UUID")
-    val session: TableSession,
+    var session: TableSession,
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "pass_id", nullable = false, columnDefinition = "UUID")
@@ -44,4 +44,8 @@ class SessionParticipant(
     @CreationTimestamp
     val joinedAt: LocalDateTime? = null,
 
-)
+) {
+    fun moveTo(targetSession: TableSession) {
+        session = targetSession
+    }
+}

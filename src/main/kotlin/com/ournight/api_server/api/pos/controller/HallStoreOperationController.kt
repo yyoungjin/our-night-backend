@@ -20,7 +20,7 @@ import java.util.UUID
 class HallStoreOperationController(
     private val storeMenuService: StoreMenuService,
     private val orderService: OrderService,
-    private val streamWatermarkService: PosStreamWatermarkService,
+    private val posStreamWatermarkService: PosStreamWatermarkService,
 ) {
 
     @GetMapping("/categories-with-menus")
@@ -36,8 +36,8 @@ class HallStoreOperationController(
         @PathVariable storeId: UUID,
         @PathVariable tableId: UUID
     ): ResponseEntity<List<OrderRoundResponse>> {
-        return streamWatermarkService.ok(storeId) {
-            orderService.findRoundsByTable(storeId, tableId)
-        }
+        val watermark = posStreamWatermarkService.currentWatermark(storeId)
+        val rounds = orderService.findRoundsByTable(storeId, tableId)
+        return posStreamWatermarkService.okWithWatermark(watermark, rounds)
     }
 }

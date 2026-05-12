@@ -38,8 +38,8 @@ class Order(
 	@JoinColumn(name = "time_slot_id", nullable = false, columnDefinition = "UUID")
 	val timeSlot: StoreTimeSlot,
 
-	@Column(name = "ordered_at", nullable = false)
-	var orderedAt: LocalDateTime = LocalDateTime.now(),
+    @Column(name = "ordered_at", nullable = false)
+    var orderedAt: LocalDateTime,
 
 	@Column(name = "completed_at")
 	var completedAt: LocalDateTime? = null,
@@ -89,8 +89,8 @@ class Order(
 	}
 
 	// 시스템: 전체 서빙 완료 체크
-	fun checkAndCompleteOrder(now: LocalDateTime = LocalDateTime.now()) {
-		val activeItems = this.orderItems.filter { it.status != OrderItemStatus.CANCELED }
+    fun checkAndCompleteOrder(now: LocalDateTime) {
+        val activeItems = this.orderItems.filter { it.status != OrderItemStatus.CANCELED }
 
 		if (activeItems.isEmpty()) {
 			this.status = OrderStatus.CANCELED
@@ -127,10 +127,18 @@ class Order(
 	}
 
 	fun reassignTo(targetSession: TableSession) {
-		require(this.status == OrderStatus.CONFIRMED) {
-			"완료되지 않은 주문만 다른 session으로 이동할 수 있습니다."
+		require(this.status in REASSIGNABLE_STATUSES) {
+			"진행 중인 주문만 다른 session으로 이동할 수 있습니다."
 		}
 		this.session = targetSession
+	}
+
+	companion object {
+		private val REASSIGNABLE_STATUSES = setOf(
+			OrderStatus.PENDING_PAYMENT,
+			OrderStatus.PAYMENT_REQUESTED,
+			OrderStatus.CONFIRMED,
+		)
 	}
 
 }

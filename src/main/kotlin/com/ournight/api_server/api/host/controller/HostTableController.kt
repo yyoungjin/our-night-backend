@@ -18,7 +18,7 @@ import java.util.UUID
 class HostTableController(
     private val storeTableService: StoreTableService,
     private val storeTableZoneService: StoreTableZoneService,
-    private val streamWatermarkService: PosStreamWatermarkService,
+    private val posStreamWatermarkService: PosStreamWatermarkService,
 ) {
 
     @PostMapping("/table-zones")
@@ -43,9 +43,10 @@ class HostTableController(
         @LoginUser user: User,
         @PathVariable storeId: UUID
     ): ResponseEntity<List<HostStoreTableZoneResponse>> {
+        val watermark = posStreamWatermarkService.currentWatermark(storeId)
         val response = storeTableZoneService.getZones(storeId)
             .map(HostStoreTableMapper::toZoneResponse)
-        return ResponseEntity.ok(response)
+        return posStreamWatermarkService.okWithWatermark(watermark, response)
     }
 
     @GetMapping("/table-zones-with-tables")
@@ -54,9 +55,9 @@ class HostTableController(
         @LoginUser user: User,
         @PathVariable storeId: UUID
     ): ResponseEntity<List<HostStoreTableZoneWithTablesResponse>> {
-        return streamWatermarkService.ok(storeId) {
-            storeTableService.getStoreTableZonesWithTables(storeId)
-        }
+        val watermark = posStreamWatermarkService.currentWatermark(storeId)
+        val response = storeTableService.getStoreTableZonesWithTables(storeId)
+        return posStreamWatermarkService.okWithWatermark(watermark, response)
     }
 
     @GetMapping("/tables")
@@ -65,10 +66,11 @@ class HostTableController(
         @LoginUser user: User,
         @PathVariable storeId: UUID
     ): ResponseEntity<List<HostStoreTableResponse>> {
+        val watermark = posStreamWatermarkService.currentWatermark(storeId)
         val response = storeTableService.getStoreTables(storeId)
             .map(HostStoreTableMapper::toResponse)
 
-        return ResponseEntity.ok(response)
+        return posStreamWatermarkService.okWithWatermark(watermark, response)
     }
 
     @GetMapping("/table-zones/{zoneId}/tables")
@@ -78,9 +80,9 @@ class HostTableController(
         @PathVariable storeId: UUID,
         @PathVariable zoneId: UUID
     ): ResponseEntity<List<HostStoreTableResponse>> {
-        return streamWatermarkService.ok(storeId) {
-            storeTableService.getStoreTablesByZone(storeId, zoneId)
-        }
+        val watermark = posStreamWatermarkService.currentWatermark(storeId)
+        val response = storeTableService.getStoreTablesByZone(storeId, zoneId)
+        return posStreamWatermarkService.okWithWatermark(watermark, response)
     }
 
 

@@ -22,6 +22,7 @@ ARG BUILD_TIME=
 ENV BUILD_VERSION=${BUILD_VERSION}
 ENV BUILD_COMMIT=${BUILD_COMMIT}
 ENV BUILD_TIME=${BUILD_TIME}
+ENV TZ=Asia/Seoul
 
 COPY --from=extractor /build/dependencies/ ./
 COPY --from=extractor /build/spring-boot-loader/ ./
@@ -30,4 +31,4 @@ COPY --from=extractor /build/application/ ./
 
 EXPOSE 8080
 
-ENTRYPOINT ["java", "org.springframework.boot.loader.launch.JarLauncher"]
+ENTRYPOINT ["java", "-Duser.timezone=Asia/Seoul", "org.springframework.boot.loader.launch.JarLauncher"]

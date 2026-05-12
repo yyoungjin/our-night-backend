@@ -56,7 +56,7 @@ class Pass(
         get() = timeSlot.store
 
     fun activate(
-        now: LocalDateTime = LocalDateTime.now(),
+        now: LocalDateTime,
         timeLimitMinutes: Long
     ) {
         if (this.status != PassStatus.INACTIVE) {
@@ -72,12 +72,12 @@ class Pass(
         status = PassStatus.EXPIRED
     }
 
-    fun isExpired(now: LocalDateTime = LocalDateTime.now()): Boolean {
+    fun isExpired(now: LocalDateTime): Boolean {
         val exp = expiresAt ?: return false
         return !exp.isAfter(now)
     }
 
-    fun isOrderable(now: LocalDateTime = LocalDateTime.now()): Boolean {
+    fun isOrderable(now: LocalDateTime): Boolean {
         if (status != PassStatus.ACTIVATED) return false
         val exp = expiresAt ?: return false
         return !now.isAfter(exp)

@@ -16,7 +16,7 @@ import java.util.UUID
 @RequestMapping("/api/pos/{storeId}/hall/calls")
 class HallCallController(
     val callService: CallService,
-    private val streamWatermarkService: PosStreamWatermarkService,
+    private val posStreamWatermarkService: PosStreamWatermarkService,
 ) {
 
     // 직원이 호출 완료 처리
@@ -40,9 +40,9 @@ class HallCallController(
     fun getActiveCallRequests(
         @PathVariable storeId: UUID
     ): ResponseEntity<List<HallCallRequestResponse>> {
-        return streamWatermarkService.ok(storeId) {
-            callService.getActiveCallRequests(storeId)
-        }
+        val watermark = posStreamWatermarkService.currentWatermark(storeId)
+        val result = callService.getActiveCallRequests(storeId)
+        return posStreamWatermarkService.okWithWatermark(watermark, result)
     }
 
 }

@@ -25,8 +25,8 @@ import java.util.UUID
 @RequestMapping("/api/pos/{storeId}/kitchen")
 class KitchenOrderController(
     private val orderService: OrderService,
-    private val streamWatermarkService: PosStreamWatermarkService,
     private val clock: Clock,
+    private val posStreamWatermarkService: PosStreamWatermarkService,
 ) {
 
     // 조리 완료
@@ -49,40 +49,41 @@ class KitchenOrderController(
         @RequestParam(required = false) cursor: String?,
         @RequestParam(required = false, defaultValue = "10") limit: Int,
     ): ResponseEntity<KitchenOrderListResponse> {
-        return streamWatermarkService.ok(storeId) {
-            val safeLimit = limit.coerceIn(1, 50)
+        val watermark = posStreamWatermarkService.currentWatermark(storeId)
+        val safeLimit = limit.coerceIn(1, 50)
 
-            val decodedCursor = cursor?.let { decodeCursor(it) }
+        val decodedCursor = cursor?.let { decodeCursor(it) }
 
-            val result = orderService.listKitchenOrders(storeId, status, decodedCursor, safeLimit)
-            val now = LocalDateTime.now(clock)
+        val result = orderService.listKitchenOrders(storeId, status, decodedCursor, safeLimit)
+        val now = LocalDateTime.now(clock)
 
-            KitchenOrderListResponse(
-                items = result.items.map { c ->
-                    KitchenOrderCardDto(
-                        orderId = c.orderId,
-                        tableId = c.tableId,
-                        tableNumber = c.tableNumber,
-                        tableOrderSequence = c.tableOrderSequence,
-                        status = c.status,
-                        totalPrice = c.totalAmount.toInt(),
-                        createdAt = c.orderedAt.atZone(ZONE).toInstant(),
-                        elapsedMinutes = Duration.between(c.orderedAt, now).toMinutes(),
-                        items = c.items.map { i ->
-                            KitchenOrderItemDto(
-                                orderItemId = i.orderItemId,
-                                menuId = i.menuId,
-                                menuName = i.menuName,
-                                qty = i.quantity,
-                                status = i.status,
-                                requiresCooking = i.requiresCooking
-                            )
-                        }
-                    )
-                },
-                nextCursor = result.nextCursor?.let { encodeCursor(it) },
-                hasNext = result.hasNext,
-            )
-        }
+        val response = KitchenOrderListResponse(
+            items = result.items.map { c ->
+                KitchenOrderCardDto(
+                    orderId = c.orderId,
+                    tableId = c.tableId,
+                    tableNumber = c.tableNumber,
+                    tableOrderSequence = c.tableOrderSequence,
+                    status = c.status,
+                    totalPrice = c.totalAmount.toInt(),
+                    createdAt = c.orderedAt.atZone(ZONE).toInstant(),
+                    elapsedMinutes = Duration.between(c.orderedAt, now).toMinutes(),
+                    items = c.items.map { i ->
+                        KitchenOrderItemDto(
+                            orderItemId = i.orderItemId,
+                            menuId = i.menuId,
+                            menuName = i.menuName,
+                            qty = i.quantity,
+                            status = i.status,
+                            requiresCooking = i.requiresCooking
+                        )
+                    }
+                )
+            },
+            nextCursor = result.nextCursor?.let { encodeCursor(it) },
+            hasNext = result.hasNext,
+        )
+
+        return posStreamWatermarkService.okWithWatermark(watermark, response)
     }
 }
