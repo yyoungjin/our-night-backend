@@ -45,6 +45,7 @@ class SessionService(
     private val storeTableRepository: StoreTableRepository,
     private val eventPublisher: ApplicationEventPublisher,
     private val tableSummaryEventFactory: TableSummaryEventFactory,
+    private val sessionTimeResolver: SessionTimeResolver,
     private val clock: Clock,
 ) {
 
@@ -73,6 +74,9 @@ class SessionService(
             }
             if (existing.expiresAt == null) {
                 refreshSessionExpiresAt(existing)
+            }
+            if (sessionTimeResolver.resolve(existing, now).timeOver) {
+                throw BusinessException(ErrorCode.PASS_NOT_ORDERABLE)
             }
             if (table.status != StoreTableStatus.OCCUPIED) {
                 table.status = StoreTableStatus.OCCUPIED
@@ -453,8 +457,9 @@ class SessionService(
     ): LocalDateTime {
         val participants = sessionParticipantRepository.findAllBySessionId(session.id!!)
         val sessionDefaultExpiresAt = session.startedAt.plusMinutes(session.table.store.timeLimit.toLong())
+        val participantExpiresAt = participants.mapNotNull { it.pass.expiresAt }
 
-        return (listOf(sessionDefaultExpiresAt) + participants.mapNotNull { it.pass.expiresAt } + additionalExpiresAt)
+        return (participantExpiresAt + additionalExpiresAt)
             .maxOrNull()
             ?: sessionDefaultExpiresAt
     }

@@ -39,6 +39,7 @@ enum class ErrorCode(
 	MULTIPLE_ACTIVE_TIME_SLOTS(HttpStatus.UNAUTHORIZED, "STORE_016", "겹치는 timeslot이 존재해요. 고치세요"),
 	STORE_HOST_NOT_FOUND(HttpStatus.NOT_FOUND, "STORE_017", "해당 주점의 호스트가 정의되지 않았습니다. 로직 점검 필요."),
 	TIMESLOT_REFERENCED(HttpStatus.CONFLICT, "STORE_018", "패스 또는 입장 코드가 연결된 타임슬롯은 삭제할 수 없습니다."),
+	TIMESLOT_EXPIRED(HttpStatus.UNAUTHORIZED, "STORE_019", "운영 시간이 끝났습니다."),
 
 	// pass
 	PASS_NOT_FOUND(HttpStatus.NOT_FOUND, "PASS_001", "입장권이 존재하지 않아요. 스탭에게 문의해주세요!"),

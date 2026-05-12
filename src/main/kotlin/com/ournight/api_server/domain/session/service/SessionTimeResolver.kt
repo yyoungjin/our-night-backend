@@ -29,8 +29,8 @@ class SessionTimeResolver(
             .mapNotNull { it.pass.expiresAt }
             .maxOrNull()
 
-        val expiresAt = session.expiresAt
-            ?: listOfNotNull(defaultExpiresAt, participantExpiresAt).maxOrNull()
+        val expiresAt = participantExpiresAt
+            ?: session.expiresAt
             ?: defaultExpiresAt
 
         return SessionTimeSnapshot(

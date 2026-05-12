@@ -6,7 +6,6 @@ import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Modifying
 import org.springframework.data.jpa.repository.Query
 import org.springframework.data.repository.query.Param
-import java.time.LocalDateTime
 import java.util.UUID
 
 interface TableSessionRepository : JpaRepository<TableSession, UUID> {
@@ -112,21 +111,6 @@ interface TableSessionRepository : JpaRepository<TableSession, UUID> {
           and ts.status in ('ACTIVE', 'TIME_OVER')
     """)
     fun findActiveSessionsByTableIds(tableIds: List<UUID>): List<TableSession>
-
-    @Query("""
-        select distinct ts
-        from TableSession ts
-        join fetch ts.table t
-        left join fetch ts.participants p
-        left join fetch p.pass
-        join fetch ts.timeSlot slot
-        where ts.status = 'ACTIVE'
-          and (
-            ts.expiresAt <= :now
-            or slot.endTime <= :now
-          )
-    """)
-    fun findActiveSessionsPastTimeLimit(@Param("now") now: LocalDateTime): List<TableSession>
 
     fun existsByTableId(tableId: UUID): Boolean
 

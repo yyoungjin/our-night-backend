@@ -582,6 +582,7 @@ class OrderCommandService(
                 menuName = item.name,
                 currentQty = item.quantity,
                 requiresCooking = item.menu.requiresCooking,
+                currentOrderStatus = order.status.name,
             )
         )
         publishTableSummary(order.table.id!!)

@@ -59,11 +59,7 @@ class OrderQueryService(
     )
 
     private fun operationalTimeSlotIds(storeId: UUID): List<UUID> {
-        val activeSlotId = storeTimeSlotService.findActiveSlotOrNull(storeId)?.id
-        val liveSlotIds = tableSessionRepository.findAllActiveSessionsByStoreId(storeId)
-            .mapNotNull { it.timeSlot.id }
-
-        return (listOfNotNull(activeSlotId) + liveSlotIds).distinct()
+        return listOfNotNull(storeTimeSlotService.findActiveSlotOrNull(storeId)?.id)
     }
 
 
@@ -368,8 +364,7 @@ class OrderQueryService(
         validateTableScope(storeId, tableId)
         val session = tableSessionRepository.findActiveSessionBasicByTableId(tableId)
             ?: throw BusinessException(ErrorCode.ACTIVE_SESSION_NOT_FOUND)
-        val slot = storeTimeSlotService.findActiveSlotOrNull(storeId)
-            ?: session.timeSlot
+        val slot = session.timeSlot
 
         return buildSessionDetail(
             slot = slot,
@@ -393,6 +388,14 @@ class OrderQueryService(
         }
 
         val slot = storeTimeSlotService.getSlot(storeId, slotId)
+
+        if (session.timeSlot.id != slot.id) {
+            throw BusinessException(ErrorCode.SESSION_NOT_FOUND, "session not in requested time slot")
+        }
+
+        if (session.status != SessionStatus.CLOSED) {
+            throw BusinessException(ErrorCode.SESSION_NOT_FOUND, "session is not closed")
+        }
 
         return buildSessionDetail(
             slot = slot,

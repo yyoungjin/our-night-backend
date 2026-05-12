@@ -20,6 +20,7 @@ import com.ournight.api_server.domain.session.repository.SessionParticipantRepos
 import com.ournight.api_server.domain.session.repository.TableSessionRepository
 import com.ournight.api_server.domain.session.service.SessionService
 import com.ournight.api_server.domain.session.model.SessionStatus
+import com.ournight.api_server.domain.session.service.SessionTimeResolver
 import com.ournight.api_server.domain.store.dao.StoreMenuRepository
 import com.ournight.api_server.domain.store.service.StoreTimeSlotService
 import com.ournight.api_server.global.error.ErrorCode
@@ -43,6 +44,7 @@ class OrderCreationService(
     private val sessionParticipantRepository: SessionParticipantRepository,
     private val eventPublisher: ApplicationEventPublisher,
     private val tableSummaryEventFactory: TableSummaryEventFactory,
+    private val sessionTimeResolver: SessionTimeResolver,
     private val clock: Clock,
 ) {
 
@@ -62,6 +64,9 @@ class OrderCreationService(
         val storeId = session.table.store.id!!
         val activeSlot = storeTimeSlotService.getActiveSlot(storeId)
         val now = LocalDateTime.now(clock)
+        if (sessionTimeResolver.resolve(session, now).timeOver) {
+            throw BusinessException(ErrorCode.TIMESLOT_EXPIRED)
+        }
         val pass = passRepository.findByUserIdAndTimeSlotId(userId, activeSlot.id!!)
             ?: throw BusinessException(ErrorCode.PASS_NOT_FOUND)
 
@@ -148,6 +153,10 @@ class OrderCreationService(
         if (session.table.store.id != storeId) {
             throw BusinessException(ErrorCode.TABLE_NOT_FOUND)
         }
+        val now = LocalDateTime.now(clock)
+        if (sessionTimeResolver.resolve(session, now).timeOver) {
+            throw BusinessException(ErrorCode.PASS_NOT_ORDERABLE)
+        }
         val activeSlot = storeTimeSlotService.getActiveSlot(storeId)
 
         val menuIds = request.items.map { it.menuId }.distinct()
@@ -173,7 +182,7 @@ class OrderCreationService(
             cartVersion = 0,
             status = OrderStatus.CONFIRMED,
             sessionOrderSequence = nextSeq,
-            orderedAt = LocalDateTime.now(clock),
+            orderedAt = now,
         )
 
         request.items.forEach { reqItem ->
