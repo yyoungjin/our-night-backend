@@ -23,6 +23,7 @@ import com.ournight.api_server.domain.store.application.StoreTableService
 import com.ournight.api_server.domain.store.dao.StoreTableRepository
 import com.ournight.api_server.domain.store.domain.StoreTable
 import com.ournight.api_server.domain.store.model.StoreTableStatus
+import com.ournight.api_server.domain.store.model.StoreTimeSlot
 import com.ournight.api_server.domain.store.service.StoreTimeSlotService
 import com.ournight.api_server.global.error.ErrorCode
 import com.ournight.api_server.global.error.exception.BusinessException
@@ -211,13 +212,15 @@ class SessionService(
 
     private fun joinActiveTableSession(tableId: UUID, userId: UUID): SessionParticipant {
         val table = storeTableService.getTableForUpdate(tableId)
-        val pass = findOrderablePassForCurrentSlot(userId, table.store.id!!)
+        val activeSlot = storeTimeSlotService.getActiveSlot(table.store.id!!)
+        val now = LocalDateTime.now(clock)
+        val pass = findOrderablePassForSlot(userId, activeSlot)
         val existingParticipant = sessionParticipantRepository.findByPassId(pass.id!!)
 
         if (
             existingParticipant != null &&
             existingParticipant.session.table.id == table.id &&
-            existingParticipant.session.status == SessionStatus.ACTIVE
+            canUseForCustomerEntry(existingParticipant.session, activeSlot, now)
         ) {
             if (table.status != StoreTableStatus.OCCUPIED) {
                 table.status = StoreTableStatus.OCCUPIED
@@ -228,14 +231,13 @@ class SessionService(
         ensureCanEnterTable(pass, table.id!!)
         leaveCurrentSession(pass)
 
-        val session = getOrCreateActiveSession(table.id!!)
+        val session = getOrCreateCustomerEntrySession(table, activeSlot, pass, now)
         val participant = addParticipant(session, pass)
         publishTableSummary(table.id!!)
         return participant
     }
 
-    private fun findOrderablePassForCurrentSlot(userId: UUID, storeId: UUID): Pass {
-        val activeSlot = storeTimeSlotService.getActiveSlot(storeId)
+    private fun findOrderablePassForSlot(userId: UUID, activeSlot: StoreTimeSlot): Pass {
         val pass = passRepository.findByUserIdAndTimeSlotId(userId, activeSlot.id!!)
             ?: throw BusinessException(ErrorCode.PASS_NOT_FOUND)
 
@@ -244,6 +246,53 @@ class SessionService(
         }
 
         return pass
+    }
+
+    private fun getOrCreateCustomerEntrySession(
+        table: StoreTable,
+        activeSlot: StoreTimeSlot,
+        pass: Pass,
+        now: LocalDateTime,
+    ): TableSession {
+        val tableId = table.id!!
+        val existing = tableSessionRepository.findSimpleActiveSessionByTableId(tableId)
+
+        if (existing != null) {
+            if (canUseForCustomerEntry(existing, activeSlot, now)) {
+                if (table.status != StoreTableStatus.OCCUPIED) {
+                    table.status = StoreTableStatus.OCCUPIED
+                }
+                return existing
+            }
+
+            existing.close(now)
+        }
+
+        table.status = StoreTableStatus.OCCUPIED
+
+        return tableSessionRepository.save(
+            TableSession(
+                table = table,
+                timeSlot = activeSlot,
+                status = SessionStatus.ACTIVE,
+                startedAt = now,
+                expiresAt = pass.expiresAt ?: now.plusMinutes(table.store.timeLimit.toLong()),
+            )
+        )
+    }
+
+    private fun canUseForCustomerEntry(
+        session: TableSession,
+        activeSlot: StoreTimeSlot,
+        now: LocalDateTime,
+    ): Boolean {
+        if (session.status != SessionStatus.ACTIVE) return false
+        if (session.timeSlot.id != activeSlot.id) return false
+        if (session.expiresAt == null) {
+            refreshSessionExpiresAt(session)
+        }
+
+        return !sessionTimeResolver.resolve(session, now).timeOver
     }
 
     private fun ensureCanEnterTable(pass: Pass, targetTableId: UUID) {
