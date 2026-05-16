@@ -14,6 +14,7 @@ import com.ournight.api_server.domain.session.repository.SessionParticipantRepos
 import com.ournight.api_server.domain.session.repository.TableSessionRepository
 import com.ournight.api_server.domain.store.dao.StoreMenuRepository
 import com.ournight.api_server.domain.store.dao.StoreRepository
+import com.ournight.api_server.domain.store.dao.StoreTimeSlotOverlapProjection
 import com.ournight.api_server.domain.store.dao.StoreTableRepository
 import com.ournight.api_server.domain.store.domain.Store
 import com.ournight.api_server.domain.store.domain.StoreType
@@ -24,7 +25,10 @@ import com.ournight.api_server.domain.university.model.University
 import com.ournight.api_server.domain.user.model.User
 import com.ournight.api_server.domain.venue.model.Venue
 import com.ournight.api_server.domain.venue.service.VenueService
+import com.ournight.api_server.global.error.ErrorCode
+import com.ournight.api_server.global.error.exception.BusinessException
 import org.assertj.core.api.Assertions.assertThat
+import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.Mockito
@@ -132,6 +136,73 @@ class StoreServiceByDateTest {
         val result = storeService.getActiveStoresByDate(targetDate)
 
         assertThat(result).containsExactly(overnightStore)
+    }
+
+    @Test
+    fun `날짜 범위별로 중복 store를 제거하여 카운트한다`() {
+        val startDate = LocalDate.of(2026, 5, 17)
+        val endDate = LocalDate.of(2026, 5, 24)
+
+        val rangeStart = startDate.atStartOfDay()
+        val rangeEndExclusive = endDate.plusDays(1).atStartOfDay()
+
+        val storeA = UUID.randomUUID()
+        val storeB = UUID.randomUUID()
+        val storeC = UUID.randomUUID()
+
+        Mockito.`when`(storeRepository.findActiveStoreSlotOverlaps(rangeStart, rangeEndExclusive))
+            .thenReturn(
+                listOf(
+                    // A: 17~19 포함
+                    StoreTimeSlotOverlapProjection(
+                        storeId = storeA,
+                        slotStart = LocalDateTime.of(2026, 5, 17, 5, 0),
+                        slotEnd = LocalDateTime.of(2026, 5, 19, 21, 0),
+                    ),
+                    // A의 추가 슬롯(같은 날짜는 중복 카운트 금지)
+                    StoreTimeSlotOverlapProjection(
+                        storeId = storeA,
+                        slotStart = LocalDateTime.of(2026, 5, 18, 10, 0),
+                        slotEnd = LocalDateTime.of(2026, 5, 18, 12, 0),
+                    ),
+                    // B: 19,20 포함
+                    StoreTimeSlotOverlapProjection(
+                        storeId = storeB,
+                        slotStart = LocalDateTime.of(2026, 5, 19, 0, 0),
+                        slotEnd = LocalDateTime.of(2026, 5, 20, 1, 0),
+                    ),
+                    // C: 18만 포함 (종료 19일 00:00은 exclusive)
+                    StoreTimeSlotOverlapProjection(
+                        storeId = storeC,
+                        slotStart = LocalDateTime.of(2026, 5, 18, 10, 0),
+                        slotEnd = LocalDateTime.of(2026, 5, 19, 0, 0),
+                    ),
+                )
+            )
+
+        val result = storeService.getStoreCountsByDateRange(startDate, endDate)
+
+        assertThat(result).containsEntry(LocalDate.of(2026, 5, 17), 1)
+        assertThat(result).containsEntry(LocalDate.of(2026, 5, 18), 2)
+        assertThat(result).containsEntry(LocalDate.of(2026, 5, 19), 2)
+        assertThat(result).containsEntry(LocalDate.of(2026, 5, 20), 1)
+        assertThat(result).containsEntry(LocalDate.of(2026, 5, 21), 0)
+        assertThat(result).containsEntry(LocalDate.of(2026, 5, 22), 0)
+        assertThat(result).containsEntry(LocalDate.of(2026, 5, 23), 0)
+        assertThat(result).containsEntry(LocalDate.of(2026, 5, 24), 0)
+    }
+
+    @Test
+    fun `startDate가 endDate보다 늦으면 BAD_REQUEST를 던진다`() {
+        assertThatThrownBy {
+            storeService.getStoreCountsByDateRange(
+                startDate = LocalDate.of(2026, 5, 18),
+                endDate = LocalDate.of(2026, 5, 17),
+            )
+        }
+            .isInstanceOf(BusinessException::class.java)
+            .extracting("errorCode")
+            .isEqualTo(ErrorCode.BAD_REQUEST)
     }
 
     private fun createStore(

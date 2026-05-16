@@ -8,6 +8,9 @@ import com.ournight.api_server.domain.store.model.StoreTimeSlot
 import com.ournight.api_server.domain.university.model.University
 import com.ournight.api_server.domain.user.model.User
 import com.ournight.api_server.domain.venue.model.Venue
+import com.ournight.api_server.global.error.ErrorCode
+import com.ournight.api_server.global.error.GlobalExceptionHandler
+import com.ournight.api_server.global.error.exception.BusinessException
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.Mockito
@@ -73,6 +76,71 @@ class CustomerStoreControllerByDateTest {
         mockMvc.perform(
             get("/api/customer/stores/by-date")
                 .param("date", "2026/05/17")
+        )
+            .andExpect(status().isBadRequest)
+    }
+
+    @Test
+    fun `날짜 범위 카운트 API는 날짜별 맵을 반환한다`() {
+        Mockito.`when`(
+            storeService.getStoreCountsByDateRange(
+                LocalDate.of(2026, 5, 17),
+                LocalDate.of(2026, 5, 19),
+            )
+        )
+            .thenReturn(
+                linkedMapOf(
+                    LocalDate.of(2026, 5, 17) to 1,
+                    LocalDate.of(2026, 5, 18) to 2,
+                    LocalDate.of(2026, 5, 19) to 2,
+                )
+            )
+
+        mockMvc.perform(
+            get("/api/customer/stores/count-by-date-range")
+                .param("startDate", "2026-05-17")
+                .param("endDate", "2026-05-19")
+        )
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.startDate").value("2026-05-17"))
+            .andExpect(jsonPath("$.endDate").value("2026-05-19"))
+            .andExpect(jsonPath("$.counts['2026-05-17']").value(1))
+            .andExpect(jsonPath("$.counts['2026-05-18']").value(2))
+            .andExpect(jsonPath("$.counts['2026-05-19']").value(2))
+    }
+
+    @Test
+    fun `날짜 범위 카운트 API에서 startDate가 endDate보다 늦으면 400을 반환한다`() {
+        Mockito.`when`(
+            storeService.getStoreCountsByDateRange(
+                LocalDate.of(2026, 5, 19),
+                LocalDate.of(2026, 5, 17),
+            )
+        )
+            .thenThrow(BusinessException(ErrorCode.BAD_REQUEST, message = "startDate must be on or before endDate"))
+
+        val controller = CustomerStoreController(storeService, storeMenuService)
+        val mockMvcWithAdvice = MockMvcBuilders
+            .standaloneSetup(controller)
+            .setControllerAdvice(GlobalExceptionHandler())
+            .build()
+
+        mockMvcWithAdvice.perform(
+            get("/api/customer/stores/count-by-date-range")
+                .param("startDate", "2026-05-19")
+                .param("endDate", "2026-05-17")
+        )
+            .andExpect(status().isBadRequest)
+            .andExpect(jsonPath("$.code").value("COMMON_002"))
+            .andExpect(jsonPath("$.message").value("startDate must be on or before endDate"))
+    }
+
+    @Test
+    fun `날짜 범위 카운트 API에서 날짜 포맷이 잘못되면 400을 반환한다`() {
+        mockMvc.perform(
+            get("/api/customer/stores/count-by-date-range")
+                .param("startDate", "2026/05/17")
+                .param("endDate", "2026-05-19")
         )
             .andExpect(status().isBadRequest)
     }
