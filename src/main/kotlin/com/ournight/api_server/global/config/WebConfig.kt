@@ -11,15 +11,18 @@ class WebConfig(
     @Value("\${aws.s3.local-storage-enabled:false}")
     private val localStorageEnabled: Boolean,
     @Value("\${aws.s3.local-storage-dir:build/local-uploads}")
-    private val localStorageDir: String
+    private val localStorageDir: String,
+    @Value("\${app.cors.allowed-origins:http://localhost:3000,https://alpha.ournight.co.kr}")
+    private val allowedOriginsRaw: String,
 ) : WebMvcConfigurer {
     override fun addCorsMappings(registry: CorsRegistry) {
+        val origins = allowedOriginsRaw.split(",").map { it.trim() }.toTypedArray()
         registry.addMapping("/**")
-            .allowedOrigins("http://localhost:3000", "https://ournight.co.kr") // 허용 프론트엔드 주소
+            .allowedOrigins(*origins)
             .allowedMethods("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS")
             .allowedHeaders("*")
             .exposedHeaders("X-Request-Id", "X-Pos-Stream-Watermark")
-            .allowCredentials(true) // 인증 정보 포함 허용
+            .allowCredentials(true)
     }
 
     override fun addResourceHandlers(registry: ResourceHandlerRegistry) {

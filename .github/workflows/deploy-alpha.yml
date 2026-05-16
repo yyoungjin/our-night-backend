@@ -12,7 +12,7 @@ concurrency:
 
 env:
   AWS_REGION: ap-northeast-2
-  AWS_ACCOUNT_ID: "000000000001"
+  AWS_ACCOUNT_ID: ${{ vars.AWS_ACCOUNT_ID }}
   ECR_REPO: ournight-api-server
   ECS_CLUSTER: ournight-api-cluster
   ECS_SERVICE: ournight-api-service
@@ -126,4 +126,4 @@ jobs:
 
       - name: Public health check
         run: |
-          curl -fsS https://api.ournight.co.kr/api/health
+          curl -fsS https://api.alpha.ournight.co.kr/api/health
