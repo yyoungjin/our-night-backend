@@ -303,6 +303,26 @@ class StoreService(
 			.onEach { it.initializeListViewFields() }
 	}
 
+    fun getActiveStoresByBounds(
+        minLat: Double,
+        maxLat: Double,
+        minLng: Double,
+        maxLng: Double,
+    ): List<Store> {
+        validateBounds(minLat, maxLat, minLng, maxLng)
+
+        return storeRepository.findActiveStoresByBounds(minLat, maxLat, minLng, maxLng)
+            .filter { store ->
+                val venue = store.venue
+                val hasAddress = !venue?.address.isNullOrBlank()
+                val isWithinBounds = venue != null &&
+                    venue.latitude in minLat..maxLat &&
+                    venue.longitude in minLng..maxLng
+                store.isActive && hasAddress && isWithinBounds
+            }
+            .onEach { it.initializeBoundsListViewFields() }
+    }
+
     fun getActiveStoresByDate(date: LocalDate): List<Store> {
         val dayStart = date.atStartOfDay()
         val dayEnd = date.plusDays(1).atStartOfDay()
@@ -358,6 +378,38 @@ class StoreService(
         return counts
     }
 
+    private fun validateBounds(
+        minLat: Double,
+        maxLat: Double,
+        minLng: Double,
+        maxLng: Double,
+    ) {
+        if (minLat > maxLat) {
+            throw BusinessException(
+                errorCode = ErrorCode.BAD_REQUEST,
+                message = "minLat must be less than or equal to maxLat",
+            )
+        }
+        if (minLng > maxLng) {
+            throw BusinessException(
+                errorCode = ErrorCode.BAD_REQUEST,
+                message = "minLng must be less than or equal to maxLng",
+            )
+        }
+        if (minLat !in -90.0..90.0 || maxLat !in -90.0..90.0) {
+            throw BusinessException(
+                errorCode = ErrorCode.BAD_REQUEST,
+                message = "latitude must be between -90 and 90",
+            )
+        }
+        if (minLng !in -180.0..180.0 || maxLng !in -180.0..180.0) {
+            throw BusinessException(
+                errorCode = ErrorCode.BAD_REQUEST,
+                message = "longitude must be between -180 and 180",
+            )
+        }
+    }
+
 	fun getStoreById(storeId: UUID): Store? {
 		val store = storeRepository.findById(storeId).orElse(null) ?: return null
 		store.initializeDetailViewFields()
@@ -391,6 +443,16 @@ class StoreService(
                 u.id
                 u.name
             }
+        }
+        mainImageUrls.toList()
+        timeSlots.toList()
+    }
+
+    private fun Store.initializeBoundsListViewFields() {
+        venue?.let { v ->
+            v.address
+            v.latitude
+            v.longitude
         }
         mainImageUrls.toList()
         timeSlots.toList()

@@ -2,6 +2,7 @@ package com.ournight.api_server.api.customer.controller
 
 import com.ournight.api_server.api.customer.dto.CustomerStoreDetailResponse
 import com.ournight.api_server.api.customer.dto.CustomerStoreByDateResponse
+import com.ournight.api_server.api.customer.dto.CustomerStoreByBoundsResponse
 import com.ournight.api_server.api.customer.dto.CustomerStoreDateRangeCountResponse
 import com.ournight.api_server.api.customer.dto.CustomerStoreTimeSlotResponse
 import com.ournight.api_server.api.customer.dto.CustomerStoreMenuCategoryResponse
@@ -89,6 +90,44 @@ class CustomerStoreController(
             )
         }
 
+        return ResponseEntity.ok(response)
+    }
+
+    // 위경도 박스 기준 주점 목록 조회
+    @GetMapping("/by-bounds")
+    @Transactional(readOnly = true)
+    fun getStoresByBounds(
+        @RequestParam minLat: Double,
+        @RequestParam maxLat: Double,
+        @RequestParam minLng: Double,
+        @RequestParam maxLng: Double,
+    ): ResponseEntity<List<CustomerStoreByBoundsResponse>> {
+        val stores = storeService.getActiveStoresByBounds(minLat, maxLat, minLng, maxLng)
+
+        val response = stores.map { store ->
+            val venue = store.venue ?: error("venue must not be null")
+            val slots = store.timeSlots
+                .sortedBy { it.startTime }
+                .map { slot ->
+                    CustomerStoreTimeSlotResponse(
+                        slotId = slot.id ?: error("slot id is null"),
+                        startTime = slot.startTime,
+                        endTime = slot.endTime,
+                        hasWaiting = slot.hasWaiting,
+                    )
+                }
+
+            CustomerStoreByBoundsResponse(
+                id = store.id ?: error("store id is null"),
+                name = store.name,
+                imageUrl = store.mainImageUrls.firstOrNull(),
+                type = store.type.name,
+                address = venue.address,
+                latitude = venue.latitude,
+                longitude = venue.longitude,
+                timeSlots = slots,
+            )
+        }
         return ResponseEntity.ok(response)
     }
 

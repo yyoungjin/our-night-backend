@@ -28,6 +28,17 @@ data class CustomerStoreByDateResponse(
     val timeSlots: List<CustomerStoreTimeSlotResponse>,
 )
 
+data class CustomerStoreByBoundsResponse(
+    val id: UUID,
+    val name: String,
+    val imageUrl: String?,
+    val type: String,
+    val address: String,
+    val latitude: Double,
+    val longitude: Double,
+    val timeSlots: List<CustomerStoreTimeSlotResponse>,
+)
+
 data class CustomerStoreDateRangeCountResponse(
     @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd")
     val startDate: LocalDate,
