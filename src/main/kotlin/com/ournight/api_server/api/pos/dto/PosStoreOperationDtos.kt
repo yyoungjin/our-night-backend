@@ -11,6 +11,7 @@ data class StoreMenuResult(
     val categoryId: UUID,
     val name: String,
     val salePrice: BigDecimal,
+    val imageUrl: String?,
     val isSoldOut: Boolean,
 )
 
@@ -37,4 +38,3 @@ data class StoreMenuCategoryWithMenusResult(
     val sequence: Int,
     val menus: List<StoreMenuResult>,
 )
-
