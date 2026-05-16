@@ -2,6 +2,7 @@ package com.ournight.api_server.domain.venue.service
 
 import com.ournight.api_server.api.host.dto.VenueCreateRequest
 import com.ournight.api_server.api.host.dto.VenueUpdateRequest
+import com.ournight.api_server.domain.university.service.UniversityService
 import com.ournight.api_server.domain.venue.model.Venue
 import com.ournight.api_server.domain.venue.repository.VenueRepository
 import org.springframework.stereotype.Service
@@ -11,7 +12,8 @@ import java.util.UUID
 @Service
 @Transactional(readOnly = true)
 class VenueService(
-    private val venueRepository: VenueRepository
+    private val venueRepository: VenueRepository,
+    private val universityService: UniversityService,
 ) {
     fun getVenue(venueId: UUID): Venue {
         return venueRepository.findById(venueId)
@@ -35,7 +37,8 @@ class VenueService(
             latitude = request.latitude,
             longitude = request.longitude,
             detailLocation = request.detailLocation, // "부스 1~3번" 등 상세 설명
-            isPartner = false // 중요: 임시 장소임을 명시
+            isPartner = false, // 중요: 임시 장소임을 명시
+            university = request.universityId?.let { universityService.getUniversity(it) },
         )
         return venueRepository.save(temporaryVenue)
     }
@@ -49,7 +52,8 @@ class VenueService(
             latitude = request.latitude,
             longitude = request.longitude,
             detailLocation = request.detailLocation,
-            isPartner = true // 중요: 실제 제휴 가게
+            isPartner = true, // 중요: 실제 제휴 가게
+            university = request.universityId?.let { universityService.getUniversity(it) },
         )
         return venueRepository.save(partnerVenue)
     }
@@ -62,7 +66,8 @@ class VenueService(
             latitude = request.latitude,
             longitude = request.longitude,
             detailLocation = request.detailLocation,
-            isPartner = request.isPartner
+            isPartner = request.isPartner,
+            university = request.universityId?.let { universityService.getUniversity(it) },
         )
         return venueRepository.save(venue)
     }
@@ -78,6 +83,9 @@ class VenueService(
         request.longitude?.let { venue.longitude = it }
         request.detailLocation?.let { venue.detailLocation = it }
         request.isPartner?.let { venue.isPartner = it }
+        if (request.isUniversityIdProvided) {
+            venue.university = request.universityId?.let { universityService.getUniversity(it) }
+        }
 
         return venue
     }
