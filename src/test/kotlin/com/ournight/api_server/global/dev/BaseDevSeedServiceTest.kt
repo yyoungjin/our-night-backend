@@ -181,10 +181,12 @@ class BaseDevSeedServiceTest {
         val second = baseDevSeedService.seed()
 
         assertThat(first.createdCount).isGreaterThan(0)
-        assertThat(first.details["storeCreated"]).isEqualTo(3)
-        assertThat(first.details["slotCreated"]).isEqualTo(4)
+        assertThat(first.details["venueCreated"]).isEqualTo(70)
+        assertThat(first.details["storeCreated"]).isEqualTo(70)
+        assertThat(first.details["slotCreated"]).isEqualTo(140)
 
         assertThat(second.createdCount).isEqualTo(0)
+        assertThat(second.details["venueCreated"]).isEqualTo(0)
         assertThat(second.details["storeCreated"]).isEqualTo(0)
         assertThat(second.details["slotCreated"]).isEqualTo(0)
         assertThat(second.reusedCount).isGreaterThan(0)

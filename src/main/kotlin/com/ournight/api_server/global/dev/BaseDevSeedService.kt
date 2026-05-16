@@ -16,6 +16,8 @@ import org.springframework.stereotype.Service
 import java.time.Clock
 import java.time.LocalDate
 import java.time.LocalDateTime
+import kotlin.math.cos
+import kotlin.math.sin
 
 data class BaseDevSeedSummary(
     val createdCount: Int,
@@ -52,93 +54,35 @@ class BaseDevSeedService(
         details["hostReused"] = if (hostUpsert.created) 0 else 1
 
         val universities = universityStats.universitiesByName
-        val venueTemplates = listOf(
-            VenueTemplate(
-                name = "한양대 메인광장",
-                address = "서울 성동구 왕십리로 222 한양대학교 메인광장",
-                latitude = 37.55383,
-                longitude = 127.04000,
-                universityName = "한양대학교",
-            ),
-            VenueTemplate(
-                name = "홍대 정문 앞",
-                address = "서울 마포구 와우산로 94 홍익대학교 정문",
-                latitude = 37.55038,
-                longitude = 126.92577,
-                universityName = "홍익대학교",
-            ),
-            VenueTemplate(
-                name = "세종대 대운동장",
-                address = "서울 광진구 능동로 209 세종대학교 대운동장",
-                latitude = 37.55080,
-                longitude = 127.07423,
-                universityName = "세종대학교",
-            ),
-        )
-
-        val venuesByKey = linkedMapOf<String, Venue>()
         var venueCreated = 0
         var venueReused = 0
-        venueTemplates.forEach { template ->
-            val upsert = upsertVenue(template, universities)
-            venuesByKey[template.key] = upsert.entity
-            if (upsert.created) venueCreated++ else venueReused++
-        }
-        createdCount += venueCreated
-        reusedCount += venueReused
-        details["venueCreated"] = venueCreated
-        details["venueReused"] = venueReused
 
         val today = LocalDate.now(clock)
-        val storeTemplates = listOf(
-            StoreTemplate(
-                name = "BASE 한양 주점",
-                description = "Base seed - 다일자 운영 샘플",
-                venueKey = "hanyang-main",
-                type = StoreType.FESTIVAL,
-                isActive = true,
-                slots = listOf(
-                    SlotTemplate(today.atTime(17, 0), today.plusDays(2).atTime(21, 0)),
-                    SlotTemplate(today.plusDays(1).atTime(10, 0), today.plusDays(1).atTime(12, 0)),
-                ),
-            ),
-            StoreTemplate(
-                name = "BASE 홍대 주점",
-                description = "Base seed - 자정 경계 샘플",
-                venueKey = "hongik-front",
-                type = StoreType.FESTIVAL,
-                isActive = true,
-                slots = listOf(
-                    SlotTemplate(today.plusDays(2).atTime(0, 0), today.plusDays(3).atTime(1, 0)),
-                ),
-            ),
-            StoreTemplate(
-                name = "BASE 세종 야간주점",
-                description = "Base seed - 야간 운영 샘플",
-                venueKey = "sejong-field",
-                type = StoreType.RENTAL,
-                isActive = true,
-                slots = listOf(
-                    SlotTemplate(today.plusDays(1).atTime(20, 0), today.plusDays(2).atTime(2, 0)),
-                ),
-            ),
-        )
+        val seedRows = buildSeedRows(today)
 
         var storeCreated = 0
         var storeReused = 0
         var slotCreated = 0
         var slotReused = 0
 
-        storeTemplates.forEach { template ->
-            val venue = venuesByKey[template.venueKey] ?: error("venue not found: ${template.venueKey}")
-            val storeUpsert = upsertStore(hostUpsert.entity, venue, template)
+        seedRows.forEach { row ->
+            val venueUpsert = upsertVenue(row.venueTemplate, universities)
+            val venue = venueUpsert.entity
+            if (venueUpsert.created) venueCreated++ else venueReused++
+
+            val storeUpsert = upsertStore(hostUpsert.entity, venue, row.storeTemplate)
             if (storeUpsert.created) storeCreated++ else storeReused++
 
-            template.slots.forEach { slotTemplate ->
+            row.storeTemplate.slots.forEach { slotTemplate ->
                 val slotUpsert = upsertTimeSlot(storeUpsert.entity, slotTemplate)
                 if (slotUpsert.created) slotCreated++ else slotReused++
             }
         }
+
+        createdCount += venueCreated
+        reusedCount += venueReused
+        details["venueCreated"] = venueCreated
+        details["venueReused"] = venueReused
 
         createdCount += storeCreated + slotCreated
         reusedCount += storeReused + slotReused
@@ -159,6 +103,75 @@ class BaseDevSeedService(
             reusedCount = reusedCount,
             details = details,
         )
+    }
+
+    private fun buildSeedRows(today: LocalDate): List<SeedRow> {
+        return buildCampusRows(
+            campusLabel = "한양",
+            universityName = "한양대학교",
+            district = "성동구",
+            road = "왕십리로",
+            centerLat = 37.5566087,
+            centerLng = 127.0466647,
+            storeCount = 40,
+            today = today,
+        ) + buildCampusRows(
+            campusLabel = "세종",
+            universityName = "세종대학교",
+            district = "광진구",
+            road = "능동로",
+            centerLat = 37.55080,
+            centerLng = 127.07423,
+            storeCount = 30,
+            today = today,
+        )
+    }
+
+    private fun buildCampusRows(
+        campusLabel: String,
+        universityName: String,
+        district: String,
+        road: String,
+        centerLat: Double,
+        centerLng: Double,
+        storeCount: Int,
+        today: LocalDate,
+    ): List<SeedRow> {
+        val rows = mutableListOf<SeedRow>()
+        for (index in 1..storeCount) {
+            val suffix = index.toString().padStart(2, '0')
+            val spread = calculateSpreadCoordinate(centerLat, centerLng, index)
+            val venueTemplate = VenueTemplate(
+                name = "BASE $campusLabel 베뉴 $suffix",
+                address = "서울 $district $road ${200 + index} BASE $campusLabel 베뉴 $suffix",
+                latitude = spread.latitude,
+                longitude = spread.longitude,
+                universityName = universityName,
+            )
+
+            val firstSlotStart = today.plusDays((index % 5).toLong()).atTime(17 + (index % 3), 0)
+            val secondSlotStart = today.plusDays(((index + 1) % 5).toLong()).atTime(12 + (index % 4), 0)
+            val storeTemplate = StoreTemplate(
+                name = "BASE $campusLabel 스토어 $suffix",
+                description = "Base seed - $campusLabel 지역 기본 스토어",
+                type = if (index % 4 == 0) StoreType.RENTAL else StoreType.FESTIVAL,
+                isActive = true,
+                slots = listOf(
+                    SlotTemplate(firstSlotStart, firstSlotStart.plusHours(4)),
+                    SlotTemplate(secondSlotStart, secondSlotStart.plusHours(3)),
+                ),
+            )
+            rows += SeedRow(venueTemplate = venueTemplate, storeTemplate = storeTemplate)
+        }
+        return rows
+    }
+
+    private fun calculateSpreadCoordinate(centerLat: Double, centerLng: Double, index: Int): Coordinate {
+        val angle = ((index * 37) % 360) * (Math.PI / 180.0)
+        val radius = 0.00045 + ((index % 6) * 0.00012)
+        val latitude = centerLat + radius * sin(angle)
+        val longitude = centerLng + radius * cos(angle)
+        return Coordinate(latitude = latitude, longitude = longitude)
     }
 
     private fun upsertSeedHost(): UpsertResult<User> {
@@ -270,22 +283,24 @@ class BaseDevSeedService(
         val longitude: Double,
         val universityName: String,
         val detailLocation: String? = null,
-    ) {
-        val key: String = when (universityName) {
-            "한양대학교" -> "hanyang-main"
-            "홍익대학교" -> "hongik-front"
-            "세종대학교" -> "sejong-field"
-            else -> "$universityName-$name"
-        }
-    }
+    )
 
     private data class StoreTemplate(
         val name: String,
         val description: String,
-        val venueKey: String,
         val type: StoreType,
         val isActive: Boolean,
         val slots: List<SlotTemplate>,
+    )
+
+    private data class SeedRow(
+        val venueTemplate: VenueTemplate,
+        val storeTemplate: StoreTemplate,
+    )
+
+    private data class Coordinate(
+        val latitude: Double,
+        val longitude: Double,
     )
 
     private data class SlotTemplate(
