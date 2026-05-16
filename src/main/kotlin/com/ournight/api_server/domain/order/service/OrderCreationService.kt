@@ -265,7 +265,7 @@ class OrderCreationService(
         storeId: UUID,
         menuIds: List<UUID>
     ): Map<UUID, StoreMenu> {
-        val distinctMenuIds = menuIds.distinct()
+        val distinctMenuIds = menuIds.distinct().sorted()
         val menus = storeMenuRepository.findAllByStoreIdAndIdsForUpdate(storeId, distinctMenuIds)
 
         if (menus.size != distinctMenuIds.size) {
