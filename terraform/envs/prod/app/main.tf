@@ -4,11 +4,9 @@ provider "aws" {
 }
 
 data "terraform_remote_state" "core" {
-  backend = "s3"
+  backend = "local"
   config = {
-    bucket = "ournight-terraform-state-prod"
-    key    = "prod/core/terraform.tfstate"
-    region = "ap-northeast-2"
+    path = "${path.module}/../core/terraform.tfstate"
   }
 }
 

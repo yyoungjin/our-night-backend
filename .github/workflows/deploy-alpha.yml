@@ -126,4 +126,4 @@ jobs:
 
       - name: Public health check
         run: |
-          curl -fsS https://api.alpha.ournight.co.kr/api/health
+          curl -fsS "https://api.ournight.co.kr/api/health"

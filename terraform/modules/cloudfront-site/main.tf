@@ -7,21 +7,30 @@ terraform {
   }
 }
 
+locals {
+  origin_id            = coalesce(var.origin_id, "${var.name_prefix}-s3-origin")
+  distribution_comment = coalesce(var.distribution_comment, "${var.name_prefix}-cdn")
+  oac_name             = coalesce(var.oac_name, "${var.name_prefix}-oac")
+  oac_description      = coalesce(var.oac_description, "OAC for ${var.s3_bucket_name}")
+  cloudfront_tags      = var.cloudfront_tags != null ? var.cloudfront_tags : { Name = "${var.name_prefix}-cdn" }
+  s3_tags              = var.s3_tags != null ? var.s3_tags : { Name = var.s3_bucket_name }
+}
+
 # ---------------------------------------------------
 # S3 버킷
 # ---------------------------------------------------
 resource "aws_s3_bucket" "main" {
   bucket        = var.s3_bucket_name
   force_destroy = false
-  tags          = { Name = var.s3_bucket_name }
+  tags          = local.s3_tags
 }
 
 # ---------------------------------------------------
 # OAC (Origin Access Control)
 # ---------------------------------------------------
 resource "aws_cloudfront_origin_access_control" "main" {
-  name                              = "${var.name_prefix}-oac"
-  description                       = "OAC for ${var.s3_bucket_name}"
+  name                              = local.oac_name
+  description                       = local.oac_description
   origin_access_control_origin_type = "s3"
   signing_behavior                  = "always"
   signing_protocol                  = "sigv4"
@@ -63,13 +72,9 @@ resource "aws_acm_certificate_validation" "main" {
 # ---------------------------------------------------
 # CloudFront
 # ---------------------------------------------------
-locals {
-  origin_id = "${var.name_prefix}-s3-origin"
-}
-
 resource "aws_cloudfront_distribution" "main" {
   aliases             = [var.domain_name]
-  comment             = "${var.name_prefix}-cdn"
+  comment             = local.distribution_comment
   enabled             = true
   default_root_object = var.is_spa ? "index.html" : null
   http_version        = "http2"
@@ -119,7 +124,7 @@ resource "aws_cloudfront_distribution" "main" {
     ssl_support_method             = "sni-only"
   }
 
-  tags = { Name = "${var.name_prefix}-cdn" }
+  tags = local.cloudfront_tags
 }
 
 resource "aws_s3_bucket_policy" "cloudfront_access" {

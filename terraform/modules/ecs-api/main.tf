@@ -341,6 +341,10 @@ resource "aws_ecs_task_definition" "api" {
       }
     ]
 
+    mountPoints      = []
+    systemControls   = []
+    volumesFrom      = []
+
     environment = local.app_environment
     secrets     = local.app_secrets
 
@@ -353,6 +357,10 @@ resource "aws_ecs_task_definition" "api" {
       }
     }
   }])
+
+  lifecycle {
+    create_before_destroy = true
+  }
 }
 
 resource "aws_ecs_service" "api" {

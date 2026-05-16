@@ -5,11 +5,4 @@ terraform {
       version = "~> 5.0"
     }
   }
-
-  backend "s3" {
-    bucket  = "ournight-terraform-state-alpha"
-    key     = "alpha/app/terraform.tfstate"
-    region  = "ap-northeast-2"
-    encrypt = true
-  }
 }

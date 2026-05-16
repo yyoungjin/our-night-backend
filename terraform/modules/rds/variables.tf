@@ -1,6 +1,24 @@
 variable "name_prefix"      { type = string }
 variable "vpc_id"           { type = string }
 variable "vpc_cidr_block"   { type = string }
+
+variable "security_group_description" {
+  type        = string
+  default     = "Allow PostgreSQL from VPC"
+  description = "변경 시 SG 가 교체될 수 있음(기존 리소스 import 시 실제 description 과 동일하게)"
+}
+
+variable "engine_version" {
+  type    = string
+  default = "15"
+}
+
+variable "skip_final_snapshot" {
+  type        = bool
+  default     = false
+  description = "true 이면 삭제 시 최종 스냅샷 없음(기존 인스턴스와 맞출 때)"
+}
+
 variable "private_subnet_ids" {
   type        = list(string)
   description = "RDS를 배치할 프라이빗 서브넷 2개"

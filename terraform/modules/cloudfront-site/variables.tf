@@ -19,3 +19,44 @@ variable "price_class" {
   type    = string
   default = "PriceClass_100"
 }
+
+# brownfield import 시 기존 CloudFront/S3/OAC 문자열·태그와 맞추기 (null 이면 모듈 기본)
+variable "distribution_comment" {
+  type        = string
+  nullable    = true
+  default     = null
+  description = "CloudFront Comment; null 이면 \"{name_prefix}-cdn\""
+}
+
+variable "origin_id" {
+  type        = string
+  nullable    = true
+  default     = null
+  description = "origin_id / target_origin_id; null 이면 \"{name_prefix}-s3-origin\""
+}
+
+variable "oac_name" {
+  type     = string
+  nullable = true
+  default  = null
+}
+
+variable "oac_description" {
+  type     = string
+  nullable = true
+  default  = null
+}
+
+variable "cloudfront_tags" {
+  type        = map(string)
+  nullable    = true
+  default     = null
+  description = "null 이면 Name = \"{name_prefix}-cdn\"; {} 이면 태그 없음"
+}
+
+variable "s3_tags" {
+  type        = map(string)
+  nullable    = true
+  default     = null
+  description = "null 이면 Name 만 버킷명으로"
+}

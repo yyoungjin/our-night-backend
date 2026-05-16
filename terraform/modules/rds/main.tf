@@ -19,7 +19,7 @@ locals {
 
 resource "aws_security_group" "rds" {
   name        = "${var.name_prefix}-rds-sg"
-  description = "Allow PostgreSQL from VPC"
+  description = var.security_group_description
   vpc_id      = var.vpc_id
 
   ingress {
@@ -40,8 +40,8 @@ resource "aws_db_instance" "postgres" {
 
   snapshot_identifier = local.from_snapshot ? local.snapshot_id : null
 
-  engine            = local.from_snapshot ? null : "postgres"
-  engine_version    = local.from_snapshot ? null : "15"
+  engine         = local.from_snapshot ? null : "postgres"
+  engine_version = local.from_snapshot ? null : var.engine_version
   allocated_storage = local.from_snapshot ? null : var.allocated_storage
   db_name           = local.from_snapshot ? null : var.db_name
   username          = local.from_snapshot ? null : var.db_username
@@ -51,10 +51,12 @@ resource "aws_db_instance" "postgres" {
   db_subnet_group_name   = aws_db_subnet_group.main.name
   vpc_security_group_ids = [aws_security_group.rds.id]
 
-  skip_final_snapshot       = false
-  final_snapshot_identifier = var.final_snapshot_identifier
+  skip_final_snapshot       = var.skip_final_snapshot
+  final_snapshot_identifier = var.skip_final_snapshot ? null : var.final_snapshot_identifier
 
   lifecycle {
     prevent_destroy = true
+    # import 후 state 에 비밀번호가 없어 매 plan 마다 재설정 시도할 수 있음 — 실제 마스터 비번은 AWS 가 노출하지 않음
+    ignore_changes = [password]
   }
 }

@@ -32,7 +32,8 @@ module "rds" {
   vpc_cidr_block     = module.vpc.vpc_cidr_block
   private_subnet_ids = [module.vpc.private_subnet_a_id, module.vpc.private_subnet_c_id]
 
-  db_password                  = var.db_password
+  db_password   = var.db_password
+  db_username   = var.db_username
   final_snapshot_identifier    = "ournight-prod-db-final-snapshot"
   restore_snapshot_identifier  = var.rds_restore_snapshot_identifier
 
