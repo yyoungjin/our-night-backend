@@ -218,6 +218,12 @@ interface OrderRepositoryCustom {
         limitPlusOne: Int
     ): List<Order>
 
+    fun findByStoreIdAndIds(
+        storeId: UUID,
+        orderIds: Collection<UUID>,
+        timeSlotIds: Collection<UUID>,
+    ): List<Order>
+
 }
 
 @Repository
@@ -331,5 +337,24 @@ class OrderRepositoryImpl(
         if (cursor == null) return null
         return order.orderedAt.gt(cursor.orderedAt)
             .or(order.orderedAt.eq(cursor.orderedAt).and(order.id.gt(cursor.orderId)))
+    }
+
+    override fun findByStoreIdAndIds(
+        storeId: UUID,
+        orderIds: Collection<UUID>,
+        timeSlotIds: Collection<UUID>,
+    ): List<Order> {
+        if (orderIds.isEmpty() || timeSlotIds.isEmpty()) return emptyList()
+        return queryFactory
+            .selectFrom(order)
+            .join(order.session, tableSession).fetchJoin()
+            .join(tableSession.table, storeTable).fetchJoin()
+            .where(
+                storeTable.store.id.eq(storeId),
+                order.timeSlot.id.`in`(timeSlotIds),
+                order.id.`in`(orderIds),
+            )
+            .orderBy(order.orderedAt.desc(), order.id.desc())
+            .fetch()
     }
 }

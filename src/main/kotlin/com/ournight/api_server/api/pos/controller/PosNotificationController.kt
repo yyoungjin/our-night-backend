@@ -1,6 +1,7 @@
 package com.ournight.api_server.api.pos.controller
 
 import com.ournight.api_server.domain.notification.service.SseNotificationService
+import com.ournight.api_server.domain.notification.service.PosStreamChangeService
 import com.ournight.api_server.domain.store.application.StoreService
 import com.ournight.api_server.domain.user.model.User
 import com.ournight.api_server.global.annotation.LoginUser
@@ -18,7 +19,8 @@ import java.util.UUID
 @RequestMapping("/api/pos/{storeId}/notifications")
 class PosNotificationController(
     private val storeService: StoreService,
-    private val sseNotificationService: SseNotificationService
+    private val sseNotificationService: SseNotificationService,
+    private val posStreamChangeService: PosStreamChangeService,
 ) {
     @GetMapping("/ticket")
     fun getTicket(
@@ -28,6 +30,23 @@ class PosNotificationController(
         storeService.assertHost(storeId, user.id!!)
         val ticket = sseNotificationService.createTicket(storeId)
         return ResponseEntity.ok(mapOf("ticket" to ticket))
+    }
+
+    @GetMapping("/changes")
+    fun getChangesSince(
+        @LoginUser user: User,
+        @PathVariable storeId: UUID,
+        @RequestParam since: String?,
+        @RequestParam(required = false, defaultValue = "500") limit: Int,
+    ) = run {
+        storeService.assertHost(storeId, user.id!!)
+        ResponseEntity.ok(
+            posStreamChangeService.collectChanges(
+                storeId = storeId,
+                sinceEventId = since,
+                maxEvents = limit.coerceIn(1, 1000),
+            ),
+        )
     }
 
     @GetMapping("/subscribe", produces = ["text/event-stream"])

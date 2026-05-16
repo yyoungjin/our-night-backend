@@ -236,6 +236,35 @@ class StoreTableService(
 		}
 	}
 
+	fun getStoreTablesByIds(storeId: UUID, tableIds: Collection<UUID>): List<HostStoreTableResponse> {
+		if (tableIds.isEmpty()) return emptyList()
+
+		val tables = storeTableRepository.findByStoreIdAndIdInOrderByTableNumberAsc(
+			storeId = storeId,
+			ids = tableIds.distinct().take(100)
+		)
+		if (tables.isEmpty()) return emptyList()
+
+		val ids = tables.mapNotNull { it.id }
+		val sessions = tableSessionRepository.findActiveSessionsByTableIds(ids)
+		val sessionByTableId = sessions.associateBy { it.table.id!! }
+
+		val sessionIds = sessions.mapNotNull { it.id }
+		val orders = if (sessionIds.isEmpty()) emptyList() else orderRepository.findBySessionIds(sessionIds)
+		val ordersBySessionId = orders.groupBy { it.session.id!! }
+
+		val now = LocalDateTime.now(clock)
+
+		return tables.map { table ->
+			toHostStoreTableResponse(
+				table = table,
+				activeSession = sessionByTableId[table.id!!],
+				ordersBySessionId = ordersBySessionId,
+				now = now
+			)
+		}
+	}
+
 	fun getStoreTableZonesWithTables(storeId: UUID): List<HostStoreTableZoneWithTablesResponse> {
 		if (!storeRepository.existsById(storeId)) {
 			throw BusinessException(ErrorCode.STORE_NOT_FOUND)

@@ -53,11 +53,6 @@ class OrderQueryService(
     private val sessionTimeResolver: SessionTimeResolver,
     private val clock: Clock,
 ) {
-    private val LIVE_SESSION_STATUSES = listOf(
-        SessionStatus.ACTIVE,
-        SessionStatus.TIME_OVER,
-    )
-
     private fun operationalTimeSlotIds(storeId: UUID): List<UUID> {
         return listOfNotNull(storeTimeSlotService.findActiveSlotOrNull(storeId)?.id)
     }
@@ -160,6 +155,41 @@ class OrderQueryService(
             nextCursor = nextCursor,
             hasNext = hasNext
         )
+    }
+
+    fun listKitchenOrdersByIds(storeId: UUID, orderIds: List<UUID>): List<KitchenOrderCard> {
+        val timeSlotIds = operationalTimeSlotIds(storeId)
+        val orders = orderRepository.findByStoreIdAndIds(storeId, orderIds, timeSlotIds)
+        val ids = orders.mapNotNull { it.id }
+        val orderItems = orderItemRepository.findKitchenItemsByOrderIds(ids)
+        val itemsByOrderId = orderItems.groupBy { it.order.id!! }
+
+        return orders.mapNotNull { o ->
+            val oid = o.id!!
+            val kitchenItems = itemsByOrderId[oid].orEmpty().map { oi ->
+                KitchenOrderItem(
+                    orderItemId = oi.id!!,
+                    menuId = oi.menu.id!!,
+                    menuName = oi.menu.name,
+                    quantity = oi.quantity,
+                    status = oi.status,
+                    requiresCooking = oi.menu.requiresCooking
+                )
+            }
+
+            if (kitchenItems.isEmpty()) return@mapNotNull null
+
+            KitchenOrderCard(
+                orderId = oid,
+                tableId = o.table.id!!,
+                tableNumber = o.table.tableNumber,
+                status = o.status,
+                totalAmount = o.totalAmount,
+                orderedAt = o.orderedAt,
+                items = kitchenItems,
+                tableOrderSequence = o.sessionOrderSequence
+            )
+        }
     }
 
     fun getPendingPaymentOrders(storeId: UUID): List<HallPaymentResponse> {
@@ -267,6 +297,36 @@ class OrderQueryService(
             nextCursor = nextCursor,
             hasNext = hasNext
         )
+    }
+
+    fun listHallOrdersByIds(storeId: UUID, orderIds: List<UUID>): List<HallOrderCard> {
+        val timeSlotIds = operationalTimeSlotIds(storeId)
+        val orders = orderRepository.findByStoreIdAndIds(storeId, orderIds, timeSlotIds)
+        val ids = orders.mapNotNull { it.id }
+        val orderItems = orderRepository.findItemsByOrderIds(ids)
+        val itemsByOrderId = orderItems.groupBy { it.order.id!! }
+
+        return orders.map { o ->
+            val oid = o.id!!
+            HallOrderCard(
+                orderId = oid,
+                tableId = o.table.id!!,
+                tableNumber = o.table.tableNumber,
+                status = o.status,
+                totalAmount = o.totalAmount,
+                orderedAt = o.orderedAt,
+                items = itemsByOrderId[oid].orEmpty().map { oi ->
+                    HallOrderItem(
+                        orderItemId = oi.id!!,
+                        name = oi.name,
+                        quantity = oi.quantity,
+                        status = oi.status,
+                        menuId = oi.menu.id!!,
+                    )
+                },
+                tableOrderSequence = o.sessionOrderSequence
+            )
+        }
     }
 
     /**

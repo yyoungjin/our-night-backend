@@ -174,4 +174,42 @@ class HallOrderController(
 
         return posStreamWatermarkService.okWithWatermark(watermark, response)
     }
+
+    @GetMapping("/by-ids")
+    fun listHallOrdersByIds(
+        @PathVariable storeId: UUID,
+        @RequestParam ids: List<UUID>,
+    ): ResponseEntity<HallOrderListResponse> {
+        val watermark = posStreamWatermarkService.currentWatermark(storeId)
+        val now = LocalDateTime.now(clock)
+        val cards = orderService.listHallOrdersByIds(storeId, ids.distinct().take(100))
+
+        val response = HallOrderListResponse(
+            items = cards.map { c ->
+                HallOrderCardDto(
+                    orderId = c.orderId,
+                    tableId = c.tableId,
+                    tableNumber = c.tableNumber,
+                    tableOrderSequence = c.tableOrderSequence,
+                    status = c.status,
+                    totalPrice = c.totalAmount.toInt(),
+                    createdAt = c.orderedAt.atZone(ZONE).toInstant(),
+                    elapsedMinutes = Duration.between(c.orderedAt, now).toMinutes(),
+                    items = c.items.map { i ->
+                        HallOrderItemDto(
+                            orderItemId = i.orderItemId,
+                            menuId = i.menuId,
+                            menuName = i.name,
+                            qty = i.quantity,
+                            status = i.status
+                        )
+                    }
+                )
+            },
+            nextCursor = null,
+            hasNext = false,
+        )
+
+        return posStreamWatermarkService.okWithWatermark(watermark, response)
+    }
 }

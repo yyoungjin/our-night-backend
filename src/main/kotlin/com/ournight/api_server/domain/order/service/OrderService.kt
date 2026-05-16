@@ -12,6 +12,8 @@ import com.ournight.api_server.domain.order.model.CartItem
 import com.ournight.api_server.domain.order.model.OrderCursor
 import com.ournight.api_server.domain.order.model.OrderStatus
 import com.ournight.api_server.domain.order.view.HallOrderListResult
+import com.ournight.api_server.domain.order.view.HallOrderCard
+import com.ournight.api_server.domain.order.view.KitchenOrderCard
 import com.ournight.api_server.domain.order.view.KitchenOrderListResult
 import org.springframework.stereotype.Service
 import java.util.UUID
@@ -40,6 +42,12 @@ class OrderService(
 
     fun listHallOrders(storeId: UUID, status: OrderStatus, cursor: OrderCursor?, limit: Int): HallOrderListResult =
         query.listHallOrders(storeId, status, cursor, limit)
+
+    fun listHallOrdersByIds(storeId: UUID, orderIds: List<UUID>): List<HallOrderCard> =
+        query.listHallOrdersByIds(storeId, orderIds)
+
+    fun listKitchenOrdersByIds(storeId: UUID, orderIds: List<UUID>): List<KitchenOrderCard> =
+        query.listKitchenOrdersByIds(storeId, orderIds)
 
     fun getPendingPaymentOrders(storeId: UUID): List<HallPaymentResponse> =
         query.getPendingPaymentOrders(storeId)
