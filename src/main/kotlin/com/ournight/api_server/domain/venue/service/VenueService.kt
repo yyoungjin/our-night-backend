@@ -83,7 +83,9 @@ class VenueService(
         request.longitude?.let { venue.longitude = it }
         request.detailLocation?.let { venue.detailLocation = it }
         request.isPartner?.let { venue.isPartner = it }
-        request.universityId?.let { venue.university = universityService.getUniversity(it) }
+        if (request.isUniversityIdProvided) {
+            venue.university = request.universityId?.let { universityService.getUniversity(it) }
+        }
 
         return venue
     }

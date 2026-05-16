@@ -1,6 +1,8 @@
 package com.ournight.api_server.api.host.dto
 
 import com.fasterxml.jackson.annotation.JsonFormat
+import com.fasterxml.jackson.annotation.JsonIgnore
+import com.fasterxml.jackson.annotation.JsonSetter
 import com.ournight.api_server.domain.store.domain.StoreType
 import java.time.LocalDate
 import java.math.BigDecimal
@@ -120,15 +122,25 @@ data class VenueCreateRequest(
 	val universityId: UUID? = null,
 )
 
-data class VenueUpdateRequest(
-	val name: String? = null,
-	val address: String? = null,
-	val latitude: Double? = null,
-	val longitude: Double? = null,
-	val detailLocation: String? = null,
-	val isPartner: Boolean? = null,
-	val universityId: UUID? = null,
-)
+class VenueUpdateRequest(
+	var name: String? = null,
+	var address: String? = null,
+	var latitude: Double? = null,
+	var longitude: Double? = null,
+	var detailLocation: String? = null,
+	var isPartner: Boolean? = null,
+) {
+	@JsonIgnore
+	var isUniversityIdProvided: Boolean = false
+		private set
+
+	var universityId: UUID? = null
+		@JsonSetter("universityId")
+		set(value) {
+			field = value
+			isUniversityIdProvided = true
+		}
+}
 
 data class VenueResponse(
 	val id: UUID,
