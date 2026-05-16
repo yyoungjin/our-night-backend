@@ -6,6 +6,7 @@ import com.ournight.api_server.domain.store.model.QStoreTimeSlot
 import com.ournight.api_server.domain.user.model.User
 import com.ournight.api_server.domain.university.model.QUniversity
 import com.ournight.api_server.domain.venue.model.QVenue
+import com.querydsl.core.types.Projections
 import com.querydsl.jpa.impl.JPAQueryFactory
 import org.springframework.data.jpa.repository.EntityGraph
 import org.springframework.data.jpa.repository.JpaRepository
@@ -14,6 +15,12 @@ import org.springframework.data.repository.query.Param
 import org.springframework.stereotype.Repository
 import java.time.LocalDateTime
 import java.util.UUID
+
+data class StoreTimeSlotOverlapProjection(
+    val storeId: UUID,
+    val slotStart: LocalDateTime,
+    val slotEnd: LocalDateTime,
+)
 
 interface StoreRepository : JpaRepository<Store, UUID>, StoreRepositoryCustom {
     @EntityGraph(attributePaths = ["timeSlots", "venue"])
@@ -33,6 +40,7 @@ interface StoreRepositoryCustom {
 	fun findActiveStores(): List<Store>
 	fun findByNameContaining(name: String): List<Store>
     fun findActiveStoresByDate(dayStart: LocalDateTime, dayEnd: LocalDateTime): List<Store>
+    fun findActiveStoreSlotOverlaps(rangeStart: LocalDateTime, rangeEndExclusive: LocalDateTime): List<StoreTimeSlotOverlapProjection>
 }
 
 @Repository
@@ -88,6 +96,35 @@ class StoreRepositoryImpl(
             .leftJoin(venue.university, university).fetchJoin()
             .leftJoin(store.timeSlots, slot).fetchJoin()
             .where(store.id.`in`(storeIds))
+            .fetch()
+    }
+
+    override fun findActiveStoreSlotOverlaps(
+        rangeStart: LocalDateTime,
+        rangeEndExclusive: LocalDateTime
+    ): List<StoreTimeSlotOverlapProjection> {
+        val store = QStore.store
+        val slot = QStoreTimeSlot.storeTimeSlot
+        val venue = QVenue.venue
+
+        return queryFactory
+            .select(
+                Projections.constructor(
+                    StoreTimeSlotOverlapProjection::class.java,
+                    store.id,
+                    slot.startTime,
+                    slot.endTime,
+                )
+            )
+            .from(store)
+            .join(store.venue, venue)
+            .join(store.timeSlots, slot)
+            .where(
+                store.isActive.isTrue,
+                venue.address.trim().isNotEmpty,
+                slot.startTime.lt(rangeEndExclusive),
+                slot.endTime.gt(rangeStart),
+            )
             .fetch()
     }
 }

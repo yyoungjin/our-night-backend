@@ -318,6 +318,46 @@ class StoreService(
             .onEach { it.initializeDateListViewFields() }
     }
 
+    fun getStoreCountsByDateRange(startDate: LocalDate, endDate: LocalDate): Map<LocalDate, Int> {
+        if (startDate.isAfter(endDate)) {
+            throw BusinessException(
+                errorCode = ErrorCode.BAD_REQUEST,
+                message = "startDate must be on or before endDate",
+            )
+        }
+
+        val rangeStart = startDate.atStartOfDay()
+        val rangeEndExclusive = endDate.plusDays(1).atStartOfDay()
+        val overlaps = storeRepository.findActiveStoreSlotOverlaps(rangeStart, rangeEndExclusive)
+
+        val storesByDate = LinkedHashMap<LocalDate, MutableSet<UUID>>()
+        var cursor = startDate
+        while (!cursor.isAfter(endDate)) {
+            storesByDate[cursor] = mutableSetOf()
+            cursor = cursor.plusDays(1)
+        }
+
+        overlaps.forEach { overlap ->
+            val clippedStart = if (overlap.slotStart.isAfter(rangeStart)) overlap.slotStart else rangeStart
+            val clippedEndExclusive = if (overlap.slotEnd.isBefore(rangeEndExclusive)) overlap.slotEnd else rangeEndExclusive
+
+            if (!clippedStart.isBefore(clippedEndExclusive)) return@forEach
+
+            var dateCursor = clippedStart.toLocalDate()
+            val lastDate = clippedEndExclusive.minusNanos(1).toLocalDate()
+            while (!dateCursor.isAfter(lastDate)) {
+                storesByDate[dateCursor]?.add(overlap.storeId)
+                dateCursor = dateCursor.plusDays(1)
+            }
+        }
+
+        val counts = LinkedHashMap<LocalDate, Int>()
+        storesByDate.forEach { (date, storeIds) ->
+            counts[date] = storeIds.size
+        }
+        return counts
+    }
+
 	fun getStoreById(storeId: UUID): Store? {
 		val store = storeRepository.findById(storeId).orElse(null) ?: return null
 		store.initializeDetailViewFields()

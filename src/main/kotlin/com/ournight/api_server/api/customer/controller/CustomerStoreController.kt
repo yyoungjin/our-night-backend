@@ -2,6 +2,7 @@ package com.ournight.api_server.api.customer.controller
 
 import com.ournight.api_server.api.customer.dto.CustomerStoreDetailResponse
 import com.ournight.api_server.api.customer.dto.CustomerStoreByDateResponse
+import com.ournight.api_server.api.customer.dto.CustomerStoreDateRangeCountResponse
 import com.ournight.api_server.api.customer.dto.CustomerStoreTimeSlotResponse
 import com.ournight.api_server.api.customer.dto.CustomerStoreMenuCategoryResponse
 import com.ournight.api_server.api.customer.dto.CustomerStoreSummaryResponse
@@ -88,6 +89,27 @@ class CustomerStoreController(
         }
 
         return ResponseEntity.ok(response)
+    }
+
+    @GetMapping("/count-by-date-range")
+    @Transactional(readOnly = true)
+    fun getStoreCountsByDateRange(
+        @RequestParam
+        @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+        startDate: LocalDate,
+        @RequestParam
+        @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+        endDate: LocalDate,
+    ): ResponseEntity<CustomerStoreDateRangeCountResponse> {
+        val counts = storeService.getStoreCountsByDateRange(startDate, endDate)
+
+        return ResponseEntity.ok(
+            CustomerStoreDateRangeCountResponse(
+                startDate = startDate,
+                endDate = endDate,
+                counts = counts,
+            )
+        )
     }
 
     // 2. 주점 상세 조회 (입장 전 확인용 - 상세 정보)

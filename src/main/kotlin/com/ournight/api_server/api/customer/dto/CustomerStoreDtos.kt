@@ -2,6 +2,7 @@ package com.ournight.api_server.api.customer.dto
 
 import com.fasterxml.jackson.annotation.JsonFormat
 import java.math.BigDecimal
+import java.time.LocalDate
 import java.time.LocalDateTime
 import java.util.UUID
 
@@ -25,6 +26,14 @@ data class CustomerStoreByDateResponse(
     val universityId: UUID?,
     val universityName: String?,
     val timeSlots: List<CustomerStoreTimeSlotResponse>,
+)
+
+data class CustomerStoreDateRangeCountResponse(
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd")
+    val startDate: LocalDate,
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd")
+    val endDate: LocalDate,
+    val counts: Map<LocalDate, Int>,
 )
 
 data class CustomerStoreTimeSlotResponse(
