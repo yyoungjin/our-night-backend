@@ -73,6 +73,7 @@ class CustomerStoreController(
                         slotId = slot.id ?: error("slot id is null"),
                         startTime = slot.startTime,
                         endTime = slot.endTime,
+                        hasWaiting = slot.hasWaiting,
                     )
                 }
 
@@ -130,6 +131,7 @@ class CustomerStoreController(
                     slotId = it.id!!,
                     startTime = it.startTime,
                     endTime = it.endTime,
+                    hasWaiting = it.hasWaiting,
                 )
             }
 

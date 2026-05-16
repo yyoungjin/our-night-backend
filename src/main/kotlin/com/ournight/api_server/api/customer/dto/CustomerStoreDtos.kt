@@ -42,6 +42,7 @@ data class CustomerStoreTimeSlotResponse(
     val startTime: LocalDateTime,
     @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd HH:mm:ss", timezone = "Asia/Seoul")
     val endTime: LocalDateTime,
+    val hasWaiting: Boolean,
 )
 
 //주점 상세 조회용 DTO (상세 정보)
