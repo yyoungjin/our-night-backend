@@ -12,6 +12,9 @@ import org.springframework.stereotype.Repository
 import java.util.UUID
 
 interface StoreRepository : JpaRepository<Store, UUID>, StoreRepositoryCustom {
+    @EntityGraph(attributePaths = ["timeSlots", "venue"])
+    fun findDetailById(id: UUID): java.util.Optional<Store>
+
     @org.springframework.data.jpa.repository.EntityGraph(attributePaths = ["timeSlots", "venue"])
     fun findByHost(host: User): List<Store>
 

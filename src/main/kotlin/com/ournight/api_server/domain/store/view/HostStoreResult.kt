@@ -9,6 +9,15 @@ data class StoreOnboardingCreateResult(
     val storeId: UUID,
 )
 
+data class VenueInfoResult(
+    val venueId: UUID,
+    val name: String,
+    val address: String,
+    val detailLocation: String?,
+    val latitude: Double,
+    val longitude: Double,
+)
+
 data class StoreDetailResult(
     val storeId: UUID,
     val type: StoreType,
@@ -18,6 +27,7 @@ data class StoreDetailResult(
     val hostContact: String,
     val mainImageUrls: List<String>,
     val venueId: UUID?,
+    val venue: VenueInfoResult?,
 
     val timeSlots: List<StoreTimeSlotResult>,
 

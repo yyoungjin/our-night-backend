@@ -49,6 +49,8 @@ data class StoreMenuResponse(
 	val name: String,
 	val salePrice: BigDecimal,
 	val imageUrl: String?,
+	val description: String? = null,
+	val requiresCooking: Boolean = true,
 	val status: StoreMenuStatus,
 	val badges: List<MenuBadge> = emptyList()
 )
@@ -63,10 +65,12 @@ data class StoreMenuCategoryUpdateRequest(
 	val sequence: Int
 )
 
+data class StoreMenuCategoryMoveAndDeleteRequest(
+	val targetCategoryId: UUID
+)
+
 data class StoreMenuCategoryResponse(
 	val id: UUID,
 	val name: String,
 	val sequence: Int
 )
-
-

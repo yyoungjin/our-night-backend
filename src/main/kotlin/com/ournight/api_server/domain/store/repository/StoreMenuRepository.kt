@@ -15,6 +15,19 @@ interface StoreMenuRepository : JpaRepository<StoreMenu, UUID> {
 	fun findByIdWithStore(@Param("id") id: UUID): StoreMenu?
 
 	@Query("""
+		SELECT DISTINCT m
+		FROM StoreMenu m
+		JOIN FETCH m.category c
+		LEFT JOIN FETCH m.badges b
+		WHERE m.store.id = :storeId
+		  AND m.id = :menuId
+	""")
+	fun findByStoreIdAndIdWithCategoryAndBadges(
+		@Param("storeId") storeId: UUID,
+		@Param("menuId") menuId: UUID,
+	): StoreMenu?
+
+	@Query("""
         SELECT m.id
         FROM StoreMenu m
         WHERE m.store.id = :storeId

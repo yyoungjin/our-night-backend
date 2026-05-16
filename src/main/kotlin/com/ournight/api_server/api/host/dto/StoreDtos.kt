@@ -69,6 +69,7 @@ data class StoreDetailResponse(
 	val hostContact: String,
 	val mainImageUrls: List<String>? = null,
 	val venueId: UUID?,
+	val venue: VenueInfo?,
 
 	val timeSlots: List<StoreTimeSlotResponse>,
 
@@ -98,11 +99,18 @@ data class StoreOpsUpdateRequest(
 
 data class StoreOperatingUpdateRequest(
 	val venueId: UUID? = null,
+	val temporaryVenue: StoreTemporaryVenueRequest? = null,
 	val notice: List<String>? = null,
 	val bankName: String? = null,
 	val accountNumber: String? = null,
 	val entranceFee: BigDecimal? = null,
 	val timeLimit: Int? = null,
+)
+
+data class StoreTemporaryVenueRequest(
+	val latitude: Double,
+	val longitude: Double,
+	val detailLocation: String? = null,
 )
 
 data class StoreTimeSlotsReplaceRequest(
