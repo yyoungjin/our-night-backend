@@ -1,11 +1,13 @@
 package com.ournight.api_server.api.customer.controller
 
 import com.ournight.api_server.api.customer.dto.CustomerStoreDetailResponse
+import com.ournight.api_server.api.customer.dto.CustomerStoreByDateResponse
 import com.ournight.api_server.api.customer.dto.CustomerStoreTimeSlotResponse
 import com.ournight.api_server.api.customer.dto.CustomerStoreMenuCategoryResponse
 import com.ournight.api_server.api.customer.dto.CustomerStoreSummaryResponse
 import com.ournight.api_server.domain.store.application.StoreMenuService
 import com.ournight.api_server.domain.store.application.StoreService
+import org.springframework.format.annotation.DateTimeFormat
 import org.springframework.http.CacheControl
 import java.nio.charset.StandardCharsets
 import java.security.MessageDigest
@@ -13,11 +15,13 @@ import org.springframework.http.HttpHeaders
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
+import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RequestHeader
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
 import org.springframework.transaction.annotation.Transactional
 import java.time.Instant
+import java.time.LocalDate
 import java.util.UUID
 
 @RestController
@@ -47,6 +51,45 @@ class CustomerStoreController(
         }
         return ResponseEntity.ok(response)
     }
+
+    // 날짜 기준 주점 목록 조회 (해당 날짜와 겹치는 슬롯이 있는 활성 스토어)
+    @GetMapping("/by-date")
+    @Transactional(readOnly = true)
+    fun getStoresByDate(
+        @RequestParam
+        @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+        date: LocalDate,
+    ): ResponseEntity<List<CustomerStoreByDateResponse>> {
+        val stores = storeService.getActiveStoresByDate(date)
+
+        val response = stores.map { store ->
+            val venue = store.venue ?: error("venue must not be null")
+            val university = venue.university
+            val slots = store.timeSlots
+                .sortedBy { it.startTime }
+                .map { slot ->
+                    CustomerStoreTimeSlotResponse(
+                        slotId = slot.id ?: error("slot id is null"),
+                        startTime = slot.startTime,
+                        endTime = slot.endTime,
+                    )
+                }
+
+            CustomerStoreByDateResponse(
+                id = store.id ?: error("store id is null"),
+                name = store.name,
+                imageUrl = store.mainImageUrls.firstOrNull(),
+                type = store.type.name,
+                address = venue.address,
+                universityId = university?.id,
+                universityName = university?.name,
+                timeSlots = slots,
+            )
+        }
+
+        return ResponseEntity.ok(response)
+    }
+
     // 2. 주점 상세 조회 (입장 전 확인용 - 상세 정보)
     @GetMapping("/{storeId}")
     fun getStoreDetail(

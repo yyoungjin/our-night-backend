@@ -2,13 +2,17 @@ package com.ournight.api_server.domain.store.dao
 
 import com.ournight.api_server.domain.store.domain.QStore
 import com.ournight.api_server.domain.store.domain.Store
+import com.ournight.api_server.domain.store.model.QStoreTimeSlot
 import com.ournight.api_server.domain.user.model.User
+import com.ournight.api_server.domain.university.model.QUniversity
+import com.ournight.api_server.domain.venue.model.QVenue
 import com.querydsl.jpa.impl.JPAQueryFactory
 import org.springframework.data.jpa.repository.EntityGraph
 import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Query
 import org.springframework.data.repository.query.Param
 import org.springframework.stereotype.Repository
+import java.time.LocalDateTime
 import java.util.UUID
 
 interface StoreRepository : JpaRepository<Store, UUID>, StoreRepositoryCustom {
@@ -28,6 +32,7 @@ interface StoreRepository : JpaRepository<Store, UUID>, StoreRepositoryCustom {
 interface StoreRepositoryCustom {
 	fun findActiveStores(): List<Store>
 	fun findByNameContaining(name: String): List<Store>
+    fun findActiveStoresByDate(dayStart: LocalDateTime, dayEnd: LocalDateTime): List<Store>
 }
 
 @Repository
@@ -50,5 +55,39 @@ class StoreRepositoryImpl(
 			.where(store.name.containsIgnoreCase(name))
 			.fetch()
 	}
-}
 
+    override fun findActiveStoresByDate(dayStart: LocalDateTime, dayEnd: LocalDateTime): List<Store> {
+        val store = QStore.store
+        val slot = QStoreTimeSlot.storeTimeSlot
+        val venue = QVenue.venue
+        val university = QUniversity.university
+
+        val storeIds = queryFactory
+            .select(store.id)
+            .from(store)
+            .join(store.venue, venue)
+            .join(store.timeSlots, slot)
+            .where(
+                store.isActive.isTrue,
+                venue.address.isNotEmpty,
+                slot.startTime.lt(dayEnd),
+                slot.endTime.gt(dayStart),
+            )
+            .distinct()
+            .fetch()
+            .filterNotNull()
+
+        if (storeIds.isEmpty()) {
+            return emptyList()
+        }
+
+        return queryFactory
+            .selectFrom(store)
+            .distinct()
+            .join(store.venue, venue).fetchJoin()
+            .leftJoin(venue.university, university).fetchJoin()
+            .leftJoin(store.timeSlots, slot).fetchJoin()
+            .where(store.id.`in`(storeIds))
+            .fetch()
+    }
+}

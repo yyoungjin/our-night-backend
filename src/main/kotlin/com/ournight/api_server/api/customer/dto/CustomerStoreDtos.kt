@@ -16,6 +16,17 @@ data class CustomerStoreSummaryResponse(
     val longitude: Double?   
 )
 
+data class CustomerStoreByDateResponse(
+    val id: UUID,
+    val name: String,
+    val imageUrl: String?,
+    val type: String,
+    val address: String,
+    val universityId: UUID?,
+    val universityName: String?,
+    val timeSlots: List<CustomerStoreTimeSlotResponse>,
+)
+
 data class CustomerStoreTimeSlotResponse(
     val slotId: UUID,
     @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd HH:mm:ss", timezone = "Asia/Seoul")

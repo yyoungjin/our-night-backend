@@ -37,6 +37,7 @@ import com.ournight.api_server.global.error.ErrorCode
 import com.ournight.api_server.global.error.exception.BusinessException
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
+import java.time.LocalDate
 import java.util.UUID
 import kotlin.collections.isNotEmpty
 
@@ -302,6 +303,21 @@ class StoreService(
 			.onEach { it.initializeListViewFields() }
 	}
 
+    fun getActiveStoresByDate(date: LocalDate): List<Store> {
+        val dayStart = date.atStartOfDay()
+        val dayEnd = date.plusDays(1).atStartOfDay()
+
+        return storeRepository.findActiveStoresByDate(dayStart, dayEnd)
+            .filter { store ->
+                val hasAddress = !store.venue?.address.isNullOrBlank()
+                val overlaps = store.timeSlots.any { slot ->
+                    slot.startTime.isBefore(dayEnd) && slot.endTime.isAfter(dayStart)
+                }
+                store.isActive && hasAddress && overlaps
+            }
+            .onEach { it.initializeDateListViewFields() }
+    }
+
 	fun getStoreById(storeId: UUID): Store? {
 		val store = storeRepository.findById(storeId).orElse(null) ?: return null
 		store.initializeDetailViewFields()
@@ -327,6 +343,18 @@ class StoreService(
 		notices.toList()
 		timeSlots.toList()
 	}
+
+    private fun Store.initializeDateListViewFields() {
+        venue?.let { v ->
+            v.address
+            v.university?.let { u ->
+                u.id
+                u.name
+            }
+        }
+        mainImageUrls.toList()
+        timeSlots.toList()
+    }
 
 	@Transactional
 	fun hardDeleteStore(storeId: UUID) {
