@@ -1,0 +1,135 @@
+package com.ournight.api_server.api.customer.controller
+
+import com.ournight.api_server.domain.store.application.StoreMenuService
+import com.ournight.api_server.domain.store.application.StoreService
+import com.ournight.api_server.domain.store.domain.Store
+import com.ournight.api_server.domain.store.domain.StoreType
+import com.ournight.api_server.domain.store.model.StoreTimeSlot
+import com.ournight.api_server.domain.university.model.University
+import com.ournight.api_server.domain.user.model.User
+import com.ournight.api_server.domain.venue.model.Venue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.mockito.Mockito
+import org.springframework.test.web.servlet.MockMvc
+import org.springframework.test.web.servlet.setup.MockMvcBuilders
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
+import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
+import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.util.UUID
+
+class CustomerStoreControllerByDateTest {
+
+    private lateinit var mockMvc: MockMvc
+    private lateinit var storeService: StoreService
+    private lateinit var storeMenuService: StoreMenuService
+
+    @BeforeEach
+    fun setUp() {
+        storeService = Mockito.mock(StoreService::class.java)
+        storeMenuService = Mockito.mock(StoreMenuService::class.java)
+        val controller = CustomerStoreController(storeService, storeMenuService)
+        mockMvc = MockMvcBuilders.standaloneSetup(controller).build()
+    }
+
+    @Test
+    fun `date 파라미터가 유효하면 응답 필드를 내려준다`() {
+        val storeId = UUID.randomUUID()
+        val slotId1 = UUID.randomUUID()
+        val slotId2 = UUID.randomUUID()
+        val universityId = UUID.randomUUID()
+
+        val store = createStore(
+            storeId = storeId,
+            universityId = universityId,
+            slot1Id = slotId1,
+            slot2Id = slotId2,
+        )
+
+        Mockito.`when`(storeService.getActiveStoresByDate(LocalDate.of(2026, 5, 17)))
+            .thenReturn(listOf(store))
+
+        mockMvc.perform(
+            get("/api/customer/stores/by-date")
+                .param("date", "2026-05-17")
+        )
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$[0].id").value(storeId.toString()))
+            .andExpect(jsonPath("$[0].name").value("테스트 주점"))
+            .andExpect(jsonPath("$[0].imageUrl").value("https://example.com/main.jpg"))
+            .andExpect(jsonPath("$[0].type").value("FESTIVAL"))
+            .andExpect(jsonPath("$[0].address").value("서울시 동대문구"))
+            .andExpect(jsonPath("$[0].universityId").value(universityId.toString()))
+            .andExpect(jsonPath("$[0].universityName").value("테스트대학교"))
+            .andExpect(jsonPath("$[0].timeSlots.length()").value(2))
+            .andExpect(jsonPath("$[0].timeSlots[0].slotId").value(slotId2.toString()))
+            .andExpect(jsonPath("$[0].timeSlots[1].slotId").value(slotId1.toString()))
+    }
+
+    @Test
+    fun `date 파라미터 포맷이 잘못되면 400을 반환한다`() {
+        mockMvc.perform(
+            get("/api/customer/stores/by-date")
+                .param("date", "2026/05/17")
+        )
+            .andExpect(status().isBadRequest)
+    }
+
+    private fun createStore(
+        storeId: UUID,
+        universityId: UUID,
+        slot1Id: UUID,
+        slot2Id: UUID,
+    ): Store {
+        val host = User(
+            id = UUID.randomUUID(),
+            kakaoId = 1L,
+            nickname = "host",
+        )
+        val university = University(
+            id = universityId,
+            name = "테스트대학교",
+            latitude = 37.0,
+            longitude = 127.0,
+        )
+        val venue = Venue(
+            id = UUID.randomUUID(),
+            latitude = 37.1,
+            longitude = 127.1,
+            address = "서울시 동대문구",
+            name = "테스트 장소",
+            isPartner = false,
+            university = university,
+        )
+
+        val store = Store(
+            id = storeId,
+            name = "테스트 주점",
+            description = "설명",
+            hostContact = "010-0000-0000",
+            type = StoreType.FESTIVAL,
+            host = host,
+            venue = venue,
+            isActive = true,
+            mainImageUrls = mutableListOf("https://example.com/main.jpg"),
+        )
+
+        // 정렬 검증을 위해 일부러 역순으로 주입
+        store.timeSlots += StoreTimeSlot(
+            id = slot1Id,
+            store = store,
+            startTime = LocalDateTime.of(2026, 5, 17, 20, 0, 0),
+            endTime = LocalDateTime.of(2026, 5, 17, 22, 0, 0),
+        )
+        store.timeSlots += StoreTimeSlot(
+            id = slot2Id,
+            store = store,
+            startTime = LocalDateTime.of(2026, 5, 17, 18, 0, 0),
+            endTime = LocalDateTime.of(2026, 5, 17, 19, 0, 0),
+        )
+
+        return store
+    }
+}

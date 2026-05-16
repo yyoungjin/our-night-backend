@@ -1,0 +1,185 @@
+package com.ournight.api_server.domain.store.application
+
+import com.ournight.api_server.domain.call.repository.CallOptionRepository
+import com.ournight.api_server.domain.call.repository.CallRequestRepository
+import com.ournight.api_server.domain.order.repository.IssueRepository
+import com.ournight.api_server.domain.order.repository.MenuSalesSummaryRepository
+import com.ournight.api_server.domain.order.repository.OrderItemChangeRepository
+import com.ournight.api_server.domain.order.repository.OrderItemRepository
+import com.ournight.api_server.domain.order.repository.OrderRepository
+import com.ournight.api_server.domain.order.repository.StoreSalesSummaryRepository
+import com.ournight.api_server.domain.pass.repository.PassKeyRepository
+import com.ournight.api_server.domain.pass.repository.PassRepository
+import com.ournight.api_server.domain.session.repository.SessionParticipantRepository
+import com.ournight.api_server.domain.session.repository.TableSessionRepository
+import com.ournight.api_server.domain.store.dao.StoreMenuRepository
+import com.ournight.api_server.domain.store.dao.StoreRepository
+import com.ournight.api_server.domain.store.dao.StoreTableRepository
+import com.ournight.api_server.domain.store.domain.Store
+import com.ournight.api_server.domain.store.domain.StoreType
+import com.ournight.api_server.domain.store.model.StoreTimeSlot
+import com.ournight.api_server.domain.store.repository.StoreMenuCategoryRepository
+import com.ournight.api_server.domain.store.repository.StoreTableZoneRepository
+import com.ournight.api_server.domain.university.model.University
+import com.ournight.api_server.domain.user.model.User
+import com.ournight.api_server.domain.venue.model.Venue
+import com.ournight.api_server.domain.venue.service.VenueService
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.mockito.Mockito
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.util.UUID
+
+class StoreServiceByDateTest {
+    private lateinit var storeRepository: StoreRepository
+    private lateinit var storeService: StoreService
+
+    @BeforeEach
+    fun setUp() {
+        storeRepository = Mockito.mock(StoreRepository::class.java)
+
+        storeService = StoreService(
+            storeRepository = storeRepository,
+            storeMenuCategoryRepository = Mockito.mock(StoreMenuCategoryRepository::class.java),
+            venueService = Mockito.mock(VenueService::class.java),
+            passRepository = Mockito.mock(PassRepository::class.java),
+            passKeyRepository = Mockito.mock(PassKeyRepository::class.java),
+            callOptionRepository = Mockito.mock(CallOptionRepository::class.java),
+            callRequestRepository = Mockito.mock(CallRequestRepository::class.java),
+            sessionParticipantRepository = Mockito.mock(SessionParticipantRepository::class.java),
+            tableSessionRepository = Mockito.mock(TableSessionRepository::class.java),
+            orderRepository = Mockito.mock(OrderRepository::class.java),
+            orderItemRepository = Mockito.mock(OrderItemRepository::class.java),
+            orderItemChangeRepository = Mockito.mock(OrderItemChangeRepository::class.java),
+            issueRepository = Mockito.mock(IssueRepository::class.java),
+            storeSalesSummaryRepository = Mockito.mock(StoreSalesSummaryRepository::class.java),
+            menuSalesSummaryRepository = Mockito.mock(MenuSalesSummaryRepository::class.java),
+            storeMenuRepository = Mockito.mock(StoreMenuRepository::class.java),
+            storeTableRepository = Mockito.mock(StoreTableRepository::class.java),
+            storeTableZoneRepository = Mockito.mock(StoreTableZoneRepository::class.java),
+        )
+    }
+
+    @Test
+    fun `요청 날짜와 겹치는 슬롯이 있는 활성 스토어만 반환한다`() {
+        val targetDate = LocalDate.of(2026, 5, 17)
+        val dayStart = targetDate.atStartOfDay()
+        val dayEnd = targetDate.plusDays(1).atStartOfDay()
+
+        val activeOverlapping = createStore(
+            isActive = true,
+            address = "서울시 동대문구",
+            slots = listOf(
+                dayStart.plusHours(10) to dayStart.plusHours(12),
+            )
+        )
+        val activeNonOverlapping = createStore(
+            isActive = true,
+            address = "서울시 성북구",
+            slots = listOf(
+                dayStart.minusDays(1).plusHours(10) to dayStart.minusDays(1).plusHours(12),
+            )
+        )
+        val inactiveOverlapping = createStore(
+            isActive = false,
+            address = "서울시 관악구",
+            slots = listOf(
+                dayStart.plusHours(15) to dayStart.plusHours(16),
+            )
+        )
+        val addressMissingOverlapping = createStore(
+            isActive = true,
+            address = "",
+            slots = listOf(
+                dayStart.plusHours(18) to dayStart.plusHours(19),
+            )
+        )
+
+        Mockito.`when`(storeRepository.findActiveStoresByDate(dayStart, dayEnd))
+            .thenReturn(
+                listOf(
+                    activeOverlapping,
+                    activeNonOverlapping,
+                    inactiveOverlapping,
+                    addressMissingOverlapping,
+                )
+            )
+
+        val result = storeService.getActiveStoresByDate(targetDate)
+
+        assertThat(result).containsExactly(activeOverlapping)
+    }
+
+    @Test
+    fun `자정을 넘기는 슬롯은 다음날 조회에도 포함된다`() {
+        val targetDate = LocalDate.of(2026, 5, 17)
+        val dayStart = targetDate.atStartOfDay()
+        val dayEnd = targetDate.plusDays(1).atStartOfDay()
+
+        val overnightStore = createStore(
+            isActive = true,
+            address = "서울시 마포구",
+            slots = listOf(
+                dayStart.minusHours(2) to dayStart.plusHours(2),
+            )
+        )
+
+        Mockito.`when`(storeRepository.findActiveStoresByDate(dayStart, dayEnd))
+            .thenReturn(listOf(overnightStore))
+
+        val result = storeService.getActiveStoresByDate(targetDate)
+
+        assertThat(result).containsExactly(overnightStore)
+    }
+
+    private fun createStore(
+        isActive: Boolean,
+        address: String,
+        slots: List<Pair<LocalDateTime, LocalDateTime>>,
+    ): Store {
+        val host = User(
+            id = UUID.randomUUID(),
+            kakaoId = 1L,
+            nickname = "host",
+        )
+        val university = University(
+            id = UUID.randomUUID(),
+            name = "테스트대학교",
+            latitude = 37.0,
+            longitude = 127.0,
+        )
+        val venue = Venue(
+            id = UUID.randomUUID(),
+            latitude = 37.1,
+            longitude = 127.1,
+            address = address,
+            name = "테스트 장소",
+            isPartner = false,
+            university = university,
+        )
+        val store = Store(
+            id = UUID.randomUUID(),
+            name = "테스트 주점",
+            description = "desc",
+            hostContact = "010-0000-0000",
+            type = StoreType.FESTIVAL,
+            host = host,
+            venue = venue,
+            isActive = isActive,
+            mainImageUrls = mutableListOf("https://example.com/main.jpg"),
+        )
+
+        slots.forEach { (start, end) ->
+            store.timeSlots += StoreTimeSlot(
+                id = UUID.randomUUID(),
+                store = store,
+                startTime = start,
+                endTime = end,
+            )
+        }
+
+        return store
+    }
+}
