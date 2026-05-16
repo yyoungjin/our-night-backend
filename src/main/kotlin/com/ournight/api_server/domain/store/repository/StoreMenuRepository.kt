@@ -4,10 +4,12 @@ import com.ournight.api_server.domain.store.domain.StoreMenuStatus
 import com.ournight.api_server.domain.store.domain.StoreMenu
 import org.springframework.data.repository.query.Param
 import org.springframework.data.jpa.repository.JpaRepository
+import org.springframework.data.jpa.repository.Lock
 import org.springframework.data.jpa.repository.Query
 import org.springframework.stereotype.Repository
 import java.util.UUID
 import java.time.Instant
+import jakarta.persistence.LockModeType
 
 @Repository
 interface StoreMenuRepository : JpaRepository<StoreMenu, UUID> {
@@ -41,6 +43,30 @@ interface StoreMenuRepository : JpaRepository<StoreMenu, UUID> {
 		  and sm.id in :menuIds
 	""")
 	fun findAllByStoreIdAndIds(storeId: UUID, menuIds: List<UUID>): List<StoreMenu>
+
+	@Lock(LockModeType.PESSIMISTIC_WRITE)
+	@Query("""
+		select sm
+		from StoreMenu sm
+		where sm.store.id = :storeId
+		  and sm.id in :menuIds
+	""")
+	fun findAllByStoreIdAndIdsForUpdate(
+		@Param("storeId") storeId: UUID,
+		@Param("menuIds") menuIds: List<UUID>
+	): List<StoreMenu>
+
+	@Lock(LockModeType.PESSIMISTIC_WRITE)
+	@Query("""
+		select sm
+		from StoreMenu sm
+		where sm.store.id = :storeId
+		  and sm.id = :menuId
+	""")
+	fun findByStoreIdAndIdForUpdate(
+		@Param("storeId") storeId: UUID,
+		@Param("menuId") menuId: UUID
+	): StoreMenu?
 
 	fun findAllByStoreId(storeId: UUID): List<StoreMenu>
 
