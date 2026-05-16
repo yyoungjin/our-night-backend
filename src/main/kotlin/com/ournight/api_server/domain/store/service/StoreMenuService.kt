@@ -233,6 +233,7 @@ class StoreMenuService(
 								categoryId = category.id,
 								name = menu.name,
 								salePrice = menu.salePrice,
+								imageUrl = menu.imageUrl,
 								isSoldOut = menu.status == StoreMenuStatus.NOT_AVAILABLE
 							)
 						}
