@@ -1,6 +1,5 @@
 package com.ournight.api_server.domain.session.service
 
-import com.ournight.api_server.domain.session.model.SessionStatus
 import com.ournight.api_server.domain.session.model.TableSession
 import org.springframework.stereotype.Component
 import java.time.Clock
@@ -22,8 +21,6 @@ class SessionTimeResolver(
         session: TableSession,
         now: LocalDateTime = LocalDateTime.now(clock),
     ): SessionTimeSnapshot {
-
-
         val defaultExpiresAt = session.startedAt.plusMinutes(session.table.store.timeLimit.toLong())
         val participantExpiresAt = session.participants
             .mapNotNull { it.pass.expiresAt }
@@ -37,7 +34,7 @@ class SessionTimeResolver(
             enteredAt = session.startedAt,
             expiresAt = expiresAt,
             remainingMinutes = Duration.between(now, expiresAt).toMinutes().coerceAtLeast(0),
-            timeOver = session.status == SessionStatus.TIME_OVER || !expiresAt.isAfter(now),
+            timeOver = !session.timeSlot.endTime.isAfter(now),
         )
     }
 }

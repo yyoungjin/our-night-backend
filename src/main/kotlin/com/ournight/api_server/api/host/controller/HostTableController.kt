@@ -64,11 +64,16 @@ class HostTableController(
     @CheckStoreOwner
     fun getStoreTables(
         @LoginUser user: User,
-        @PathVariable storeId: UUID
+        @PathVariable storeId: UUID,
+        @RequestParam(required = false) ids: List<UUID>?,
     ): ResponseEntity<List<HostStoreTableResponse>> {
         val watermark = posStreamWatermarkService.currentWatermark(storeId)
-        val response = storeTableService.getStoreTables(storeId)
-            .map(HostStoreTableMapper::toResponse)
+        val response = if (ids.isNullOrEmpty()) {
+            storeTableService.getStoreTables(storeId)
+                .map(HostStoreTableMapper::toResponse)
+        } else {
+            storeTableService.getStoreTablesByIds(storeId, ids)
+        }
 
         return posStreamWatermarkService.okWithWatermark(watermark, response)
     }

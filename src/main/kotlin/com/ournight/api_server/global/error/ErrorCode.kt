@@ -59,6 +59,7 @@ enum class ErrorCode(
 	TABLE_CLEAR_NOT_ALLOWED_WITH_OPEN_ORDERS(HttpStatus.CONFLICT, "SESSION_008", "아직 진행 중인 주문이 있어요. 주문을 완료하거나 취소한 뒤 정리해주세요."),
 	SESSION_NOT_FOUND(HttpStatus.NOT_FOUND, "SESSION_009", "정의되지 않은 세션입니다. 없는."),
 	SESSION_CHANGED(HttpStatus.CONFLICT, "SESSION_010", "테이블의 현재 이용 세션이 변경되었습니다."),
+	SESSION_REQUIRES_CLEAR(HttpStatus.CONFLICT, "SESSION_011", "이전 이용 세션이 남아 있어요. 홀에서 테이블을 정리한 뒤 다시 시도해주세요."),
 
 	// 메뉴
 	CATEGORY_NOT_FOUND(HttpStatus.NOT_FOUND, "MENU_001", "존재하지 않는 카테고리입니다."),

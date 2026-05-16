@@ -2,6 +2,7 @@ package com.ournight.api_server.api.host.controller
 
 import com.ournight.api_server.api.customer.dto.CustomerStoreMenuCategoryResponse
 import com.ournight.api_server.api.host.dto.StoreMenuCategoryCreateRequest
+import com.ournight.api_server.api.host.dto.StoreMenuCategoryMoveAndDeleteRequest
 import com.ournight.api_server.api.host.dto.StoreMenuCategoryResponse
 import com.ournight.api_server.api.host.dto.StoreMenuCategoryUpdateRequest
 import com.ournight.api_server.domain.store.application.StoreMenuService
@@ -59,6 +60,17 @@ class HostMenuController(
         @PathVariable categoryId: UUID
     ): ResponseEntity<Void> {
         storeMenuService.deleteCategory(storeId, categoryId)
+        return ResponseEntity.noContent().build()
+    }
+
+    @PostMapping("/menu-categories/{categoryId}/move-and-delete")
+    fun moveMenusAndDeleteCategory(
+        @LoginUser user: User,
+        @PathVariable storeId: UUID,
+        @PathVariable categoryId: UUID,
+        @RequestBody request: StoreMenuCategoryMoveAndDeleteRequest
+    ): ResponseEntity<Void> {
+        storeMenuService.moveMenusAndDeleteCategory(storeId, categoryId, request.targetCategoryId)
         return ResponseEntity.noContent().build()
     }
 
@@ -144,7 +156,7 @@ class HostMenuController(
         @PathVariable storeId: UUID,
         @PathVariable menuId: UUID
     ): ResponseEntity<StoreMenuResponse> {
-        val menu = storeMenuService.getMenuById(menuId)
+        val menu = storeMenuService.getMenuByStoreIdAndId(storeId, menuId)
             ?: return ResponseEntity.notFound().build()
 
         return ResponseEntity.ok(
@@ -154,6 +166,8 @@ class HostMenuController(
                 name = menu.name,
                 salePrice = menu.salePrice,
                 imageUrl = menu.imageUrl,
+                description = menu.description,
+                requiresCooking = menu.requiresCooking,
                 status = menu.status,
                 badges = menu.badges.toList()
             )

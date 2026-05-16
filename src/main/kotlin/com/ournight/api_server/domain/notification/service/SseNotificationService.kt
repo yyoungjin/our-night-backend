@@ -34,6 +34,25 @@ class SseNotificationService(
     private fun channelKey(storeId: String): String = storeId
     private fun streamKey(storeId: String): String = PosStreamKey.store(storeId)
     private data class SseMsg(val name: String, val data: String, val id: String)
+    private val knownEventNames = setOf(
+        "RELOAD_REQUIRED",
+        "HALL_PAYMENT",
+        "HALL_PAYMENT_RESOLVED",
+        "HALL_PAYMENT_CANCELED",
+        "HALL_SERVE",
+        "HALL_SERVE_RESOLVED",
+        "CUSTOMER_CALL",
+        "CUSTOMER_CALL_RESOLVED",
+        "KITCHEN_COOK",
+        "KITCHEN_COOK_RESOLVED",
+        "HALL_ORDER_ITEM_DECREASED",
+        "KITCHEN_ORDER_ITEM_DECREASED",
+        "HALL_ORDER_ITEM_CANCELED",
+        "KITCHEN_ORDER_ITEM_CANCELED",
+        "TABLE_SUMMARY_CHANGED",
+        "ORDERS_REASSIGNED_TO_SESSION",
+        "KITCHEN_MENU_CHANGED",
+    )
 
     private val emitters = ConcurrentHashMap<String, CopyOnWriteArrayList<SseEmitter>>()
     private val subscriptions = ConcurrentHashMap<String, Subscription>()
@@ -105,6 +124,11 @@ class SseNotificationService(
                     val type = message.value["type"] ?: "UNKNOWN"
                     val payload = message.value["payload"] ?: "{}"
                     val id = message.id.toString()
+                    if (type !in knownEventNames) {
+                        logger.warn("Unknown SSE event type: type={} id={} streamKey={}", type, id, streamKey)
+                        enqueue(chanKey, SseMsg("RELOAD_REQUIRED", "{}", id))
+                        return@StreamListener
+                    }
 
                     enqueue(chanKey, SseMsg(type, payload, id))
                 } catch (e: Exception) {
@@ -288,10 +312,16 @@ class SseNotificationService(
                     return
                 }
                 val data = record.value
+                val type = data["type"] ?: "UNKNOWN"
+                if (type !in knownEventNames) {
+                    enqueueReplay(emitter, SseMsg("RELOAD_REQUIRED", "{}", record.id.toString()))
+                    return
+                }
+
                 enqueueReplay(
                     emitter,
                     SseMsg(
-                        data["type"] ?: "UNKNOWN",
+                        type,
                         data["payload"] ?: "{}",
                         record.id.toString()
                     )

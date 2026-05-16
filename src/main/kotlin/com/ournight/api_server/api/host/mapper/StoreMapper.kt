@@ -40,6 +40,7 @@ object HostStoreMapper {
     fun toCommand(dto: StoreOperatingUpdateRequest): StoreOperatingUpdateCommand =
         StoreOperatingUpdateCommand(
             venueId = dto.venueId,
+            temporaryVenue = dto.temporaryVenue,
             notice = dto.notice,
             bankName = dto.bankName,
             accountNumber = dto.accountNumber,
@@ -59,6 +60,16 @@ object HostStoreMapper {
             hostContact = result.hostContact,
             mainImageUrls = result.mainImageUrls,
             venueId = result.venueId,
+            venue = result.venue?.let {
+                VenueInfo(
+                    venueId = it.venueId,
+                    name = it.name,
+                    address = it.address,
+                    detailLocation = it.detailLocation,
+                    latitude = it.latitude,
+                    longitude = it.longitude,
+                )
+            },
             timeSlots = result.timeSlots.map {
                 StoreTimeSlotResponse(
                     slotId = it.slotId,

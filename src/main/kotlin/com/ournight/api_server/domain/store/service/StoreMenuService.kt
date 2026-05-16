@@ -160,6 +160,11 @@ class StoreMenuService(
 		return storeMenuRepository.findByIdOrNull(menuId)
 	}
 
+	// 호스트 메뉴 수정용 단건 조회
+	fun getMenuByStoreIdAndId(storeId: UUID, menuId: UUID): StoreMenu? {
+		return storeMenuRepository.findByStoreIdAndIdWithCategoryAndBadges(storeId, menuId)
+	}
+
 	@Transactional
 	fun createCategory(storeId: UUID, req: StoreMenuCategoryCreateRequest): StoreMenuCategory {
 		val store = storeRepository.findByIdOrNull(storeId)
@@ -204,6 +209,34 @@ class StoreMenuService(
 
 	storeMenuCategoryRepository.delete(c)
 	eventPublisher.publishEvent(PosReloadRequiredEvent(storeId))
+	}
+
+	@Transactional
+	fun moveMenusAndDeleteCategory(storeId: UUID, categoryId: UUID, targetCategoryId: UUID) {
+		if (categoryId == targetCategoryId) {
+			throw BusinessException(ErrorCode.CATEGORY_STORE_MISMATCH)
+		}
+
+		val source = storeMenuCategoryRepository.findByIdOrNull(categoryId)
+			?: throw BusinessException(ErrorCode.CATEGORY_NOT_FOUND)
+		val target = storeMenuCategoryRepository.findByIdOrNull(targetCategoryId)
+			?: throw BusinessException(ErrorCode.CATEGORY_NOT_FOUND)
+
+		if (source.store.id != storeId || target.store.id != storeId) {
+			throw BusinessException(ErrorCode.CATEGORY_STORE_MISMATCH)
+		}
+
+		val targetMenus = storeMenuRepository.findMenusByCategoryAndStore(targetCategoryId, storeId)
+		val movedMenus = storeMenuRepository.findMenusByCategoryAndStore(categoryId, storeId)
+		val baseSequence = targetMenus.maxOfOrNull { it.sequence } ?: 0
+
+		movedMenus.forEachIndexed { index, menu ->
+			menu.category = target
+			menu.sequence = baseSequence + index + 1
+		}
+		storeMenuRepository.saveAll(movedMenus)
+		storeMenuCategoryRepository.delete(source)
+		eventPublisher.publishEvent(PosReloadRequiredEvent(storeId))
 	}
 
 	@Transactional(readOnly = true)

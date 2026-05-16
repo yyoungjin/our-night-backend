@@ -54,7 +54,7 @@ class CustomerCartController(
         @PathVariable("tableId") tableId: UUID,
         @RequestBody request: CartItemDeltaRequest
     ): ResponseEntity<CartMetaResponse> {
-        sessionService.ensureParticipant(tableId, user.id!!)
+        sessionService.requireOrderableParticipant(tableId, user.id!!)
         val updatedMeta = cartServiceImpl.addDelta(tableId, request.menuId, request.delta).toResponse()
         return ResponseEntity.ok(updatedMeta)
     }
@@ -65,7 +65,7 @@ class CustomerCartController(
         @PathVariable("tableId") tableId: UUID,
         @RequestBody request: CartCommitRequest
     ): ResponseEntity<CartCommitResponse> {
-        sessionService.ensureParticipant(tableId, user.id!!)
+        sessionService.requireOrderableParticipant(tableId, user.id!!)
         val orderId = cartServiceImpl.commitCart(
             tableId = tableId,
             commitId = request.commitId,

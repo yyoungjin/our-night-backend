@@ -27,6 +27,8 @@ interface StoreTableRepository : JpaRepository<StoreTable, UUID> {
 
 	fun findByStoreIdOrderByTableNumberAsc(storeId: UUID): List<StoreTable>
 
+	fun findByStoreIdAndIdInOrderByTableNumberAsc(storeId: UUID, ids: Collection<UUID>): List<StoreTable>
+
 	fun findByStoreIdAndZoneIdOrderByTableNumberAsc(storeId: UUID, zoneId: UUID): List<StoreTable>
 
 	fun findByQrLinkIn(qrLinks: List<String>): List<StoreTable>

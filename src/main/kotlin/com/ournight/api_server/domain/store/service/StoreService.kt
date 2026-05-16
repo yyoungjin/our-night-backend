@@ -19,6 +19,7 @@ import com.ournight.api_server.domain.store.repository.StoreMenuCategoryReposito
 import com.ournight.api_server.domain.store.repository.StoreTableZoneRepository
 import com.ournight.api_server.domain.store.view.StoreBasicUpdateCommand
 import com.ournight.api_server.domain.store.view.StoreDetailResult
+import com.ournight.api_server.domain.store.view.VenueInfoResult
 import com.ournight.api_server.domain.store.view.StoreOnboardingCreateCommand
 import com.ournight.api_server.domain.store.view.StoreOnboardingCreateResult
 import com.ournight.api_server.domain.store.view.StoreOperatingUpdateCommand
@@ -30,8 +31,8 @@ import com.ournight.api_server.domain.pass.repository.PassRepository
 import com.ournight.api_server.domain.session.repository.SessionParticipantRepository
 import com.ournight.api_server.domain.session.repository.TableSessionRepository
 import com.ournight.api_server.domain.user.model.User
-import com.ournight.api_server.domain.venue.model.Venue
 import com.ournight.api_server.domain.venue.service.VenueService
+import com.ournight.api_server.api.host.dto.VenueCreateRequest
 import com.ournight.api_server.global.error.ErrorCode
 import com.ournight.api_server.global.error.exception.BusinessException
 import org.springframework.stereotype.Service
@@ -106,7 +107,7 @@ class StoreService(
 	}
 
 	fun getStoreDetail(user: User, storeId: UUID): StoreDetailResult {
-		val store = storeRepository.findById(storeId).orElseThrow {
+		val store = storeRepository.findDetailById(storeId).orElseThrow {
 			BusinessException(ErrorCode.STORE_NOT_FOUND)
 		}
 
@@ -118,6 +119,16 @@ class StoreService(
 			hostContact = store.hostContact,
 			mainImageUrls = store.mainImageUrls.toList(),
 			venueId = store.venue?.id,
+			venue = store.venue?.let { venue ->
+				VenueInfoResult(
+					venueId = venue.id!!,
+					name = venue.name,
+					address = venue.address,
+					detailLocation = venue.detailLocation,
+					latitude = venue.latitude,
+					longitude = venue.longitude,
+				)
+			},
 			timeSlots = store.timeSlots
 				.sortedBy { it.startTime }
 				.map {
@@ -192,6 +203,18 @@ class StoreService(
 			BusinessException(ErrorCode.STORE_NOT_FOUND)
 		}
 
+		command.temporaryVenue?.let { temporaryVenue ->
+			store.venue = venueService.createTemporaryVenue(
+				VenueCreateRequest(
+				name = store.name,
+				address = temporaryVenue.detailLocation ?: "",
+				latitude = temporaryVenue.latitude,
+				longitude = temporaryVenue.longitude,
+				detailLocation = temporaryVenue.detailLocation,
+				isPartner = false,
+				)
+			)
+		}
 		command.venueId?.let { store.venue = venueService.getVenue(it) }
 		command.notice?.let { store.notices = it.toMutableList() }
 		command.bankName?.let { store.bankName = it }

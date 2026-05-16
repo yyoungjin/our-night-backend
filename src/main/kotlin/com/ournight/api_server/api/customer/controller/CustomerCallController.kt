@@ -3,6 +3,8 @@ package com.ournight.api_server.api.customer.controller
 import com.ournight.api_server.api.customer.dto.CustomerCallCreateRequest
 import com.ournight.api_server.api.customer.dto.CustomerCallOptionResponse
 import com.ournight.api_server.domain.call.service.CallService
+import com.ournight.api_server.domain.user.model.User
+import com.ournight.api_server.global.annotation.LoginUser
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.GetMapping
@@ -30,9 +32,10 @@ class CustomerCallController(
     // 고객이 특정 옵션으로 호출 수행
     @PostMapping
     fun makeCall(
+        @LoginUser user: User,
         @RequestBody request: CustomerCallCreateRequest
     ): ResponseEntity<Unit> {
-        callService.makeCall(request)
+        callService.makeCall(user.id!!, request)
         return ResponseEntity.status(HttpStatus.CREATED).build()
     }
 }

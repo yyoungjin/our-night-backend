@@ -55,7 +55,7 @@ class SessionTimeResolverTest {
     }
 
     @Test
-    fun `active session is dynamically treated as time over after resolved expiration`() {
+    fun `remaining minutes can be zero before time slot ends`() {
         val session = fixtureSession(
             startedAt = now.minusMinutes(130),
             sessionExpiresAt = now.minusMinutes(1),
@@ -65,6 +65,20 @@ class SessionTimeResolverTest {
         val snapshot = resolver.resolve(session, now)
 
         assertThat(snapshot.remainingMinutes).isZero()
+        assertThat(snapshot.timeOver).isFalse()
+    }
+
+    @Test
+    fun `active session is dynamically treated as time over after time slot ends`() {
+        val session = fixtureSession(
+            startedAt = now.minusMinutes(130),
+            sessionExpiresAt = now.plusMinutes(30),
+            status = SessionStatus.ACTIVE,
+            slotEndTime = now.minusMinutes(1),
+        )
+
+        val snapshot = resolver.resolve(session, now)
+
         assertThat(snapshot.timeOver).isTrue()
     }
 
@@ -73,6 +87,7 @@ class SessionTimeResolverTest {
         sessionExpiresAt: LocalDateTime?,
         storeTimeLimitMinutes: Int = 120,
         status: SessionStatus = SessionStatus.ACTIVE,
+        slotEndTime: LocalDateTime = now.plusHours(2),
     ): TableSession {
         val storeId = UUID.randomUUID()
         val host = User(id = UUID.randomUUID(), kakaoId = Instant.now().toEpochMilli(), nickname = "host")
@@ -87,7 +102,7 @@ class SessionTimeResolverTest {
             id = UUID.randomUUID(),
             store = store,
             startTime = now.minusHours(2),
-            endTime = now.plusHours(2),
+            endTime = slotEndTime,
         )
         val table = StoreTable(
             id = UUID.randomUUID(),
