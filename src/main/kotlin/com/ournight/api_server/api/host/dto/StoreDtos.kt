@@ -116,7 +116,8 @@ data class VenueCreateRequest(
 	val latitude: Double,
 	val longitude: Double,
 	val detailLocation: String? = null,
-	val isPartner: Boolean = false
+	val isPartner: Boolean = false,
+	val universityId: UUID? = null,
 )
 
 data class VenueUpdateRequest(
@@ -125,7 +126,8 @@ data class VenueUpdateRequest(
 	val latitude: Double? = null,
 	val longitude: Double? = null,
 	val detailLocation: String? = null,
-	val isPartner: Boolean? = null
+	val isPartner: Boolean? = null,
+	val universityId: UUID? = null,
 )
 
 data class VenueResponse(
@@ -135,7 +137,8 @@ data class VenueResponse(
 	val latitude: Double,
 	val longitude: Double,
 	val detailLocation: String?,
-	val isPartner: Boolean
+	val isPartner: Boolean,
+	val university: VenueUniversityInfo?,
 )
 
 // store time slot

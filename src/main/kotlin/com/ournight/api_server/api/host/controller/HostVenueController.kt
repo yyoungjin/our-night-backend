@@ -2,6 +2,7 @@ package com.ournight.api_server.api.host.controller
 
 import com.ournight.api_server.api.host.dto.VenueCreateRequest
 import com.ournight.api_server.api.host.dto.VenueResponse
+import com.ournight.api_server.api.host.dto.VenueUniversityInfo
 import com.ournight.api_server.api.host.dto.VenueUpdateRequest
 import com.ournight.api_server.domain.user.model.User
 import com.ournight.api_server.domain.venue.model.Venue
@@ -77,7 +78,15 @@ class HostVenueController(
             latitude = latitude,
             longitude = longitude,
             detailLocation = detailLocation,
-            isPartner = isPartner
+            isPartner = isPartner,
+            university = university?.let {
+                VenueUniversityInfo(
+                    id = it.id ?: error("university id is null"),
+                    name = it.name,
+                    latitude = it.latitude,
+                    longitude = it.longitude
+                )
+            },
         )
     }
 }
