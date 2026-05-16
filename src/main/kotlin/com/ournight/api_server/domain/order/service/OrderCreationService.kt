@@ -66,6 +66,9 @@ class OrderCreationService(
         val storeId = session.table.store.id!!
         val activeSlot = storeTimeSlotService.getActiveSlot(storeId)
         val now = LocalDateTime.now(clock)
+        if (session.timeSlot.id != activeSlot.id) {
+            throw BusinessException(ErrorCode.TIMESLOT_EXPIRED)
+        }
         if (sessionTimeResolver.resolve(session, now).timeOver) {
             throw BusinessException(ErrorCode.TIMESLOT_EXPIRED)
         }
@@ -150,10 +153,13 @@ class OrderCreationService(
             throw BusinessException(ErrorCode.TABLE_NOT_FOUND)
         }
         val now = LocalDateTime.now(clock)
+        val activeSlot = storeTimeSlotService.getActiveSlot(storeId)
+        if (session.timeSlot.id != activeSlot.id) {
+            throw BusinessException(ErrorCode.PASS_NOT_ORDERABLE)
+        }
         if (sessionTimeResolver.resolve(session, now).timeOver) {
             throw BusinessException(ErrorCode.PASS_NOT_ORDERABLE)
         }
-        val activeSlot = storeTimeSlotService.getActiveSlot(storeId)
 
         val menuIds = request.items.map { it.menuId }.distinct()
 

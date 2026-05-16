@@ -61,19 +61,13 @@ class TableSession(
     }
 
     fun close(now: LocalDateTime) {
-        require(status == SessionStatus.ACTIVE || status == SessionStatus.TIME_OVER) { "이미 종료된 session 입니다." }
+        require(status == SessionStatus.ACTIVE) { "이미 종료된 session 입니다." }
         status = SessionStatus.CLOSED
         endedAt = now
     }
 
-    fun markTimeOver() {
-        if (status == SessionStatus.TIME_OVER) return
-        require(status == SessionStatus.ACTIVE) { "ACTIVE session만 TIME_OVER 처리할 수 있습니다." }
-        status = SessionStatus.TIME_OVER
-    }
-
     fun moveTo(targetTable: StoreTable) {
-        require(status == SessionStatus.ACTIVE || status == SessionStatus.TIME_OVER) { "종료되지 않은 session만 이동할 수 있습니다." }
+        require(status == SessionStatus.ACTIVE) { "종료되지 않은 session만 이동할 수 있습니다." }
         this.table = targetTable
     }
 

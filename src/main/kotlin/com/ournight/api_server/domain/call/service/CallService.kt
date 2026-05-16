@@ -11,9 +11,13 @@ import com.ournight.api_server.domain.call.repository.CallOptionRepository
 import com.ournight.api_server.domain.call.repository.CallRequestRepository
 import com.ournight.api_server.domain.notification.event.CustomerCallEvent
 import com.ournight.api_server.domain.notification.event.CustomerCallResolvedEvent
+import com.ournight.api_server.domain.pass.repository.PassRepository
+import com.ournight.api_server.domain.session.model.SessionStatus
 import com.ournight.api_server.domain.session.repository.TableSessionRepository
+import com.ournight.api_server.domain.session.service.SessionTimeResolver
 import com.ournight.api_server.domain.store.dao.StoreRepository
 import com.ournight.api_server.domain.store.dao.StoreTableRepository
+import com.ournight.api_server.domain.store.service.StoreTimeSlotService
 import com.ournight.api_server.global.error.ErrorCode
 import com.ournight.api_server.global.error.exception.BusinessException
 import org.springframework.context.ApplicationEventPublisher
@@ -32,6 +36,9 @@ class CallService(
     private val storeTableRepository: StoreTableRepository,
     private val storeRepository: StoreRepository,
     private val tableSessionRepository: TableSessionRepository,
+    private val passRepository: PassRepository,
+    private val storeTimeSlotService: StoreTimeSlotService,
+    private val sessionTimeResolver: SessionTimeResolver,
     private val eventPublisher: ApplicationEventPublisher,
     private val clock: Clock,
 ) {
@@ -124,11 +131,12 @@ class CallService(
     }
 
     @Transactional
-    fun makeCall(request: CustomerCallCreateRequest) {
+    fun makeCall(userId: UUID, request: CustomerCallCreateRequest) {
         val table = storeTableRepository.findByIdWithStoreForUpdate(request.tableId)
             ?: throw BusinessException(ErrorCode.TABLE_NOT_FOUND)
         val tableId = table.id ?: throw BusinessException(ErrorCode.TABLE_NOT_FOUND)
         val storeId = table.store.id ?: throw BusinessException(ErrorCode.STORE_NOT_FOUND)
+        val now = LocalDateTime.now(clock)
 
         val option = callOptionRepository.findByIdOrNull(request.optionId)
             ?: throw BusinessException(ErrorCode.CALL_OPTION_NOT_FOUND)
@@ -136,8 +144,24 @@ class CallService(
             throw BusinessException(ErrorCode.CALL_OPTION_NOT_FOUND)
         }
 
-        val activeSession = tableSessionRepository.findActiveSessionBasicByTableId(tableId)
+        val activeSlot = storeTimeSlotService.getActiveSlot(storeId, now)
+        val pass = passRepository.findByUserIdAndTimeSlotId(userId, activeSlot.id!!)
+            ?: throw BusinessException(ErrorCode.PASS_NOT_FOUND)
+        if (!pass.isOrderable(now)) {
+            throw BusinessException(ErrorCode.PASS_NOT_ORDERABLE)
+        }
+
+        val activeSession = tableSessionRepository.findActiveSessionByTableId(tableId)
             ?: throw BusinessException(ErrorCode.ACTIVE_SESSION_NOT_FOUND)
+        if (activeSession.status != SessionStatus.ACTIVE) {
+            throw BusinessException(ErrorCode.TIMESLOT_EXPIRED)
+        }
+        if (activeSession.timeSlot.id != activeSlot.id || sessionTimeResolver.resolve(activeSession, now).timeOver) {
+            throw BusinessException(ErrorCode.TIMESLOT_EXPIRED)
+        }
+        if (activeSession.participants.none { it.pass.id == pass.id }) {
+            throw BusinessException(ErrorCode.FORBIDDEN_USER_IN_SESSION)
+        }
 
         val callRequest = CallRequest(
             table = table,

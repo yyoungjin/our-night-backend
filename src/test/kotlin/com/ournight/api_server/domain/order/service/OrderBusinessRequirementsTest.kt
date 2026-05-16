@@ -10,6 +10,8 @@ import com.ournight.api_server.domain.order.model.OrderStatus
 import com.ournight.api_server.domain.order.repository.IssueRepository
 import com.ournight.api_server.domain.order.repository.OrderItemRepository
 import com.ournight.api_server.domain.order.repository.OrderRepository
+import com.ournight.api_server.domain.pass.model.Pass
+import com.ournight.api_server.domain.pass.model.PassStatus
 import com.ournight.api_server.domain.pass.repository.PassRepository
 import com.ournight.api_server.domain.session.model.SessionStatus
 import com.ournight.api_server.domain.session.model.TableSession
@@ -54,10 +56,315 @@ class OrderBusinessRequirementsTest {
 
     @Test
     fun `cart order creation is blocked when the active session is time over`() {
-        val fixture = fixture()
+        val fixture = fixture(currentSlotEndTime = now.minusMinutes(1))
         val tableSessionRepository = mock(TableSessionRepository::class.java)
         `when`(tableSessionRepository.findActiveSessionByTableId(fixture.currentTable.id!!))
             .thenReturn(fixture.expiredCurrentSession)
+
+        val orderCreationService = orderCreationService(
+            tableSessionRepository = tableSessionRepository,
+            storeTimeSlotService = storeTimeSlotServiceReturning(fixture.currentSlot),
+        )
+
+        val exception = assertFailsWith<BusinessException> {
+            orderCreationService.createOrderFromCart(
+                tableId = fixture.currentTable.id!!,
+                userId = UUID.randomUUID(),
+                commitId = UUID.randomUUID(),
+                items = listOf(CartItem(menuId = UUID.randomUUID(), qty = 1)),
+                cartVersion = 1,
+            )
+        }
+
+        assertThat(exception.errorCode).isEqualTo(ErrorCode.TIMESLOT_EXPIRED)
+    }
+
+    @Test
+    fun `cart order creation is blocked when the store has no active time slot`() {
+        val fixture = fixture()
+        val tableSessionRepository = mock(TableSessionRepository::class.java)
+        `when`(tableSessionRepository.findActiveSessionByTableId(fixture.currentTable.id!!))
+            .thenReturn(fixture.currentSession)
+
+        val orderCreationService = orderCreationService(
+            tableSessionRepository = tableSessionRepository,
+            storeTimeSlotService = storeTimeSlotServiceWithNoActiveSlot(fixture.store),
+        )
+
+        val exception = assertFailsWith<BusinessException> {
+            orderCreationService.createOrderFromCart(
+                tableId = fixture.currentTable.id!!,
+                userId = UUID.randomUUID(),
+                commitId = UUID.randomUUID(),
+                items = listOf(CartItem(menuId = UUID.randomUUID(), qty = 1)),
+                cartVersion = 1,
+            )
+        }
+
+        assertThat(exception.errorCode).isEqualTo(ErrorCode.ACTIVE_TIME_SLOT_NOT_FOUND)
+    }
+
+    @Test
+    fun `cart order creation is blocked after the time slot end even when pass and session are still valid`() {
+        val fixture = fixture()
+        val endedSlot = StoreTimeSlot(
+            id = UUID.randomUUID(),
+            store = fixture.store,
+            startTime = now.minusHours(3),
+            endTime = now.minusMinutes(1),
+        )
+        val validSessionAfterSlotEnd = TableSession(
+            id = UUID.randomUUID(),
+            table = fixture.currentTable,
+            timeSlot = endedSlot,
+            status = SessionStatus.ACTIVE,
+            startedAt = now.minusMinutes(30),
+            expiresAt = now.plusMinutes(60),
+        )
+        val tableSessionRepository = mock(TableSessionRepository::class.java)
+        `when`(tableSessionRepository.findActiveSessionByTableId(fixture.currentTable.id!!))
+            .thenReturn(validSessionAfterSlotEnd)
+
+        val orderCreationService = orderCreationService(
+            tableSessionRepository = tableSessionRepository,
+            storeTimeSlotService = storeTimeSlotServiceWithNoActiveSlot(fixture.store),
+        )
+
+        val exception = assertFailsWith<BusinessException> {
+            orderCreationService.createOrderFromCart(
+                tableId = fixture.currentTable.id!!,
+                userId = UUID.randomUUID(),
+                commitId = UUID.randomUUID(),
+                items = listOf(CartItem(menuId = UUID.randomUUID(), qty = 1)),
+                cartVersion = 1,
+            )
+        }
+
+        assertThat(exception.errorCode).isEqualTo(ErrorCode.ACTIVE_TIME_SLOT_NOT_FOUND)
+    }
+
+    @Test
+    fun `cart order creation is blocked when multiple time slots are active for the store`() {
+        val fixture = fixture()
+        val tableSessionRepository = mock(TableSessionRepository::class.java)
+        `when`(tableSessionRepository.findActiveSessionByTableId(fixture.currentTable.id!!))
+            .thenReturn(fixture.currentSession)
+
+        val orderCreationService = orderCreationService(
+            tableSessionRepository = tableSessionRepository,
+            storeTimeSlotService = storeTimeSlotServiceReturningSlots(
+                fixture.store,
+                listOf(
+                    fixture.currentSlot,
+                    StoreTimeSlot(
+                        id = UUID.randomUUID(),
+                        store = fixture.store,
+                        startTime = now.minusMinutes(30),
+                        endTime = now.plusMinutes(30),
+                    )
+                )
+            ),
+        )
+
+        val exception = assertFailsWith<BusinessException> {
+            orderCreationService.createOrderFromCart(
+                tableId = fixture.currentTable.id!!,
+                userId = UUID.randomUUID(),
+                commitId = UUID.randomUUID(),
+                items = listOf(CartItem(menuId = UUID.randomUUID(), qty = 1)),
+                cartVersion = 1,
+            )
+        }
+
+        assertThat(exception.errorCode).isEqualTo(ErrorCode.MULTIPLE_ACTIVE_TIME_SLOTS)
+    }
+
+    @Test
+    fun `cart order creation is blocked when the current slot pass is not orderable`() {
+        val fixture = fixture()
+        val user = User(id = UUID.randomUUID(), kakaoId = Instant.now().toEpochMilli(), nickname = "guest")
+        val inactivePass = Pass(
+            id = UUID.randomUUID(),
+            user = user,
+            timeSlot = fixture.currentSlot,
+            status = PassStatus.INACTIVE,
+            activatedAt = null,
+            expiresAt = null,
+        )
+        val tableSessionRepository = mock(TableSessionRepository::class.java)
+        val passRepository = mock(PassRepository::class.java)
+        `when`(tableSessionRepository.findActiveSessionByTableId(fixture.currentTable.id!!))
+            .thenReturn(fixture.currentSession)
+        `when`(passRepository.findByUserIdAndTimeSlotId(user.id!!, fixture.currentSlot.id!!))
+            .thenReturn(inactivePass)
+
+        val orderCreationService = orderCreationService(
+            tableSessionRepository = tableSessionRepository,
+            storeTimeSlotService = storeTimeSlotServiceReturning(fixture.currentSlot),
+            passRepository = passRepository,
+        )
+
+        val exception = assertFailsWith<BusinessException> {
+            orderCreationService.createOrderFromCart(
+                tableId = fixture.currentTable.id!!,
+                userId = user.id!!,
+                commitId = UUID.randomUUID(),
+                items = listOf(CartItem(menuId = UUID.randomUUID(), qty = 1)),
+                cartVersion = 1,
+            )
+        }
+
+        assertThat(exception.errorCode).isEqualTo(ErrorCode.PASS_NOT_ORDERABLE)
+    }
+
+    @Test
+    fun `cart order creation is blocked for every non orderable pass state`() {
+        val fixture = fixture()
+        val user = User(id = UUID.randomUUID(), kakaoId = Instant.now().toEpochMilli(), nickname = "guest")
+        val cases = listOf(
+            "inactive pass" to Pass(
+                id = UUID.randomUUID(),
+                user = user,
+                timeSlot = fixture.currentSlot,
+                status = PassStatus.INACTIVE,
+                activatedAt = null,
+                expiresAt = null,
+            ),
+            "expired status" to Pass(
+                id = UUID.randomUUID(),
+                user = user,
+                timeSlot = fixture.currentSlot,
+                status = PassStatus.EXPIRED,
+                activatedAt = now.minusMinutes(90),
+                expiresAt = now.plusMinutes(30),
+            ),
+            "activated but expired by time" to Pass(
+                id = UUID.randomUUID(),
+                user = user,
+                timeSlot = fixture.currentSlot,
+                status = PassStatus.ACTIVATED,
+                activatedAt = now.minusMinutes(90),
+                expiresAt = now.minusMinutes(1),
+            ),
+        )
+
+        cases.forEach { (label, pass) ->
+            val tableSessionRepository = mock(TableSessionRepository::class.java)
+            val passRepository = mock(PassRepository::class.java)
+            `when`(tableSessionRepository.findActiveSessionByTableId(fixture.currentTable.id!!))
+                .thenReturn(fixture.currentSession)
+            `when`(passRepository.findByUserIdAndTimeSlotId(user.id!!, fixture.currentSlot.id!!))
+                .thenReturn(pass)
+
+            val orderCreationService = orderCreationService(
+                tableSessionRepository = tableSessionRepository,
+                storeTimeSlotService = storeTimeSlotServiceReturning(fixture.currentSlot),
+                passRepository = passRepository,
+            )
+
+            val exception = assertFailsWith<BusinessException>("case=$label") {
+                orderCreationService.createOrderFromCart(
+                    tableId = fixture.currentTable.id!!,
+                    userId = user.id!!,
+                    commitId = UUID.randomUUID(),
+                    items = listOf(CartItem(menuId = UUID.randomUUID(), qty = 1)),
+                    cartVersion = 1,
+                )
+            }
+
+            assertThat(exception.errorCode).isEqualTo(ErrorCode.PASS_NOT_ORDERABLE)
+        }
+    }
+
+    @Test
+    fun `cart order creation is blocked when the current pass is not in the table session`() {
+        val fixture = fixture()
+        val user = User(id = UUID.randomUUID(), kakaoId = Instant.now().toEpochMilli(), nickname = "guest")
+        val activePass = Pass(
+            id = UUID.randomUUID(),
+            user = user,
+            timeSlot = fixture.currentSlot,
+            status = PassStatus.ACTIVATED,
+            activatedAt = now.minusMinutes(10),
+            expiresAt = now.plusMinutes(60),
+        )
+        val tableSessionRepository = mock(TableSessionRepository::class.java)
+        val passRepository = mock(PassRepository::class.java)
+        val sessionParticipantRepository = mock(SessionParticipantRepository::class.java)
+        `when`(tableSessionRepository.findActiveSessionByTableId(fixture.currentTable.id!!))
+            .thenReturn(fixture.currentSession)
+        `when`(passRepository.findByUserIdAndTimeSlotId(user.id!!, fixture.currentSlot.id!!))
+            .thenReturn(activePass)
+        `when`(sessionParticipantRepository.findBySessionIdAndPassId(fixture.currentSession.id!!, activePass.id!!))
+            .thenReturn(null)
+
+        val orderCreationService = orderCreationService(
+            tableSessionRepository = tableSessionRepository,
+            storeTimeSlotService = storeTimeSlotServiceReturning(fixture.currentSlot),
+            passRepository = passRepository,
+            sessionParticipantRepository = sessionParticipantRepository,
+        )
+
+        val exception = assertFailsWith<BusinessException> {
+            orderCreationService.createOrderFromCart(
+                tableId = fixture.currentTable.id!!,
+                userId = user.id!!,
+                commitId = UUID.randomUUID(),
+                items = listOf(CartItem(menuId = UUID.randomUUID(), qty = 1)),
+                cartVersion = 1,
+            )
+        }
+
+        assertThat(exception.errorCode).isEqualTo(ErrorCode.FORBIDDEN_USER_IN_SESSION)
+    }
+
+    @Test
+    fun `cart order creation is blocked when the session is closed`() {
+        val fixture = fixture()
+        val session = TableSession(
+            id = UUID.randomUUID(),
+            table = fixture.currentTable,
+            timeSlot = fixture.currentSlot,
+            status = SessionStatus.CLOSED,
+            startedAt = now.minusMinutes(20),
+            expiresAt = now.plusMinutes(60),
+        )
+        val tableSessionRepository = mock(TableSessionRepository::class.java)
+        `when`(tableSessionRepository.findActiveSessionByTableId(fixture.currentTable.id!!))
+            .thenReturn(session)
+
+        val orderCreationService = orderCreationService(
+            tableSessionRepository = tableSessionRepository,
+            storeTimeSlotService = storeTimeSlotServiceReturning(fixture.currentSlot),
+        )
+
+        val exception = assertFailsWith<BusinessException> {
+            orderCreationService.createOrderFromCart(
+                tableId = fixture.currentTable.id!!,
+                userId = UUID.randomUUID(),
+                commitId = UUID.randomUUID(),
+                items = listOf(CartItem(menuId = UUID.randomUUID(), qty = 1)),
+                cartVersion = 1,
+            )
+        }
+
+        assertThat(exception.errorCode).isEqualTo(ErrorCode.PASS_NOT_ORDERABLE)
+    }
+
+    @Test
+    fun `cart order creation is blocked when the active session belongs to a previous time slot`() {
+        val fixture = fixture()
+        val previousSlotSession = TableSession(
+            id = UUID.randomUUID(),
+            table = fixture.currentTable,
+            timeSlot = fixture.oldSlot,
+            status = SessionStatus.ACTIVE,
+            startedAt = now.minusMinutes(20),
+            expiresAt = now.plusMinutes(60),
+        )
+        val tableSessionRepository = mock(TableSessionRepository::class.java)
+        `when`(tableSessionRepository.findActiveSessionByTableId(fixture.currentTable.id!!))
+            .thenReturn(previousSlotSession)
 
         val orderCreationService = orderCreationService(
             tableSessionRepository = tableSessionRepository,
@@ -122,6 +429,8 @@ class OrderBusinessRequirementsTest {
     private fun orderCreationService(
         tableSessionRepository: TableSessionRepository,
         storeTimeSlotService: StoreTimeSlotService,
+        passRepository: PassRepository = mock(PassRepository::class.java),
+        sessionParticipantRepository: SessionParticipantRepository = mock(SessionParticipantRepository::class.java),
     ): OrderCreationService {
         val storeTableRepository = mock(StoreTableRepository::class.java)
         val orderRepository = mock(OrderRepository::class.java)
@@ -141,8 +450,8 @@ class OrderBusinessRequirementsTest {
             storeMenuRepository = mock(StoreMenuRepository::class.java),
             storeTimeSlotService = storeTimeSlotService,
             tableSessionRepository = tableSessionRepository,
-            passRepository = mock(PassRepository::class.java),
-            sessionParticipantRepository = mock(SessionParticipantRepository::class.java),
+            passRepository = passRepository,
+            sessionParticipantRepository = sessionParticipantRepository,
             eventPublisher = eventPublisher,
             tableSummaryEventFactory = tableSummaryEventFactory,
             sessionTimeResolver = sessionTimeResolver,
@@ -151,14 +460,18 @@ class OrderBusinessRequirementsTest {
     }
 
     private fun storeTimeSlotServiceReturning(slot: StoreTimeSlot): StoreTimeSlotService {
+        return storeTimeSlotServiceReturningSlots(slot.store, listOf(slot))
+    }
+
+    private fun storeTimeSlotServiceReturningSlots(store: Store, slots: List<StoreTimeSlot>): StoreTimeSlotService {
         val storeTimeSlotRepository = mock(StoreTimeSlotRepository::class.java)
         `when`(
             storeTimeSlotRepository.findAllByStore_IdAndStartTimeLessThanEqualAndEndTimeGreaterThan(
-                slot.store.id!!,
+                store.id!!,
                 now,
                 now,
             )
-        ).thenReturn(listOf(slot))
+        ).thenReturn(slots)
 
         return StoreTimeSlotService(
             storeTimeSlotRepository = storeTimeSlotRepository,
@@ -168,7 +481,27 @@ class OrderBusinessRequirementsTest {
         )
     }
 
-    private fun fixture(): Fixture {
+    private fun storeTimeSlotServiceWithNoActiveSlot(store: Store): StoreTimeSlotService {
+        val storeTimeSlotRepository = mock(StoreTimeSlotRepository::class.java)
+        `when`(
+            storeTimeSlotRepository.findAllByStore_IdAndStartTimeLessThanEqualAndEndTimeGreaterThan(
+                store.id!!,
+                now,
+                now,
+            )
+        ).thenReturn(emptyList())
+
+        return StoreTimeSlotService(
+            storeTimeSlotRepository = storeTimeSlotRepository,
+            storeTableRepository = mock(StoreTableRepository::class.java),
+            storeRepository = mock(StoreRepository::class.java),
+            clock = clock,
+        )
+    }
+
+    private fun fixture(
+        currentSlotEndTime: LocalDateTime = now.plusHours(1),
+    ): Fixture {
         val store = Store(
             id = UUID.randomUUID(),
             name = "store",
@@ -180,7 +513,7 @@ class OrderBusinessRequirementsTest {
             id = UUID.randomUUID(),
             store = store,
             startTime = now.minusHours(1),
-            endTime = now.plusHours(1),
+            endTime = currentSlotEndTime,
         )
         val oldSlot = StoreTimeSlot(
             id = UUID.randomUUID(),
@@ -232,6 +565,7 @@ class OrderBusinessRequirementsTest {
             currentSlot = currentSlot,
             currentTable = currentTable,
             oldTable = oldTable,
+            oldSlot = oldSlot,
             currentSession = currentSession,
             expiredCurrentSession = expiredCurrentSession,
             oldSession = oldSession,
@@ -278,6 +612,7 @@ class OrderBusinessRequirementsTest {
         val currentSlot: StoreTimeSlot,
         val currentTable: StoreTable,
         val oldTable: StoreTable,
+        val oldSlot: StoreTimeSlot,
         val currentSession: TableSession,
         val expiredCurrentSession: TableSession,
         val oldSession: TableSession,
