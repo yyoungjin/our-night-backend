@@ -34,6 +34,11 @@ import org.springframework.core.env.Environment
 import javax.sql.DataSource
 import java.nio.file.Paths
 
+data class PosDevSeedSummary(
+    val executed: Boolean,
+    val message: String,
+)
+
 @Service
 class PosDevSeedService(
     private val environment: Environment,
@@ -53,10 +58,13 @@ class PosDevSeedService(
     private val log = LoggerFactory.getLogger(PosDevSeedService::class.java)
 
     @Transactional
-    fun seed() {
+    fun seed(): PosDevSeedSummary {
         if (orderRepository.count() > 0L) {
             log.info("[PosDevSeedService] orders already exist. skip seed.")
-            return
+            return PosDevSeedSummary(
+                executed = false,
+                message = "orders already exist. skip",
+            )
         }
 
         val host = getSeedHost()
@@ -131,6 +139,11 @@ class PosDevSeedService(
         log.info("[SEED] saved store id={}", savedStore.id)
         log.info("[SEED] store count after={}", storeRepository.count())
         log.info("====================================================")
+
+        return PosDevSeedSummary(
+            executed = true,
+            message = "seed completed",
+        )
 
 //        // 1. [IN_PROGRESS 탭용] 1번 테이블: 1차 주문 (진행중)
 //        val order1 = createOrder(session1, OrderStatus.CONFIRMED, 1)
