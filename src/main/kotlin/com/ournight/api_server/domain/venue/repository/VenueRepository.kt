@@ -10,4 +10,6 @@ interface VenueRepository : JpaRepository<Venue, UUID> {
 
     // 이름으로 검색
     fun findByNameContaining(name: String): List<Venue>
+
+    fun findByNameAndAddress(name: String, address: String): Venue?
 }

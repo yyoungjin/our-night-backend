@@ -9,6 +9,11 @@ import java.util.UUID
 
 interface StoreTimeSlotRepository : JpaRepository<StoreTimeSlot, UUID> {
     fun findAllByStoreId(storeId: UUID): List<StoreTimeSlot>
+    fun findByStore_IdAndStartTimeAndEndTime(
+        storeId: UUID,
+        startTime: LocalDateTime,
+        endTime: LocalDateTime,
+    ): StoreTimeSlot?
 
     fun findAllByStore_IdAndStartTimeLessThanEqualAndEndTimeGreaterThan(
         storeId: UUID,

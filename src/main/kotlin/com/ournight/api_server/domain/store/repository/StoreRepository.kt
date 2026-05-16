@@ -29,6 +29,8 @@ interface StoreRepository : JpaRepository<Store, UUID>, StoreRepositoryCustom {
     @org.springframework.data.jpa.repository.EntityGraph(attributePaths = ["timeSlots", "venue"])
     fun findByHost(host: User): List<Store>
 
+    fun findByHostAndName(host: User, name: String): Store?
+
     @EntityGraph(attributePaths = ["timeSlots", "venue"])
     @Query(
         "SELECT s FROM Store s WHERE s.host = :host ORDER BY s.createdAt DESC NULLS LAST, s.id DESC",
