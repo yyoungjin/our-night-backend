@@ -139,6 +139,100 @@ class StoreServiceByDateTest {
     }
 
     @Test
+    fun `위경도 박스 조회는 경계 포함으로 활성 스토어만 반환한다`() {
+        val insideStore = createStore(
+            isActive = true,
+            address = "서울시 동대문구",
+            latitude = 37.55,
+            longitude = 127.03,
+            slots = listOf(
+                LocalDateTime.of(2026, 5, 17, 18, 0) to LocalDateTime.of(2026, 5, 17, 20, 0),
+            )
+        )
+        val boundaryStore = createStore(
+            isActive = true,
+            address = "서울시 성동구",
+            latitude = 37.50,
+            longitude = 127.00,
+            slots = listOf(
+                LocalDateTime.of(2026, 5, 17, 21, 0) to LocalDateTime.of(2026, 5, 17, 23, 0),
+            )
+        )
+        val outsideStore = createStore(
+            isActive = true,
+            address = "서울시 마포구",
+            latitude = 38.10,
+            longitude = 127.03,
+            slots = listOf(
+                LocalDateTime.of(2026, 5, 17, 19, 0) to LocalDateTime.of(2026, 5, 17, 21, 0),
+            )
+        )
+        val inactiveStore = createStore(
+            isActive = false,
+            address = "서울시 종로구",
+            latitude = 37.60,
+            longitude = 127.01,
+            slots = listOf(
+                LocalDateTime.of(2026, 5, 17, 19, 0) to LocalDateTime.of(2026, 5, 17, 21, 0),
+            )
+        )
+        val blankAddressStore = createStore(
+            isActive = true,
+            address = "   ",
+            latitude = 37.60,
+            longitude = 127.01,
+            slots = listOf(
+                LocalDateTime.of(2026, 5, 17, 19, 0) to LocalDateTime.of(2026, 5, 17, 21, 0),
+            )
+        )
+
+        Mockito.`when`(storeRepository.findActiveStoresByBounds(37.50, 38.00, 127.00, 127.10))
+            .thenReturn(
+                listOf(
+                    insideStore,
+                    boundaryStore,
+                    outsideStore,
+                    inactiveStore,
+                    blankAddressStore,
+                )
+            )
+
+        val result = storeService.getActiveStoresByBounds(37.50, 38.00, 127.00, 127.10)
+
+        assertThat(result).containsExactlyInAnyOrder(insideStore, boundaryStore)
+    }
+
+    @Test
+    fun `위경도 박스 조회는 잘못된 bounds 입력이면 BAD_REQUEST를 던진다`() {
+        assertThatThrownBy {
+            storeService.getActiveStoresByBounds(
+                minLat = 38.0,
+                maxLat = 37.0,
+                minLng = 126.0,
+                maxLng = 127.0,
+            )
+        }
+            .isInstanceOf(BusinessException::class.java)
+            .extracting("errorCode")
+            .isEqualTo(ErrorCode.BAD_REQUEST)
+    }
+
+    @Test
+    fun `위경도 박스 조회는 범위 이탈 좌표 입력이면 BAD_REQUEST를 던진다`() {
+        assertThatThrownBy {
+            storeService.getActiveStoresByBounds(
+                minLat = -91.0,
+                maxLat = 37.0,
+                minLng = 126.0,
+                maxLng = 127.0,
+            )
+        }
+            .isInstanceOf(BusinessException::class.java)
+            .extracting("errorCode")
+            .isEqualTo(ErrorCode.BAD_REQUEST)
+    }
+
+    @Test
     fun `날짜 범위별로 중복 store를 제거하여 카운트한다`() {
         val startDate = LocalDate.of(2026, 5, 17)
         val endDate = LocalDate.of(2026, 5, 24)
@@ -208,6 +302,8 @@ class StoreServiceByDateTest {
     private fun createStore(
         isActive: Boolean,
         address: String,
+        latitude: Double = 37.1,
+        longitude: Double = 127.1,
         slots: List<Pair<LocalDateTime, LocalDateTime>>,
     ): Store {
         val host = User(
@@ -223,8 +319,8 @@ class StoreServiceByDateTest {
         )
         val venue = Venue(
             id = UUID.randomUUID(),
-            latitude = 37.1,
-            longitude = 127.1,
+            latitude = latitude,
+            longitude = longitude,
             address = address,
             name = "테스트 장소",
             isPartner = false,

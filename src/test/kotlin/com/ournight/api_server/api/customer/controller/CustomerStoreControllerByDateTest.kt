@@ -81,6 +81,93 @@ class CustomerStoreControllerByDateTest {
     }
 
     @Test
+    fun `위경도 박스 파라미터가 유효하면 응답 필드를 내려준다`() {
+        val storeId = UUID.randomUUID()
+        val slotId1 = UUID.randomUUID()
+        val slotId2 = UUID.randomUUID()
+
+        val store = createStore(
+            storeId = storeId,
+            universityId = UUID.randomUUID(),
+            slot1Id = slotId1,
+            slot2Id = slotId2,
+            venueLatitude = 37.55383,
+            venueLongitude = 127.04000,
+        )
+
+        Mockito.`when`(
+            storeService.getActiveStoresByBounds(
+                37.50,
+                37.70,
+                127.00,
+                127.10,
+            )
+        )
+            .thenReturn(listOf(store))
+
+        mockMvc.perform(
+            get("/api/customer/stores/by-bounds")
+                .param("minLat", "37.50")
+                .param("maxLat", "37.70")
+                .param("minLng", "127.00")
+                .param("maxLng", "127.10")
+        )
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$[0].id").value(storeId.toString()))
+            .andExpect(jsonPath("$[0].name").value("테스트 주점"))
+            .andExpect(jsonPath("$[0].imageUrl").value("https://example.com/main.jpg"))
+            .andExpect(jsonPath("$[0].type").value("FESTIVAL"))
+            .andExpect(jsonPath("$[0].address").value("서울시 동대문구"))
+            .andExpect(jsonPath("$[0].latitude").value(37.55383))
+            .andExpect(jsonPath("$[0].longitude").value(127.04))
+            .andExpect(jsonPath("$[0].timeSlots.length()").value(2))
+            .andExpect(jsonPath("$[0].timeSlots[0].slotId").value(slotId2.toString()))
+            .andExpect(jsonPath("$[0].timeSlots[1].slotId").value(slotId1.toString()))
+    }
+
+    @Test
+    fun `위경도 박스 파라미터 포맷이 잘못되면 400을 반환한다`() {
+        mockMvc.perform(
+            get("/api/customer/stores/by-bounds")
+                .param("minLat", "abc")
+                .param("maxLat", "37.70")
+                .param("minLng", "127.00")
+                .param("maxLng", "127.10")
+        )
+            .andExpect(status().isBadRequest)
+    }
+
+    @Test
+    fun `위경도 박스 API에서 잘못된 bounds는 400을 반환한다`() {
+        Mockito.`when`(
+            storeService.getActiveStoresByBounds(
+                38.0,
+                37.0,
+                127.0,
+                128.0,
+            )
+        )
+            .thenThrow(BusinessException(ErrorCode.BAD_REQUEST, message = "minLat must be less than or equal to maxLat"))
+
+        val controller = CustomerStoreController(storeService, storeMenuService)
+        val mockMvcWithAdvice = MockMvcBuilders
+            .standaloneSetup(controller)
+            .setControllerAdvice(GlobalExceptionHandler())
+            .build()
+
+        mockMvcWithAdvice.perform(
+            get("/api/customer/stores/by-bounds")
+                .param("minLat", "38.0")
+                .param("maxLat", "37.0")
+                .param("minLng", "127.0")
+                .param("maxLng", "128.0")
+        )
+            .andExpect(status().isBadRequest)
+            .andExpect(jsonPath("$.code").value("COMMON_002"))
+            .andExpect(jsonPath("$.message").value("minLat must be less than or equal to maxLat"))
+    }
+
+    @Test
     fun `날짜 범위 카운트 API는 날짜별 맵을 반환한다`() {
         Mockito.`when`(
             storeService.getStoreCountsByDateRange(
@@ -150,6 +237,8 @@ class CustomerStoreControllerByDateTest {
         universityId: UUID,
         slot1Id: UUID,
         slot2Id: UUID,
+        venueLatitude: Double = 37.1,
+        venueLongitude: Double = 127.1,
     ): Store {
         val host = User(
             id = UUID.randomUUID(),
@@ -164,8 +253,8 @@ class CustomerStoreControllerByDateTest {
         )
         val venue = Venue(
             id = UUID.randomUUID(),
-            latitude = 37.1,
-            longitude = 127.1,
+            latitude = venueLatitude,
+            longitude = venueLongitude,
             address = "서울시 동대문구",
             name = "테스트 장소",
             isPartner = false,
