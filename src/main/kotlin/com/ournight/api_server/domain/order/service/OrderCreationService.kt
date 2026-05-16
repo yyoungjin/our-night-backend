@@ -22,6 +22,8 @@ import com.ournight.api_server.domain.session.service.SessionService
 import com.ournight.api_server.domain.session.model.SessionStatus
 import com.ournight.api_server.domain.session.service.SessionTimeResolver
 import com.ournight.api_server.domain.store.dao.StoreMenuRepository
+import com.ournight.api_server.domain.store.domain.StoreMenu
+import com.ournight.api_server.domain.store.domain.StoreMenuStatus
 import com.ournight.api_server.domain.store.service.StoreTimeSlotService
 import com.ournight.api_server.global.error.ErrorCode
 import com.ournight.api_server.global.error.exception.BusinessException
@@ -81,13 +83,7 @@ class OrderCreationService(
 
         val menuIds = items.map { it.menuId }
 
-        val unavailableMenuIds = storeMenuRepository.findUnavailableMenuIds(storeId, menuIds)
-        if (unavailableMenuIds.isNotEmpty()) {
-            throw OutOfStockException(unavailableMenuIds)
-        }
-
-        val menus = storeMenuRepository.findAllByIds(menuIds)
-        val menuMap = menus.associateBy { it.id }
+        val menuMap = loadOrderableMenusForUpdate(storeId, menuIds)
 
         session.nextOrderSeq()
 
@@ -161,17 +157,7 @@ class OrderCreationService(
 
         val menuIds = request.items.map { it.menuId }.distinct()
 
-        val unavailableMenuIds = storeMenuRepository.findUnavailableMenuIds(storeId, menuIds)
-        if (unavailableMenuIds.isNotEmpty()) {
-            throw OutOfStockException(unavailableMenuIds)
-        }
-
-        val menus = storeMenuRepository.findAllByStoreIdAndIds(storeId, menuIds)
-        if (menus.size != menuIds.size) {
-            throw BusinessException(ErrorCode.INVALID_ORDER_ITEM)
-        }
-
-        val menuMap = menus.associateBy { it.id }
+        val menuMap = loadOrderableMenusForUpdate(storeId, menuIds)
 
         val nextSeq = session.nextOrderSeq()
 
@@ -273,5 +259,27 @@ class OrderCreationService(
 
     private fun publishTableSummary(tableId: UUID) {
         eventPublisher.publishEvent(tableSummaryEventFactory.create(tableId))
+    }
+
+    private fun loadOrderableMenusForUpdate(
+        storeId: UUID,
+        menuIds: List<UUID>
+    ): Map<UUID, StoreMenu> {
+        val distinctMenuIds = menuIds.distinct().sorted()
+        val menus = storeMenuRepository.findAllByStoreIdAndIdsForUpdate(storeId, distinctMenuIds)
+
+        if (menus.size != distinctMenuIds.size) {
+            throw BusinessException(ErrorCode.INVALID_ORDER_ITEM)
+        }
+
+        val unavailableMenuIds = menus
+            .filter { it.status == StoreMenuStatus.NOT_AVAILABLE }
+            .mapNotNull { it.id }
+
+        if (unavailableMenuIds.isNotEmpty()) {
+            throw OutOfStockException(unavailableMenuIds)
+        }
+
+        return menus.associateBy { it.id!! }
     }
 }

@@ -233,6 +233,7 @@ class StoreMenuService(
 								categoryId = category.id,
 								name = menu.name,
 								salePrice = menu.salePrice,
+								imageUrl = menu.imageUrl,
 								isSoldOut = menu.status == StoreMenuStatus.NOT_AVAILABLE
 							)
 						}
@@ -278,12 +279,8 @@ class StoreMenuService(
 	): KitchenMenuDetailResponse {
 		validateStoreExists(storeId)
 
-		val menu = storeMenuRepository.findByIdOrNull(menuId)
+		val menu = storeMenuRepository.findByStoreIdAndIdForUpdate(storeId, menuId)
 			?: throw BusinessException(ErrorCode.MENU_NOT_FOUND)
-
-		if (menu.store.id != storeId) {
-			throw BusinessException(ErrorCode.MENU_NOT_FOUND)
-		}
 
 		request.status?.let { newStatus ->
 			menu.status = newStatus

@@ -8,9 +8,16 @@ import com.ournight.api_server.domain.order.model.CartVersionMismatchException
 import com.ournight.api_server.domain.order.model.CommitStartResult
 import com.ournight.api_server.domain.order.model.OrderAlreadyExistsException
 import com.ournight.api_server.domain.order.model.OrderStatus
+import com.ournight.api_server.domain.order.model.OutOfStockException
 import com.ournight.api_server.domain.order.repository.CartRedisRepository
 import com.ournight.api_server.domain.order.repository.OrderRepository
+import com.ournight.api_server.domain.session.repository.TableSessionRepository
+import com.ournight.api_server.domain.store.dao.StoreMenuRepository
+import com.ournight.api_server.domain.store.domain.StoreMenuStatus
+import com.ournight.api_server.global.error.ErrorCode
+import com.ournight.api_server.global.error.exception.BusinessException
 import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Transactional
 import java.util.UUID
 
 @Service
@@ -18,6 +25,8 @@ class CartServiceImpl(
     private val cartRedisRepository: CartRedisRepository,
     private val orderService: OrderService,
     private val orderRepository: OrderRepository,
+    private val tableSessionRepository: TableSessionRepository,
+    private val storeMenuRepository: StoreMenuRepository,
 ): CartService {
     private val reorderBlockingStatuses = setOf(
         OrderStatus.PENDING_PAYMENT,
@@ -81,15 +90,31 @@ class CartServiceImpl(
         return snapshot.copy(meta = overlayBlockingOrder(tableId, snapshot.meta))
     }
 
+    @Transactional
     override fun addDelta(
         tableId: UUID,
         menuId: UUID,
         delta: Int
     ): CartMeta {
         ensureReorderAllowed(tableId)
+        ensureMenuCanBeAdded(tableId, menuId, delta)
         // cart 정보 redis에 쓰기 + meta 업뎃
         cartRedisRepository.checkRateLimit(tableId, "delta")
         return cartRedisRepository.applyDeltaAtomic(tableId, menuId, delta)
+    }
+
+    private fun ensureMenuCanBeAdded(tableId: UUID, menuId: UUID, delta: Int) {
+        if (delta <= 0) return
+
+        val session = tableSessionRepository.findActiveSessionByTableId(tableId)
+            ?: throw BusinessException(ErrorCode.ACTIVE_SESSION_NOT_FOUND)
+        val storeId = session.table.store.id!!
+        val menu = storeMenuRepository.findByStoreIdAndIdForUpdate(storeId, menuId)
+            ?: throw BusinessException(ErrorCode.MENU_NOT_FOUND)
+
+        if (menu.status == StoreMenuStatus.NOT_AVAILABLE) {
+            throw OutOfStockException(listOf(menuId))
+        }
     }
 
     override fun commitCart(
