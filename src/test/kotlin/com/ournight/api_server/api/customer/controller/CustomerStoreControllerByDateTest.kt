@@ -168,6 +168,58 @@ class CustomerStoreControllerByDateTest {
     }
 
     @Test
+    fun `검색 query가 유효하면 by-bounds 구조 응답을 내려준다`() {
+        val storeId = UUID.randomUUID()
+        val slotId1 = UUID.randomUUID()
+        val slotId2 = UUID.randomUUID()
+
+        val store = createStore(
+            storeId = storeId,
+            universityId = UUID.randomUUID(),
+            slot1Id = slotId1,
+            slot2Id = slotId2,
+            venueLatitude = 37.5566087,
+            venueLongitude = 127.0466647,
+        )
+
+        Mockito.`when`(storeService.searchActiveStoresByNameOrUniversity("한양"))
+            .thenReturn(listOf(store))
+
+        mockMvc.perform(
+            get("/api/customer/stores/by-search")
+                .param("query", "한양")
+        )
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$[0].id").value(storeId.toString()))
+            .andExpect(jsonPath("$[0].name").value("테스트 주점"))
+            .andExpect(jsonPath("$[0].imageUrl").value("https://example.com/main.jpg"))
+            .andExpect(jsonPath("$[0].type").value("FESTIVAL"))
+            .andExpect(jsonPath("$[0].address").value("서울시 동대문구"))
+            .andExpect(jsonPath("$[0].latitude").value(37.5566087))
+            .andExpect(jsonPath("$[0].longitude").value(127.0466647))
+            .andExpect(jsonPath("$[0].timeSlots.length()").value(2))
+            .andExpect(jsonPath("$[0].timeSlots[0].slotId").value(slotId2.toString()))
+            .andExpect(jsonPath("$[0].timeSlots[1].slotId").value(slotId1.toString()))
+    }
+
+    @Test
+    fun `검색 query가 공백이면 400을 반환한다`() {
+        val controller = CustomerStoreController(storeService, storeMenuService)
+        val mockMvcWithAdvice = MockMvcBuilders
+            .standaloneSetup(controller)
+            .setControllerAdvice(GlobalExceptionHandler())
+            .build()
+
+        mockMvcWithAdvice.perform(
+            get("/api/customer/stores/by-search")
+                .param("query", "   ")
+        )
+            .andExpect(status().isBadRequest)
+            .andExpect(jsonPath("$.code").value("COMMON_002"))
+            .andExpect(jsonPath("$.message").value("query must not be blank"))
+    }
+
+    @Test
     fun `날짜 범위 카운트 API는 날짜별 맵을 반환한다`() {
         Mockito.`when`(
             storeService.getStoreCountsByDateRange(

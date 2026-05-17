@@ -233,6 +233,71 @@ class StoreServiceByDateTest {
     }
 
     @Test
+    fun `검색은 스토어명 부분일치로 포함되고 필터 규칙을 적용한다`() {
+        val matchingStore = createStore(
+            isActive = true,
+            address = "서울시 동대문구",
+            storeName = "Alpha Pub",
+            slots = listOf(
+                LocalDateTime.of(2026, 5, 17, 18, 0) to LocalDateTime.of(2026, 5, 17, 20, 0),
+            )
+        )
+        val inactiveStore = createStore(
+            isActive = false,
+            address = "서울시 성동구",
+            storeName = "Alpha Hidden",
+            slots = listOf(
+                LocalDateTime.of(2026, 5, 17, 18, 0) to LocalDateTime.of(2026, 5, 17, 20, 0),
+            )
+        )
+        val blankAddressStore = createStore(
+            isActive = true,
+            address = "  ",
+            storeName = "Alpha NoAddress",
+            slots = listOf(
+                LocalDateTime.of(2026, 5, 17, 18, 0) to LocalDateTime.of(2026, 5, 17, 20, 0),
+            )
+        )
+
+        Mockito.`when`(storeRepository.searchActiveStoresByNameOrUniversityContaining("alpha"))
+            .thenReturn(listOf(matchingStore, inactiveStore, blankAddressStore))
+
+        val result = storeService.searchActiveStoresByNameOrUniversity(" alpha ")
+
+        assertThat(result).containsExactly(matchingStore)
+    }
+
+    @Test
+    fun `검색은 학교명 부분일치와 대소문자 무시로 포함된다`() {
+        val universityMatchedStore = createStore(
+            isActive = true,
+            address = "서울시 광진구",
+            storeName = "세종 야시장",
+            universityName = "Hanyang University",
+            slots = listOf(
+                LocalDateTime.of(2026, 5, 17, 19, 0) to LocalDateTime.of(2026, 5, 17, 22, 0),
+            )
+        )
+
+        Mockito.`when`(storeRepository.searchActiveStoresByNameOrUniversityContaining("HANYANG"))
+            .thenReturn(listOf(universityMatchedStore))
+
+        val result = storeService.searchActiveStoresByNameOrUniversity("HANYANG")
+
+        assertThat(result).containsExactly(universityMatchedStore)
+    }
+
+    @Test
+    fun `검색 query가 공백이면 BAD_REQUEST를 던진다`() {
+        assertThatThrownBy {
+            storeService.searchActiveStoresByNameOrUniversity("   ")
+        }
+            .isInstanceOf(BusinessException::class.java)
+            .extracting("errorCode")
+            .isEqualTo(ErrorCode.BAD_REQUEST)
+    }
+
+    @Test
     fun `날짜 범위별로 중복 store를 제거하여 카운트한다`() {
         val startDate = LocalDate.of(2026, 5, 17)
         val endDate = LocalDate.of(2026, 5, 24)
@@ -304,6 +369,8 @@ class StoreServiceByDateTest {
         address: String,
         latitude: Double = 37.1,
         longitude: Double = 127.1,
+        storeName: String = "테스트 주점",
+        universityName: String = "테스트대학교",
         slots: List<Pair<LocalDateTime, LocalDateTime>>,
     ): Store {
         val host = User(
@@ -313,7 +380,7 @@ class StoreServiceByDateTest {
         )
         val university = University(
             id = UUID.randomUUID(),
-            name = "테스트대학교",
+            name = universityName,
             latitude = 37.0,
             longitude = 127.0,
         )
@@ -328,7 +395,7 @@ class StoreServiceByDateTest {
         )
         val store = Store(
             id = UUID.randomUUID(),
-            name = "테스트 주점",
+            name = storeName,
             description = "desc",
             hostContact = "010-0000-0000",
             type = StoreType.FESTIVAL,
