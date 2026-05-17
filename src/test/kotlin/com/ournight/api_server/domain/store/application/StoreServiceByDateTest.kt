@@ -20,6 +20,7 @@ import com.ournight.api_server.domain.store.domain.Store
 import com.ournight.api_server.domain.store.domain.StoreType
 import com.ournight.api_server.domain.store.model.StoreTimeSlot
 import com.ournight.api_server.domain.store.repository.StoreMenuCategoryRepository
+import com.ournight.api_server.domain.store.repository.StoreScrapRepository
 import com.ournight.api_server.domain.store.repository.StoreTableZoneRepository
 import com.ournight.api_server.domain.university.model.University
 import com.ournight.api_server.domain.user.model.User
@@ -63,6 +64,7 @@ class StoreServiceByDateTest {
             storeMenuRepository = Mockito.mock(StoreMenuRepository::class.java),
             storeTableRepository = Mockito.mock(StoreTableRepository::class.java),
             storeTableZoneRepository = Mockito.mock(StoreTableZoneRepository::class.java),
+            storeScrapRepository = Mockito.mock(StoreScrapRepository::class.java),
         )
     }
 
