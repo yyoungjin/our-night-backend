@@ -303,6 +303,23 @@ class StoreService(
 			.onEach { it.initializeListViewFields() }
 	}
 
+    fun searchActiveStoresByNameOrUniversity(query: String): List<Store> {
+        val normalized = query.trim()
+        if (normalized.isBlank()) {
+            throw BusinessException(
+                errorCode = ErrorCode.BAD_REQUEST,
+                message = "query must not be blank",
+            )
+        }
+
+        return storeRepository.searchActiveStoresByNameOrUniversityContaining(normalized)
+            .filter { store ->
+                val venue = store.venue
+                store.isActive && !venue?.address.isNullOrBlank()
+            }
+            .onEach { it.initializeBoundsListViewFields() }
+    }
+
     fun getActiveStoresByBounds(
         minLat: Double,
         maxLat: Double,

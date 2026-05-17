@@ -41,6 +41,7 @@ interface StoreRepository : JpaRepository<Store, UUID>, StoreRepositoryCustom {
 interface StoreRepositoryCustom {
 	fun findActiveStores(): List<Store>
 	fun findByNameContaining(name: String): List<Store>
+    fun searchActiveStoresByNameOrUniversityContaining(query: String): List<Store>
     fun findActiveStoresByDate(dayStart: LocalDateTime, dayEnd: LocalDateTime): List<Store>
     fun findActiveStoresByBounds(minLat: Double, maxLat: Double, minLng: Double, maxLng: Double): List<Store>
     fun findActiveStoreSlotOverlaps(rangeStart: LocalDateTime, rangeEndExclusive: LocalDateTime): List<StoreTimeSlotOverlapProjection>
@@ -66,6 +67,27 @@ class StoreRepositoryImpl(
 			.where(store.name.containsIgnoreCase(name))
 			.fetch()
 	}
+
+    override fun searchActiveStoresByNameOrUniversityContaining(query: String): List<Store> {
+        val store = QStore.store
+        val slot = QStoreTimeSlot.storeTimeSlot
+        val venue = QVenue.venue
+        val university = QUniversity.university
+
+        return queryFactory
+            .selectFrom(store)
+            .distinct()
+            .join(store.venue, venue).fetchJoin()
+            .leftJoin(venue.university, university).fetchJoin()
+            .leftJoin(store.timeSlots, slot).fetchJoin()
+            .where(
+                store.isActive.isTrue,
+                venue.address.trim().isNotEmpty,
+                store.name.containsIgnoreCase(query)
+                    .or(university.name.containsIgnoreCase(query)),
+            )
+            .fetch()
+    }
 
     override fun findActiveStoresByDate(dayStart: LocalDateTime, dayEnd: LocalDateTime): List<Store> {
         val store = QStore.store

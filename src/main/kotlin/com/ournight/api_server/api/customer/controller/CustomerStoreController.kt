@@ -9,6 +9,8 @@ import com.ournight.api_server.api.customer.dto.CustomerStoreMenuCategoryRespons
 import com.ournight.api_server.api.customer.dto.CustomerStoreSummaryResponse
 import com.ournight.api_server.domain.store.application.StoreMenuService
 import com.ournight.api_server.domain.store.application.StoreService
+import com.ournight.api_server.global.error.ErrorCode
+import com.ournight.api_server.global.error.exception.BusinessException
 import org.springframework.format.annotation.DateTimeFormat
 import org.springframework.http.CacheControl
 import java.nio.charset.StandardCharsets
@@ -104,6 +106,46 @@ class CustomerStoreController(
     ): ResponseEntity<List<CustomerStoreByBoundsResponse>> {
         val stores = storeService.getActiveStoresByBounds(minLat, maxLat, minLng, maxLng)
 
+        val response = stores.map { store ->
+            val venue = store.venue ?: error("venue must not be null")
+            val slots = store.timeSlots
+                .sortedBy { it.startTime }
+                .map { slot ->
+                    CustomerStoreTimeSlotResponse(
+                        slotId = slot.id ?: error("slot id is null"),
+                        startTime = slot.startTime,
+                        endTime = slot.endTime,
+                        hasWaiting = slot.hasWaiting,
+                    )
+                }
+
+            CustomerStoreByBoundsResponse(
+                id = store.id ?: error("store id is null"),
+                name = store.name,
+                imageUrl = store.mainImageUrls.firstOrNull(),
+                type = store.type.name,
+                address = venue.address,
+                latitude = venue.latitude,
+                longitude = venue.longitude,
+                timeSlots = slots,
+            )
+        }
+        return ResponseEntity.ok(response)
+    }
+
+    @GetMapping("/by-search")
+    @Transactional(readOnly = true)
+    fun searchStores(
+        @RequestParam query: String,
+    ): ResponseEntity<List<CustomerStoreByBoundsResponse>> {
+        if (query.isBlank()) {
+            throw BusinessException(
+                errorCode = ErrorCode.BAD_REQUEST,
+                message = "query must not be blank",
+            )
+        }
+
+        val stores = storeService.searchActiveStoresByNameOrUniversity(query)
         val response = stores.map { store ->
             val venue = store.venue ?: error("venue must not be null")
             val slots = store.timeSlots
