@@ -16,6 +16,7 @@ import com.ournight.api_server.domain.store.domain.Store
 import com.ournight.api_server.domain.store.model.StoreTimeSlot
 import com.ournight.api_server.domain.store.model.StoreMenuCategory
 import com.ournight.api_server.domain.store.repository.StoreMenuCategoryRepository
+import com.ournight.api_server.domain.store.repository.StoreScrapRepository
 import com.ournight.api_server.domain.store.repository.StoreTableZoneRepository
 import com.ournight.api_server.domain.store.view.StoreBasicUpdateCommand
 import com.ournight.api_server.domain.store.view.StoreDetailResult
@@ -62,6 +63,7 @@ class StoreService(
 	private val storeMenuRepository: StoreMenuRepository,
 	private val storeTableRepository: StoreTableRepository,
 	private val storeTableZoneRepository: StoreTableZoneRepository,
+	private val storeScrapRepository: StoreScrapRepository,
 ) {
 
 	@Transactional
@@ -497,6 +499,7 @@ class StoreService(
 		callOptionRepository.deleteAll(callOptionRepository.findAllByStoreId(storeId))
 		storeTableRepository.deleteAllByStoreId(storeId)
 		storeTableZoneRepository.deleteAll(storeTableZoneRepository.findByStoreIdOrderByDisplayOrderAsc(storeId))
+		storeScrapRepository.deleteAllByStoreId(storeId)
 		storeRepository.delete(store)
 	}
 
