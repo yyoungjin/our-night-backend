@@ -8,7 +8,10 @@ import com.ournight.api_server.api.customer.dto.CustomerStoreTimeSlotResponse
 import com.ournight.api_server.api.customer.dto.CustomerStoreMenuCategoryResponse
 import com.ournight.api_server.api.customer.dto.CustomerStoreSummaryResponse
 import com.ournight.api_server.domain.store.application.StoreMenuService
+import com.ournight.api_server.domain.store.application.StoreScrapService
 import com.ournight.api_server.domain.store.application.StoreService
+import com.ournight.api_server.domain.user.model.CustomUserDetails
+import com.ournight.api_server.domain.user.model.User
 import com.ournight.api_server.global.error.ErrorCode
 import com.ournight.api_server.global.error.exception.BusinessException
 import org.springframework.format.annotation.DateTimeFormat
@@ -17,6 +20,7 @@ import java.nio.charset.StandardCharsets
 import java.security.MessageDigest
 import org.springframework.http.HttpHeaders
 import org.springframework.http.ResponseEntity
+import org.springframework.security.core.context.SecurityContextHolder
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.RequestParam
@@ -33,6 +37,7 @@ import java.util.UUID
 class CustomerStoreController(
     private val storeService: StoreService,
     private val storeMenuService: StoreMenuService,
+    private val storeScrapService: StoreScrapService,
 ) {
 
     // 1. 주점 목록 조회 (지도나 리스트용 - 가벼운 정보)
@@ -65,6 +70,8 @@ class CustomerStoreController(
         date: LocalDate,
     ): ResponseEntity<List<CustomerStoreByDateResponse>> {
         val stores = storeService.getActiveStoresByDate(date)
+        val storeIds = stores.mapNotNull { it.id }
+        val scrappedStoreIds = storeScrapService.findScrappedStoreIds(currentUserIdOrNull(), storeIds)
 
         val response = stores.map { store ->
             val venue = store.venue ?: error("venue must not be null")
@@ -88,6 +95,7 @@ class CustomerStoreController(
                 address = venue.address,
                 universityId = university?.id,
                 universityName = university?.name,
+                isScrapped = store.id?.let { scrappedStoreIds.contains(it) } ?: false,
                 timeSlots = slots,
             )
         }
@@ -105,6 +113,8 @@ class CustomerStoreController(
         @RequestParam maxLng: Double,
     ): ResponseEntity<List<CustomerStoreByBoundsResponse>> {
         val stores = storeService.getActiveStoresByBounds(minLat, maxLat, minLng, maxLng)
+        val storeIds = stores.mapNotNull { it.id }
+        val scrappedStoreIds = storeScrapService.findScrappedStoreIds(currentUserIdOrNull(), storeIds)
 
         val response = stores.map { store ->
             val venue = store.venue ?: error("venue must not be null")
@@ -127,6 +137,7 @@ class CustomerStoreController(
                 address = venue.address,
                 latitude = venue.latitude,
                 longitude = venue.longitude,
+                isScrapped = store.id?.let { scrappedStoreIds.contains(it) } ?: false,
                 timeSlots = slots,
             )
         }
@@ -146,6 +157,8 @@ class CustomerStoreController(
         }
 
         val stores = storeService.searchActiveStoresByNameOrUniversity(query)
+        val storeIds = stores.mapNotNull { it.id }
+        val scrappedStoreIds = storeScrapService.findScrappedStoreIds(currentUserIdOrNull(), storeIds)
         val response = stores.map { store ->
             val venue = store.venue ?: error("venue must not be null")
             val slots = store.timeSlots
@@ -167,6 +180,7 @@ class CustomerStoreController(
                 address = venue.address,
                 latitude = venue.latitude,
                 longitude = venue.longitude,
+                isScrapped = store.id?.let { scrappedStoreIds.contains(it) } ?: false,
                 timeSlots = slots,
             )
         }
@@ -261,5 +275,14 @@ class CustomerStoreController(
             .digest(raw.toByteArray(StandardCharsets.UTF_8))
         val hex = digest.joinToString("") { "%02x".format(it) }
         return "\"$hex\""
+    }
+
+    private fun currentUserIdOrNull(): UUID? {
+        val principal = SecurityContextHolder.getContext().authentication?.principal
+        return when (principal) {
+            is CustomUserDetails -> principal.getUser().id
+            is User -> principal.id
+            else -> null
+        }
     }
 }

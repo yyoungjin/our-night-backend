@@ -10,6 +10,19 @@ import java.util.UUID
 interface StoreScrapRepository : JpaRepository<StoreScrap, UUID> {
     fun findByUserIdAndStoreId(userId: UUID, storeId: UUID): StoreScrap?
 
+    @Query(
+        """
+        select ss.store.id
+        from StoreScrap ss
+        where ss.user.id = :userId
+          and ss.store.id in :storeIds
+        """
+    )
+    fun findScrappedStoreIdsByUserIdAndStoreIds(
+        @Param("userId") userId: UUID,
+        @Param("storeIds") storeIds: Collection<UUID>,
+    ): List<UUID>
+
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query(
         """

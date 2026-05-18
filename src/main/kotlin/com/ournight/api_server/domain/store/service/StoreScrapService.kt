@@ -20,6 +20,15 @@ class StoreScrapService(
     private val storeRepository: StoreRepository,
     private val userRepository: UserRepository,
 ) {
+    fun findScrappedStoreIds(userId: UUID?, storeIds: Collection<UUID>): Set<UUID> {
+        if (userId == null || storeIds.isEmpty()) {
+            return emptySet()
+        }
+        return storeScrapRepository
+            .findScrappedStoreIdsByUserIdAndStoreIds(userId, storeIds)
+            .toSet()
+    }
+
     @Transactional
     fun scrapStore(userId: UUID, storeId: UUID) {
         if (storeScrapRepository.findByUserIdAndStoreId(userId, storeId) != null) {
@@ -79,6 +88,7 @@ class StoreScrapService(
                     address = venue.address,
                     universityId = university?.id,
                     universityName = university?.name,
+                    isScrapped = true,
                     timeSlots = slots,
                 )
             }

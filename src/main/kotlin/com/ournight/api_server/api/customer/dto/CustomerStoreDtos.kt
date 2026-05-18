@@ -25,6 +25,7 @@ data class CustomerStoreByDateResponse(
     val address: String,
     val universityId: UUID?,
     val universityName: String?,
+    val isScrapped: Boolean,
     val timeSlots: List<CustomerStoreTimeSlotResponse>,
 )
 
@@ -36,6 +37,7 @@ data class CustomerStoreByBoundsResponse(
     val address: String,
     val latitude: Double,
     val longitude: Double,
+    val isScrapped: Boolean,
     val timeSlots: List<CustomerStoreTimeSlotResponse>,
 )
 
