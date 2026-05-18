@@ -128,7 +128,41 @@ class StoreScrapServiceTest {
         assertThat(result[0].imageUrl).isEqualTo("https://example.com/main.jpg")
         assertThat(result[0].address).isEqualTo("서울시 동대문구")
         assertThat(result[0].universityName).isEqualTo("테스트대학교")
+        assertThat(result[0].isScrapped).isTrue()
         assertThat(result[0].timeSlots.map { it.slotId }).containsExactly(slotId2, slotId1)
+    }
+
+    @Test
+    fun `userId가 없으면 스크랩 조회 결과는 빈 집합이다`() {
+        val result = storeScrapService.findScrappedStoreIds(null, listOf(UUID.randomUUID()))
+        assertThat(result).isEmpty()
+        Mockito.verifyNoInteractions(storeScrapRepository)
+    }
+
+    @Test
+    fun `storeIds가 비어있으면 스크랩 조회 결과는 빈 집합이다`() {
+        val result = storeScrapService.findScrappedStoreIds(UUID.randomUUID(), emptyList())
+        assertThat(result).isEmpty()
+        Mockito.verifyNoInteractions(storeScrapRepository)
+    }
+
+    @Test
+    fun `userId와 storeIds가 있으면 스크랩된 store id 집합을 반환한다`() {
+        val userId = UUID.randomUUID()
+        val storeId1 = UUID.randomUUID()
+        val storeId2 = UUID.randomUUID()
+        val storeId3 = UUID.randomUUID()
+
+        Mockito.`when`(
+            storeScrapRepository.findScrappedStoreIdsByUserIdAndStoreIds(
+                userId,
+                listOf(storeId1, storeId2, storeId3),
+            )
+        ).thenReturn(listOf(storeId2, storeId3))
+
+        val result = storeScrapService.findScrappedStoreIds(userId, listOf(storeId1, storeId2, storeId3))
+
+        assertThat(result).containsExactlyInAnyOrder(storeId2, storeId3)
     }
 
     private fun createStore(

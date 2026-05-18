@@ -1,19 +1,24 @@
 package com.ournight.api_server.api.customer.controller
 
 import com.ournight.api_server.domain.store.application.StoreMenuService
+import com.ournight.api_server.domain.store.application.StoreScrapService
 import com.ournight.api_server.domain.store.application.StoreService
 import com.ournight.api_server.domain.store.domain.Store
 import com.ournight.api_server.domain.store.domain.StoreType
 import com.ournight.api_server.domain.store.model.StoreTimeSlot
 import com.ournight.api_server.domain.university.model.University
+import com.ournight.api_server.domain.user.model.CustomUserDetails
 import com.ournight.api_server.domain.user.model.User
 import com.ournight.api_server.domain.venue.model.Venue
 import com.ournight.api_server.global.error.ErrorCode
 import com.ournight.api_server.global.error.GlobalExceptionHandler
 import com.ournight.api_server.global.error.exception.BusinessException
+import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.Mockito
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken
+import org.springframework.security.core.context.SecurityContextHolder
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.setup.MockMvcBuilders
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
@@ -28,13 +33,20 @@ class CustomerStoreControllerByDateTest {
     private lateinit var mockMvc: MockMvc
     private lateinit var storeService: StoreService
     private lateinit var storeMenuService: StoreMenuService
+    private lateinit var storeScrapService: StoreScrapService
 
     @BeforeEach
     fun setUp() {
         storeService = Mockito.mock(StoreService::class.java)
         storeMenuService = Mockito.mock(StoreMenuService::class.java)
-        val controller = CustomerStoreController(storeService, storeMenuService)
+        storeScrapService = Mockito.mock(StoreScrapService::class.java)
+        val controller = CustomerStoreController(storeService, storeMenuService, storeScrapService)
         mockMvc = MockMvcBuilders.standaloneSetup(controller).build()
+    }
+
+    @AfterEach
+    fun tearDown() {
+        SecurityContextHolder.clearContext()
     }
 
     @Test
@@ -53,6 +65,8 @@ class CustomerStoreControllerByDateTest {
 
         Mockito.`when`(storeService.getActiveStoresByDate(LocalDate.of(2026, 5, 17)))
             .thenReturn(listOf(store))
+        Mockito.`when`(storeScrapService.findScrappedStoreIds(null, listOf(storeId)))
+            .thenReturn(emptySet())
 
         mockMvc.perform(
             get("/api/customer/stores/by-date")
@@ -66,6 +80,7 @@ class CustomerStoreControllerByDateTest {
             .andExpect(jsonPath("$[0].address").value("서울시 동대문구"))
             .andExpect(jsonPath("$[0].universityId").value(universityId.toString()))
             .andExpect(jsonPath("$[0].universityName").value("테스트대학교"))
+            .andExpect(jsonPath("$[0].isScrapped").value(false))
             .andExpect(jsonPath("$[0].timeSlots.length()").value(2))
             .andExpect(jsonPath("$[0].timeSlots[0].slotId").value(slotId2.toString()))
             .andExpect(jsonPath("$[0].timeSlots[1].slotId").value(slotId1.toString()))
@@ -104,6 +119,8 @@ class CustomerStoreControllerByDateTest {
             )
         )
             .thenReturn(listOf(store))
+        Mockito.`when`(storeScrapService.findScrappedStoreIds(null, listOf(storeId)))
+            .thenReturn(emptySet())
 
         mockMvc.perform(
             get("/api/customer/stores/by-bounds")
@@ -120,6 +137,7 @@ class CustomerStoreControllerByDateTest {
             .andExpect(jsonPath("$[0].address").value("서울시 동대문구"))
             .andExpect(jsonPath("$[0].latitude").value(37.55383))
             .andExpect(jsonPath("$[0].longitude").value(127.04))
+            .andExpect(jsonPath("$[0].isScrapped").value(false))
             .andExpect(jsonPath("$[0].timeSlots.length()").value(2))
             .andExpect(jsonPath("$[0].timeSlots[0].slotId").value(slotId2.toString()))
             .andExpect(jsonPath("$[0].timeSlots[1].slotId").value(slotId1.toString()))
@@ -149,7 +167,7 @@ class CustomerStoreControllerByDateTest {
         )
             .thenThrow(BusinessException(ErrorCode.BAD_REQUEST, message = "minLat must be less than or equal to maxLat"))
 
-        val controller = CustomerStoreController(storeService, storeMenuService)
+        val controller = CustomerStoreController(storeService, storeMenuService, storeScrapService)
         val mockMvcWithAdvice = MockMvcBuilders
             .standaloneSetup(controller)
             .setControllerAdvice(GlobalExceptionHandler())
@@ -184,6 +202,8 @@ class CustomerStoreControllerByDateTest {
 
         Mockito.`when`(storeService.searchActiveStoresByNameOrUniversity("한양"))
             .thenReturn(listOf(store))
+        Mockito.`when`(storeScrapService.findScrappedStoreIds(null, listOf(storeId)))
+            .thenReturn(emptySet())
 
         mockMvc.perform(
             get("/api/customer/stores/by-search")
@@ -197,14 +217,63 @@ class CustomerStoreControllerByDateTest {
             .andExpect(jsonPath("$[0].address").value("서울시 동대문구"))
             .andExpect(jsonPath("$[0].latitude").value(37.5566087))
             .andExpect(jsonPath("$[0].longitude").value(127.0466647))
+            .andExpect(jsonPath("$[0].isScrapped").value(false))
             .andExpect(jsonPath("$[0].timeSlots.length()").value(2))
             .andExpect(jsonPath("$[0].timeSlots[0].slotId").value(slotId2.toString()))
             .andExpect(jsonPath("$[0].timeSlots[1].slotId").value(slotId1.toString()))
     }
 
     @Test
+    fun `로그인 사용자가 있으면 스크랩된 스토어는 isScrapped true를 반환한다`() {
+        val userId = UUID.randomUUID()
+        val storeId1 = UUID.randomUUID()
+        val storeId2 = UUID.randomUUID()
+        val slotId1 = UUID.randomUUID()
+        val slotId2 = UUID.randomUUID()
+
+        val store1 = createStore(
+            storeId = storeId1,
+            universityId = UUID.randomUUID(),
+            slot1Id = slotId1,
+            slot2Id = slotId2,
+        )
+        val store2 = createStore(
+            storeId = storeId2,
+            universityId = UUID.randomUUID(),
+            slot1Id = UUID.randomUUID(),
+            slot2Id = UUID.randomUUID(),
+        )
+
+        Mockito.`when`(storeService.searchActiveStoresByNameOrUniversity("한양"))
+            .thenReturn(listOf(store1, store2))
+        Mockito.`when`(storeScrapService.findScrappedStoreIds(userId, listOf(storeId1, storeId2)))
+            .thenReturn(setOf(storeId2))
+
+        val user = User(
+            id = userId,
+            kakaoId = 111L,
+            nickname = "tester",
+        )
+        SecurityContextHolder.getContext().authentication = UsernamePasswordAuthenticationToken(
+            CustomUserDetails(user),
+            null,
+            emptyList(),
+        )
+
+        mockMvc.perform(
+            get("/api/customer/stores/by-search")
+                .param("query", "한양")
+        )
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$[0].id").value(storeId1.toString()))
+            .andExpect(jsonPath("$[0].isScrapped").value(false))
+            .andExpect(jsonPath("$[1].id").value(storeId2.toString()))
+            .andExpect(jsonPath("$[1].isScrapped").value(true))
+    }
+
+    @Test
     fun `검색 query가 공백이면 400을 반환한다`() {
-        val controller = CustomerStoreController(storeService, storeMenuService)
+        val controller = CustomerStoreController(storeService, storeMenuService, storeScrapService)
         val mockMvcWithAdvice = MockMvcBuilders
             .standaloneSetup(controller)
             .setControllerAdvice(GlobalExceptionHandler())
@@ -258,7 +327,7 @@ class CustomerStoreControllerByDateTest {
         )
             .thenThrow(BusinessException(ErrorCode.BAD_REQUEST, message = "startDate must be on or before endDate"))
 
-        val controller = CustomerStoreController(storeService, storeMenuService)
+        val controller = CustomerStoreController(storeService, storeMenuService, storeScrapService)
         val mockMvcWithAdvice = MockMvcBuilders
             .standaloneSetup(controller)
             .setControllerAdvice(GlobalExceptionHandler())
