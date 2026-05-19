@@ -12,7 +12,6 @@ concurrency:
 
 env:
   AWS_REGION: ap-northeast-2
-  AWS_ACCOUNT_ID: ${{ vars.AWS_ACCOUNT_ID }}
   ECR_REPO: ournight-api-server
   ECS_CLUSTER: ournight-api-cluster
   ECS_SERVICE: ournight-api-service
@@ -39,6 +38,12 @@ jobs:
 
       - name: Set image metadata
         run: |
+          AWS_ACCOUNT_ID="$(aws sts get-caller-identity --query Account --output text)"
+          if [[ -z "$AWS_ACCOUNT_ID" ]]; then
+            echo "AWS 계정 ID를 가져올 수 없습니다. secrets.AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY를 확인하세요." >&2
+            exit 1
+          fi
+          echo "AWS_ACCOUNT_ID=$AWS_ACCOUNT_ID" >> "$GITHUB_ENV"
           echo "IMAGE_TAG=${GITHUB_SHA::7}" >> "$GITHUB_ENV"
           echo "ECR_REGISTRY=${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com" >> "$GITHUB_ENV"
           echo "BUILD_TIME=$(date -u +'%Y-%m-%dT%H:%M:%SZ')" >> "$GITHUB_ENV"
