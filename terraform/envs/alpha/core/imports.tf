@@ -1,7 +1,8 @@
 # 기존 AWS 리소스(계정 000000000001, 예전 1_core / image CDN)를 state 에 넣기 위한 import 블록.
 # 첫 plan/apply 후 이 파일은 제거해도 됩니다(이미 state 에 반영됨).
 #
-# Hosted zone / ACM 검증 CNAME 이 다르면 import id 를 콘솔에서 맞춰 수정.
+# Route53 레코드는 prod 루트 zone에서 alpha 서브도메인을 dev hosted zone으로 위임한 뒤
+# dev 계정의 alpha hosted zone에 새로 생성합니다. 예전 루트 zone 레코드는 import 하지 않습니다.
 # manage_alpha_frontend_cdn = true 이고 기존 S3 버킷이 있으면 아래 frontend 버킷 import 가 필요할 수 있음.
 
 import {
@@ -97,16 +98,6 @@ import {
 import {
   to = module.image_cdn.aws_s3_bucket_policy.cloudfront_access
   id = "ournight-s3-alpha-runtime"
-}
-
-import {
-  to = module.image_cdn.aws_route53_record.cert_validation["alpha.image.ournight.co.kr"]
-  id = "Z06514351W6PHIHSTJGEF__a0cf4ac14d13757c0c48ff020fd54c5b.alpha.image.ournight.co.kr_CNAME"
-}
-
-import {
-  to = module.image_cdn.aws_route53_record.alias
-  id = "Z06514351W6PHIHSTJGEF_alpha.image.ournight.co.kr_A"
 }
 
 # --- alpha.ournight.co.kr SPA: 이미 버킷 ournight-s3-alpha 가 있을 때 (CreateBucket 409)

@@ -9,8 +9,20 @@ provider "aws" {
   allowed_account_ids = [var.account_id]
 }
 
-data "aws_route53_zone" "main" {
-  name = "ournight.co.kr"
+resource "aws_route53_zone" "alpha" {
+  name = "alpha.ournight.co.kr"
+}
+
+resource "aws_route53_zone" "alpha_image" {
+  name = "alpha.image.ournight.co.kr"
+}
+
+resource "aws_route53_record" "alpha_image_delegation" {
+  zone_id = aws_route53_zone.alpha.zone_id
+  name    = "alpha.image.ournight.co.kr"
+  type    = "NS"
+  ttl     = 300
+  records = aws_route53_zone.alpha_image.name_servers
 }
 
 # ---------------------------------------------------
@@ -32,9 +44,9 @@ module "rds" {
   vpc_cidr_block     = module.vpc.vpc_cidr_block
   private_subnet_ids = [module.vpc.private_subnet_a_id, module.vpc.private_subnet_c_id]
 
-  db_password   = var.db_password
-  db_username   = "yyoungjin"
-  final_snapshot_identifier = "ournight-db-final-snapshot"
+  db_password                 = var.db_password
+  db_username                 = "yyoungjin"
+  final_snapshot_identifier   = "ournight-db-final-snapshot"
   restore_snapshot_identifier = var.rds_restore_snapshot_identifier
 
   restore_latest_snapshot_source_db_identifier = "ournight-db"
@@ -63,7 +75,7 @@ module "frontend_cdn" {
   name_prefix     = "ournight-alpha-frontend"
   domain_name     = "alpha.ournight.co.kr"
   s3_bucket_name  = "ournight-s3-alpha"
-  route53_zone_id = data.aws_route53_zone.main.zone_id
+  route53_zone_id = aws_route53_zone.alpha.zone_id
   is_spa          = true
   price_class     = "PriceClass_100"
 
@@ -82,7 +94,7 @@ module "image_cdn" {
   name_prefix     = "ournight-alpha-images"
   domain_name     = "alpha.image.ournight.co.kr"
   s3_bucket_name  = "ournight-s3-alpha-runtime"
-  route53_zone_id = data.aws_route53_zone.main.zone_id
+  route53_zone_id = aws_route53_zone.alpha_image.zone_id
   is_spa          = false
   price_class     = "PriceClass_100"
 
