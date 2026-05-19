@@ -15,8 +15,7 @@ class PosDevSeedRunnerConfig {
 
     @Bean
     fun posDevSeedRunner(
-        universityDevSeedService: UniversityDevSeedService,
-        posDevSeedService: PosDevSeedService,
+        baseDevSeedService: BaseDevSeedService,
         @Value("\${app.dev.seed.enabled:true}") enabled: Boolean
     ): CommandLineRunner {
         return CommandLineRunner {
@@ -25,9 +24,12 @@ class PosDevSeedRunnerConfig {
                 return@CommandLineRunner
             }
 
-            universityDevSeedService.seed()
-            posDevSeedService.seed()
-            log.info("[PosDevSeedRunner] seed completed")
+            val summary = baseDevSeedService.seed()
+            log.info(
+                "[PosDevSeedRunner] base seed completed. created={}, reused={}",
+                summary.createdCount,
+                summary.reusedCount,
+            )
         }
     }
 }

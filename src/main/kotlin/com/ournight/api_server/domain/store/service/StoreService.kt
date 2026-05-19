@@ -16,6 +16,7 @@ import com.ournight.api_server.domain.store.domain.Store
 import com.ournight.api_server.domain.store.model.StoreTimeSlot
 import com.ournight.api_server.domain.store.model.StoreMenuCategory
 import com.ournight.api_server.domain.store.repository.StoreMenuCategoryRepository
+import com.ournight.api_server.domain.store.repository.StoreScrapRepository
 import com.ournight.api_server.domain.store.repository.StoreTableZoneRepository
 import com.ournight.api_server.domain.store.view.StoreBasicUpdateCommand
 import com.ournight.api_server.domain.store.view.StoreDetailResult
@@ -37,6 +38,7 @@ import com.ournight.api_server.global.error.ErrorCode
 import com.ournight.api_server.global.error.exception.BusinessException
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
+import java.time.LocalDate
 import java.util.UUID
 import kotlin.collections.isNotEmpty
 
@@ -61,6 +63,7 @@ class StoreService(
 	private val storeMenuRepository: StoreMenuRepository,
 	private val storeTableRepository: StoreTableRepository,
 	private val storeTableZoneRepository: StoreTableZoneRepository,
+	private val storeScrapRepository: StoreScrapRepository,
 ) {
 
 	@Transactional
@@ -302,6 +305,130 @@ class StoreService(
 			.onEach { it.initializeListViewFields() }
 	}
 
+    fun searchActiveStoresByNameOrUniversity(query: String): List<Store> {
+        val normalized = query.trim()
+        if (normalized.isBlank()) {
+            throw BusinessException(
+                errorCode = ErrorCode.BAD_REQUEST,
+                message = "query must not be blank",
+            )
+        }
+
+        return storeRepository.searchActiveStoresByNameOrUniversityContaining(normalized)
+            .filter { store ->
+                val venue = store.venue
+                store.isActive && !venue?.address.isNullOrBlank()
+            }
+            .onEach { it.initializeBoundsListViewFields() }
+    }
+
+    fun getActiveStoresByBounds(
+        minLat: Double,
+        maxLat: Double,
+        minLng: Double,
+        maxLng: Double,
+    ): List<Store> {
+        validateBounds(minLat, maxLat, minLng, maxLng)
+
+        return storeRepository.findActiveStoresByBounds(minLat, maxLat, minLng, maxLng)
+            .filter { store ->
+                val venue = store.venue
+                val hasAddress = !venue?.address.isNullOrBlank()
+                val isWithinBounds = venue != null &&
+                    venue.latitude in minLat..maxLat &&
+                    venue.longitude in minLng..maxLng
+                store.isActive && hasAddress && isWithinBounds
+            }
+            .onEach { it.initializeBoundsListViewFields() }
+    }
+
+    fun getActiveStoresByDate(date: LocalDate): List<Store> {
+        val dayStart = date.atStartOfDay()
+        val dayEnd = date.plusDays(1).atStartOfDay()
+
+        return storeRepository.findActiveStoresByDate(dayStart, dayEnd)
+            .filter { store ->
+                val hasAddress = !store.venue?.address.isNullOrBlank()
+                val overlaps = store.timeSlots.any { slot ->
+                    slot.startTime.isBefore(dayEnd) && slot.endTime.isAfter(dayStart)
+                }
+                store.isActive && hasAddress && overlaps
+            }
+            .onEach { it.initializeDateListViewFields() }
+    }
+
+    fun getStoreCountsByDateRange(startDate: LocalDate, endDate: LocalDate): Map<LocalDate, Int> {
+        if (startDate.isAfter(endDate)) {
+            throw BusinessException(
+                errorCode = ErrorCode.BAD_REQUEST,
+                message = "startDate must be on or before endDate",
+            )
+        }
+
+        val rangeStart = startDate.atStartOfDay()
+        val rangeEndExclusive = endDate.plusDays(1).atStartOfDay()
+        val overlaps = storeRepository.findActiveStoreSlotOverlaps(rangeStart, rangeEndExclusive)
+
+        val storesByDate = LinkedHashMap<LocalDate, MutableSet<UUID>>()
+        var cursor = startDate
+        while (!cursor.isAfter(endDate)) {
+            storesByDate[cursor] = mutableSetOf()
+            cursor = cursor.plusDays(1)
+        }
+
+        overlaps.forEach { overlap ->
+            val clippedStart = if (overlap.slotStart.isAfter(rangeStart)) overlap.slotStart else rangeStart
+            val clippedEndExclusive = if (overlap.slotEnd.isBefore(rangeEndExclusive)) overlap.slotEnd else rangeEndExclusive
+
+            if (!clippedStart.isBefore(clippedEndExclusive)) return@forEach
+
+            var dateCursor = clippedStart.toLocalDate()
+            val lastDate = clippedEndExclusive.minusNanos(1).toLocalDate()
+            while (!dateCursor.isAfter(lastDate)) {
+                storesByDate[dateCursor]?.add(overlap.storeId)
+                dateCursor = dateCursor.plusDays(1)
+            }
+        }
+
+        val counts = LinkedHashMap<LocalDate, Int>()
+        storesByDate.forEach { (date, storeIds) ->
+            counts[date] = storeIds.size
+        }
+        return counts
+    }
+
+    private fun validateBounds(
+        minLat: Double,
+        maxLat: Double,
+        minLng: Double,
+        maxLng: Double,
+    ) {
+        if (minLat > maxLat) {
+            throw BusinessException(
+                errorCode = ErrorCode.BAD_REQUEST,
+                message = "minLat must be less than or equal to maxLat",
+            )
+        }
+        if (minLng > maxLng) {
+            throw BusinessException(
+                errorCode = ErrorCode.BAD_REQUEST,
+                message = "minLng must be less than or equal to maxLng",
+            )
+        }
+        if (minLat !in -90.0..90.0 || maxLat !in -90.0..90.0) {
+            throw BusinessException(
+                errorCode = ErrorCode.BAD_REQUEST,
+                message = "latitude must be between -90 and 90",
+            )
+        }
+        if (minLng !in -180.0..180.0 || maxLng !in -180.0..180.0) {
+            throw BusinessException(
+                errorCode = ErrorCode.BAD_REQUEST,
+                message = "longitude must be between -180 and 180",
+            )
+        }
+    }
+
 	fun getStoreById(storeId: UUID): Store? {
 		val store = storeRepository.findById(storeId).orElse(null) ?: return null
 		store.initializeDetailViewFields()
@@ -328,6 +455,28 @@ class StoreService(
 		timeSlots.toList()
 	}
 
+    private fun Store.initializeDateListViewFields() {
+        venue?.let { v ->
+            v.address
+            v.university?.let { u ->
+                u.id
+                u.name
+            }
+        }
+        mainImageUrls.toList()
+        timeSlots.toList()
+    }
+
+    private fun Store.initializeBoundsListViewFields() {
+        venue?.let { v ->
+            v.address
+            v.latitude
+            v.longitude
+        }
+        mainImageUrls.toList()
+        timeSlots.toList()
+    }
+
 	@Transactional
 	fun hardDeleteStore(storeId: UUID) {
 		val store = storeRepository.findById(storeId).orElseThrow {
@@ -350,6 +499,7 @@ class StoreService(
 		callOptionRepository.deleteAll(callOptionRepository.findAllByStoreId(storeId))
 		storeTableRepository.deleteAllByStoreId(storeId)
 		storeTableZoneRepository.deleteAll(storeTableZoneRepository.findByStoreIdOrderByDisplayOrderAsc(storeId))
+		storeScrapRepository.deleteAllByStoreId(storeId)
 		storeRepository.delete(store)
 	}
 
