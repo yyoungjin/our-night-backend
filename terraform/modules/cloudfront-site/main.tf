@@ -69,6 +69,65 @@ resource "aws_acm_certificate_validation" "main" {
   validation_record_fqdns = [for r in aws_route53_record.cert_validation : r.fqdn]
 }
 
+resource "aws_cloudfront_response_headers_policy" "main" {
+  count = length(var.cors_allowed_origins) > 0 ? 1 : 0
+
+  name    = "${var.name_prefix}-response-headers"
+  comment = "Security and CORS response headers for ${var.domain_name}"
+
+  cors_config {
+    access_control_allow_credentials = false
+
+    access_control_allow_headers {
+      items = ["*"]
+    }
+
+    access_control_allow_methods {
+      items = ["GET", "HEAD", "OPTIONS"]
+    }
+
+    access_control_allow_origins {
+      items = var.cors_allowed_origins
+    }
+
+    access_control_expose_headers {
+      items = ["ETag"]
+    }
+
+    access_control_max_age_sec = 600
+    origin_override            = true
+  }
+
+  security_headers_config {
+    content_type_options {
+      override = true
+    }
+
+    frame_options {
+      frame_option = "SAMEORIGIN"
+      override     = true
+    }
+
+    referrer_policy {
+      referrer_policy = "strict-origin-when-cross-origin"
+      override        = true
+    }
+
+    strict_transport_security {
+      access_control_max_age_sec = 31536000
+      include_subdomains         = true
+      override                   = true
+      preload                    = false
+    }
+
+    xss_protection {
+      mode_block = true
+      override   = true
+      protection = true
+    }
+  }
+}
+
 # ---------------------------------------------------
 # CloudFront
 # ---------------------------------------------------
@@ -109,7 +168,7 @@ resource "aws_cloudfront_distribution" "main" {
     compress                   = true
     cache_policy_id            = "658327ea-f89d-4fab-a63d-7e88639e58f6"
     origin_request_policy_id   = "88a5eaf4-2fd4-4709-b370-b4c650ea3fcf"
-    response_headers_policy_id = "5cc3b908-e619-4b99-88e5-2cf7f45965bd"
+    response_headers_policy_id = length(var.cors_allowed_origins) > 0 ? aws_cloudfront_response_headers_policy.main[0].id : "5cc3b908-e619-4b99-88e5-2cf7f45965bd"
     smooth_streaming           = false
   }
 

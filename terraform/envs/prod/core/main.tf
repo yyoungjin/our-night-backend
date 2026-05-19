@@ -105,6 +105,11 @@ module "image_cdn" {
   route53_zone_id = aws_route53_zone.main.zone_id
   is_spa          = false
   price_class     = "PriceClass_All"
+  cors_allowed_origins = [
+    "https://ournight.co.kr",
+    "https://alpha.ournight.co.kr",
+    "http://localhost:3000",
+  ]
 
   providers = {
     aws           = aws
