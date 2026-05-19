@@ -15,3 +15,9 @@ docker compose up -d
 ## TEST API 엔드포인트
 - Health Check: `GET /api/health`
 
+
+## 배포순서
+- IMAGE_TAG=$(git rev-parse --short HEAD)
+- make ecr-release IMAGE_TAG=$IMAGE_TAG
+- cd terraform/2_app_infra
+- terraform apply -var="ecr_image_tag=$IMAGE_TAG"
