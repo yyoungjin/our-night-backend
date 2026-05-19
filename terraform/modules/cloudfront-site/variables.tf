@@ -1,4 +1,4 @@
-variable "name_prefix"     { type = string }
+variable "name_prefix" { type = string }
 variable "domain_name" {
   type        = string
   description = "CloudFront alias 도메인 (예: alpha.ournight.co.kr)"

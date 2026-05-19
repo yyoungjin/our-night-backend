@@ -15,8 +15,8 @@ resource "aws_route53_zone" "main" {
 
 # alpha 계정 core state 에서 hosted zone NS 를 읽어 위임 (수동 -var 불필요)
 locals {
-  alpha_core_state_path = abspath("${path.module}/../../alpha/core/terraform.tfstate")
-  alpha_core_state = fileexists(local.alpha_core_state_path) ? jsondecode(file(local.alpha_core_state_path)) : null
+  alpha_core_state_path    = abspath("${path.module}/../../alpha/core/terraform.tfstate")
+  alpha_core_state         = fileexists(local.alpha_core_state_path) ? jsondecode(file(local.alpha_core_state_path)) : null
   alpha_name_servers       = try(local.alpha_core_state.outputs.alpha_name_servers.value, [])
   alpha_image_name_servers = try(local.alpha_core_state.outputs.alpha_image_name_servers.value, [])
 }

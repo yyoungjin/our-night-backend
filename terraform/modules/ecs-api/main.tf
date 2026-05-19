@@ -46,12 +46,13 @@ locals {
 
   app_environment = [
     { name = "SPRING_PROFILES_ACTIVE", value = var.spring_profile },
-    { name = "APP_CLIENT_BASE_URL",    value = var.app_client_base_url },
-    { name = "AWS_REGION",             value = data.aws_region.current.name },
-    { name = "AWS_S3_BUCKET",          value = var.aws_s3_bucket },
-    { name = "AWS_S3_DOMAIN",          value = var.aws_s3_domain },
-    { name = "REDIS_HOST",             value = aws_elasticache_cluster.redis.cache_nodes[0].address },
-    { name = "REDIS_PORT",             value = tostring(aws_elasticache_cluster.redis.port) },
+    { name = "APP_CLIENT_BASE_URL", value = var.app_client_base_url },
+    { name = "CORS_ALLOWED_ORIGINS", value = coalesce(var.cors_allowed_origins, var.app_client_base_url) },
+    { name = "AWS_REGION", value = data.aws_region.current.name },
+    { name = "AWS_S3_BUCKET", value = var.aws_s3_bucket },
+    { name = "AWS_S3_DOMAIN", value = var.aws_s3_domain },
+    { name = "REDIS_HOST", value = aws_elasticache_cluster.redis.cache_nodes[0].address },
+    { name = "REDIS_PORT", value = tostring(aws_elasticache_cluster.redis.port) },
   ]
 
   ssm_secret_names = [
@@ -341,9 +342,9 @@ resource "aws_ecs_task_definition" "api" {
       }
     ]
 
-    mountPoints      = []
-    systemControls   = []
-    volumesFrom      = []
+    mountPoints    = []
+    systemControls = []
+    volumesFrom    = []
 
     environment = local.app_environment
     secrets     = local.app_secrets

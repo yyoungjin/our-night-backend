@@ -16,8 +16,8 @@ ECR_REPO        ?= ournight-api-server
 LOCAL_IMAGE     ?= ournight-api-server
 IMAGE_TAG       ?= amd64
 
-ECR_REGISTRY := $(AWS_ACCOUNT_ID).dkr.ecr.$(AWS_REGION).amazonaws.com
-ECR_IMAGE    := $(ECR_REGISTRY)/$(ECR_REPO):$(IMAGE_TAG)
+ECR_REGISTRY = $(AWS_ACCOUNT_ID).dkr.ecr.$(AWS_REGION).amazonaws.com
+ECR_IMAGE    = $(ECR_REGISTRY)/$(ECR_REPO):$(IMAGE_TAG)
 BUILD_COMMIT ?= $(shell git rev-parse HEAD 2>/dev/null || echo unknown)
 BUILD_TIME   ?= $(shell date -u +"%Y-%m-%dT%H:%M:%SZ")
 
