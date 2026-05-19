@@ -43,6 +43,19 @@ class VenueService(
         return venueRepository.save(temporaryVenue)
     }
 
+    @Transactional
+    fun updateTemporaryVenue(venue: Venue, request: VenueCreateRequest): Venue {
+        venue.latitude = request.latitude
+        venue.longitude = request.longitude
+        venue.address = request.address
+        venue.detailLocation = request.detailLocation
+        venue.isPartner = false
+        if (request.universityId != null) {
+            venue.university = universityService.getUniversity(request.universityId)
+        }
+        return venue
+    }
+
     // 관리자가 DB에 미리 등록해두는 실제 술집 데이터
     @Transactional
     fun createPartnerVenue(request: VenueCreateRequest): Venue {

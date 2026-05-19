@@ -13,6 +13,7 @@ import com.ournight.api_server.domain.store.dao.StoreRepository
 import com.ournight.api_server.domain.store.dao.StoreMenuRepository
 import com.ournight.api_server.domain.store.dao.StoreTableRepository
 import com.ournight.api_server.domain.store.domain.Store
+import com.ournight.api_server.domain.store.domain.StoreType
 import com.ournight.api_server.domain.store.model.StoreTimeSlot
 import com.ournight.api_server.domain.store.model.StoreMenuCategory
 import com.ournight.api_server.domain.store.repository.StoreMenuCategoryRepository
@@ -207,16 +208,21 @@ class StoreService(
 		}
 
 		command.temporaryVenue?.let { temporaryVenue ->
-			store.venue = venueService.createTemporaryVenue(
-				VenueCreateRequest(
+			val venueRequest = VenueCreateRequest(
 				name = store.name,
 				address = temporaryVenue.detailLocation ?: "",
 				latitude = temporaryVenue.latitude,
 				longitude = temporaryVenue.longitude,
 				detailLocation = temporaryVenue.detailLocation,
 				isPartner = false,
-				)
 			)
+			store.venue = if (store.type == StoreType.FESTIVAL) {
+				store.venue
+					?.let { venueService.updateTemporaryVenue(it, venueRequest) }
+					?: venueService.createTemporaryVenue(venueRequest)
+			} else {
+				venueService.createTemporaryVenue(venueRequest)
+			}
 		}
 		command.venueId?.let { store.venue = venueService.getVenue(it) }
 		command.notice?.let { store.notices = it.toMutableList() }
