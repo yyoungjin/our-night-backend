@@ -68,6 +68,7 @@ object HostStoreMapper {
                     detailLocation = it.detailLocation,
                     latitude = it.latitude,
                     longitude = it.longitude,
+                    university = it.university,
                 )
             },
             timeSlots = result.timeSlots.map {

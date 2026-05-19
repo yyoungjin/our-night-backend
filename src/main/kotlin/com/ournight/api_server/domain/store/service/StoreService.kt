@@ -13,6 +13,7 @@ import com.ournight.api_server.domain.store.dao.StoreRepository
 import com.ournight.api_server.domain.store.dao.StoreMenuRepository
 import com.ournight.api_server.domain.store.dao.StoreTableRepository
 import com.ournight.api_server.domain.store.domain.Store
+import com.ournight.api_server.domain.store.domain.StoreType
 import com.ournight.api_server.domain.store.model.StoreTimeSlot
 import com.ournight.api_server.domain.store.model.StoreMenuCategory
 import com.ournight.api_server.domain.store.repository.StoreMenuCategoryRepository
@@ -34,6 +35,7 @@ import com.ournight.api_server.domain.session.repository.TableSessionRepository
 import com.ournight.api_server.domain.user.model.User
 import com.ournight.api_server.domain.venue.service.VenueService
 import com.ournight.api_server.api.host.dto.VenueCreateRequest
+import com.ournight.api_server.api.host.dto.VenueUniversityInfo
 import com.ournight.api_server.global.error.ErrorCode
 import com.ournight.api_server.global.error.exception.BusinessException
 import org.springframework.stereotype.Service
@@ -130,6 +132,14 @@ class StoreService(
 					detailLocation = venue.detailLocation,
 					latitude = venue.latitude,
 					longitude = venue.longitude,
+					university = venue.university?.let { university ->
+						VenueUniversityInfo(
+							id = university.id!!,
+							name = university.name,
+							latitude = university.latitude,
+							longitude = university.longitude,
+						)
+					},
 				)
 			},
 			timeSlots = store.timeSlots
@@ -207,16 +217,22 @@ class StoreService(
 		}
 
 		command.temporaryVenue?.let { temporaryVenue ->
-			store.venue = venueService.createTemporaryVenue(
-				VenueCreateRequest(
+			val venueRequest = VenueCreateRequest(
 				name = store.name,
 				address = temporaryVenue.detailLocation ?: "",
 				latitude = temporaryVenue.latitude,
 				longitude = temporaryVenue.longitude,
 				detailLocation = temporaryVenue.detailLocation,
 				isPartner = false,
-				)
+				universityId = temporaryVenue.universityId,
 			)
+			store.venue = if (store.type == StoreType.FESTIVAL) {
+				store.venue
+					?.let { venueService.updateTemporaryVenue(it, venueRequest) }
+					?: venueService.createTemporaryVenue(venueRequest)
+			} else {
+				venueService.createTemporaryVenue(venueRequest)
+			}
 		}
 		command.venueId?.let { store.venue = venueService.getVenue(it) }
 		command.notice?.let { store.notices = it.toMutableList() }
