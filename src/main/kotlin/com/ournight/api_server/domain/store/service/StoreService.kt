@@ -35,6 +35,7 @@ import com.ournight.api_server.domain.session.repository.TableSessionRepository
 import com.ournight.api_server.domain.user.model.User
 import com.ournight.api_server.domain.venue.service.VenueService
 import com.ournight.api_server.api.host.dto.VenueCreateRequest
+import com.ournight.api_server.api.host.dto.VenueUniversityInfo
 import com.ournight.api_server.global.error.ErrorCode
 import com.ournight.api_server.global.error.exception.BusinessException
 import org.springframework.stereotype.Service
@@ -131,6 +132,14 @@ class StoreService(
 					detailLocation = venue.detailLocation,
 					latitude = venue.latitude,
 					longitude = venue.longitude,
+					university = venue.university?.let { university ->
+						VenueUniversityInfo(
+							id = university.id!!,
+							name = university.name,
+							latitude = university.latitude,
+							longitude = university.longitude,
+						)
+					},
 				)
 			},
 			timeSlots = store.timeSlots
@@ -215,6 +224,7 @@ class StoreService(
 				longitude = temporaryVenue.longitude,
 				detailLocation = temporaryVenue.detailLocation,
 				isPartner = false,
+				universityId = temporaryVenue.universityId,
 			)
 			store.venue = if (store.type == StoreType.FESTIVAL) {
 				store.venue

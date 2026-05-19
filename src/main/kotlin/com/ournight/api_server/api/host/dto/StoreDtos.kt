@@ -51,6 +51,7 @@ data class VenueInfo(
 	val detailLocation: String?,
 	val latitude: Double,
 	val longitude: Double,
+	val university: VenueUniversityInfo? = null,
 )
 
 // ---------- read ----------
@@ -113,6 +114,7 @@ data class StoreTemporaryVenueRequest(
 	val latitude: Double,
 	val longitude: Double,
 	val detailLocation: String? = null,
+	val universityId: UUID? = null,
 )
 
 data class StoreTimeSlotsReplaceRequest(

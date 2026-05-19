@@ -1,6 +1,7 @@
 package com.ournight.api_server.domain.store.view
 
 import com.ournight.api_server.domain.store.domain.StoreType
+import com.ournight.api_server.api.host.dto.VenueUniversityInfo
 import java.math.BigDecimal
 import java.time.LocalDateTime
 import java.util.UUID
@@ -16,6 +17,7 @@ data class VenueInfoResult(
     val detailLocation: String?,
     val latitude: Double,
     val longitude: Double,
+    val university: VenueUniversityInfo?,
 )
 
 data class StoreDetailResult(
