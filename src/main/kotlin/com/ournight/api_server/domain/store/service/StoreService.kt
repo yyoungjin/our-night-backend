@@ -3,6 +3,7 @@ package com.ournight.api_server.domain.store.application
 import com.ournight.api_server.domain.call.model.CallOption
 import com.ournight.api_server.domain.call.repository.CallOptionRepository
 import com.ournight.api_server.domain.call.repository.CallRequestRepository
+import com.ournight.api_server.domain.guestbook.repository.GuestbookEntryRepository
 import com.ournight.api_server.domain.order.repository.IssueRepository
 import com.ournight.api_server.domain.order.repository.MenuSalesSummaryRepository
 import com.ournight.api_server.domain.order.repository.OrderItemChangeRepository
@@ -66,6 +67,7 @@ class StoreService(
 	private val storeTableRepository: StoreTableRepository,
 	private val storeTableZoneRepository: StoreTableZoneRepository,
 	private val storeScrapRepository: StoreScrapRepository,
+	private val guestbookEntryRepository: GuestbookEntryRepository,
 ) {
 
 	@Transactional
@@ -516,6 +518,8 @@ class StoreService(
 		storeTableRepository.deleteAllByStoreId(storeId)
 		storeTableZoneRepository.deleteAll(storeTableZoneRepository.findByStoreIdOrderByDisplayOrderAsc(storeId))
 		storeScrapRepository.deleteAllByStoreId(storeId)
+		guestbookEntryRepository.deleteTagsByStoreId(storeId)
+		guestbookEntryRepository.deleteAllByStoreId(storeId)
 		storeRepository.delete(store)
 	}
 
