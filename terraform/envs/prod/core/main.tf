@@ -13,13 +13,30 @@ resource "aws_route53_zone" "main" {
   name = "ournight.co.kr"
 }
 
+# alpha 계정 core state 에서 hosted zone NS 를 읽어 위임 (수동 -var 불필요)
+locals {
+  alpha_core_state_path = abspath("${path.module}/../../alpha/core/terraform.tfstate")
+  alpha_core_state = fileexists(local.alpha_core_state_path) ? jsondecode(file(local.alpha_core_state_path)) : null
+  alpha_name_servers       = try(local.alpha_core_state.outputs.alpha_name_servers.value, [])
+  alpha_image_name_servers = try(local.alpha_core_state.outputs.alpha_image_name_servers.value, [])
+}
+
 resource "aws_route53_record" "alpha_delegation" {
-  count   = length(var.alpha_name_servers) > 0 ? 1 : 0
+  count   = length(local.alpha_name_servers) > 0 ? 1 : 0
   zone_id = aws_route53_zone.main.zone_id
   name    = "alpha.ournight.co.kr"
   type    = "NS"
   ttl     = 300
-  records = var.alpha_name_servers
+  records = local.alpha_name_servers
+}
+
+resource "aws_route53_record" "alpha_image_delegation" {
+  count   = length(local.alpha_image_name_servers) > 0 ? 1 : 0
+  zone_id = aws_route53_zone.main.zone_id
+  name    = "alpha.image.ournight.co.kr"
+  type    = "NS"
+  ttl     = 300
+  records = local.alpha_image_name_servers
 }
 
 # ---------------------------------------------------

@@ -55,7 +55,7 @@ resource "aws_db_instance" "postgres" {
   final_snapshot_identifier = var.skip_final_snapshot ? null : var.final_snapshot_identifier
 
   lifecycle {
-    prevent_destroy = true
+    # prevent_destroy = true
     # import 후 state 에 비밀번호가 없어 매 plan 마다 재설정 시도할 수 있음 — 실제 마스터 비번은 AWS 가 노출하지 않음
     ignore_changes = [password]
   }

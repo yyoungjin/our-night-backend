@@ -19,7 +19,7 @@ resource "aws_route53_zone" "alpha_image" {
 
 resource "aws_route53_record" "alpha_image_delegation" {
   zone_id = aws_route53_zone.alpha.zone_id
-  name    = "alpha.image.ournight.co.kr"
+  name    = "alpha.image.ournight.co.kr."
   type    = "NS"
   ttl     = 300
   records = aws_route53_zone.alpha_image.name_servers
