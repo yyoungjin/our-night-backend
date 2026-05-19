@@ -11,7 +11,7 @@ ECR_IMAGE    := $(ECR_REGISTRY)/$(ECR_REPO):$(IMAGE_TAG)
 BUILD_COMMIT ?= $(shell git rev-parse HEAD 2>/dev/null || echo unknown)
 BUILD_TIME   ?= $(shell date -u +"%Y-%m-%dT%H:%M:%SZ")
 
-.PHONY: ecr-login docker-build docker-tag ecr-push ecr-release docker-buildx-push deploy-alpha
+.PHONY: ecr-login docker-build docker-tag ecr-push ecr-release docker-buildx-push deploy-alpha terraform-plan-alpha terraform-apply-alpha
 
 # 1. ECR 로그인 (AWS CLI 자격 증명 → Docker)
 ecr-login:
@@ -40,3 +40,10 @@ ecr-release: ecr-login docker-build docker-tag ecr-push
 deploy-alpha:
 	@test -n "$(IMAGE_TAG)" || (echo "Usage: make deploy-alpha IMAGE_TAG=<tag>" >&2; exit 64)
 	./scripts/deploy-alpha.sh $(IMAGE_TAG)
+
+# Terraform alpha — 로컬 터미널, export TF_VAR_db_password=... 후 실행
+terraform-plan-alpha:
+	PLAN_ONLY=1 ./scripts/terraform-apply-alpha.sh
+
+terraform-apply-alpha:
+	./scripts/terraform-apply-alpha.sh

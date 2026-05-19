@@ -56,7 +56,9 @@ kakao:
 
 app:
   client:
-    base-url: ${APP_CLIENT_BASE_URL:https://ournight.co.kr}
+    base-url: ${APP_CLIENT_BASE_URL:https://alpha.ournight.co.kr}
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:3000,https://alpha.ournight.co.kr}
 
 aws:
   s3:
