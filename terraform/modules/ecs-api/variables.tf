@@ -1,4 +1,4 @@
-variable "name_prefix"        { type = string }
+variable "name_prefix" { type = string }
 
 # true면 예전 2_app_infra (계정 000000000001)에서 쓰던 AWS 리소스 이름과 동일 (import·기존 인프라 인계용)
 variable "use_legacy_ournight_names" {
@@ -6,10 +6,10 @@ variable "use_legacy_ournight_names" {
   default = false
 }
 
-variable "vpc_id"             { type = string }
-variable "public_subnet_ids"  { type = list(string) }
+variable "vpc_id" { type = string }
+variable "public_subnet_ids" { type = list(string) }
 variable "private_subnet_ids" { type = list(string) }
-variable "route53_zone_id"    { type = string }
+variable "route53_zone_id" { type = string }
 
 variable "ecr_image" {
   type        = string
@@ -21,10 +21,16 @@ variable "api_domain" {
 }
 
 # Spring 앱 환경변수
-variable "spring_profile"     { type = string }
+variable "spring_profile" { type = string }
 variable "app_client_base_url" { type = string }
-variable "aws_s3_bucket"      { type = string }
-variable "aws_s3_domain"      { type = string }
+variable "cors_allowed_origins" {
+  type        = string
+  default     = null
+  nullable    = true
+  description = "Comma-separated CORS origins. Defaults to app_client_base_url."
+}
+variable "aws_s3_bucket" { type = string }
+variable "aws_s3_domain" { type = string }
 variable "ssm_parameter_prefix" {
   type        = string
   description = "SSM prefix (예: /ournight/alpha)"

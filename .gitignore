@@ -10,6 +10,7 @@ build/
 .env
 .env.docker
 .env.alpha
+.env.prod
 .env.local
 .env.*.local
 

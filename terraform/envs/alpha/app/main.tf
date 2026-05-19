@@ -33,6 +33,7 @@ module "ecs_api" {
 
   spring_profile       = "alpha"
   app_client_base_url  = var.app_client_base_url
+  cors_allowed_origins = var.app_client_base_url
   aws_s3_bucket        = "ournight-s3-alpha-runtime"
   aws_s3_domain        = "alpha.image.ournight.co.kr"
   ssm_parameter_prefix = "/ournight/alpha"

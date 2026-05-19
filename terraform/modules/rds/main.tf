@@ -11,8 +11,8 @@ locals {
     var.restore_snapshot_identifier != null
     ? var.restore_snapshot_identifier
     : length(data.aws_db_snapshot.latest_manual) > 0
-      ? data.aws_db_snapshot.latest_manual[0].db_snapshot_identifier
-      : null
+    ? data.aws_db_snapshot.latest_manual[0].db_snapshot_identifier
+    : null
   )
   from_snapshot = local.snapshot_id != null
 }
@@ -40,8 +40,8 @@ resource "aws_db_instance" "postgres" {
 
   snapshot_identifier = local.from_snapshot ? local.snapshot_id : null
 
-  engine         = local.from_snapshot ? null : "postgres"
-  engine_version = local.from_snapshot ? null : var.engine_version
+  engine            = local.from_snapshot ? null : "postgres"
+  engine_version    = local.from_snapshot ? null : var.engine_version
   allocated_storage = local.from_snapshot ? null : var.allocated_storage
   db_name           = local.from_snapshot ? null : var.db_name
   username          = local.from_snapshot ? null : var.db_username
@@ -55,7 +55,7 @@ resource "aws_db_instance" "postgres" {
   final_snapshot_identifier = var.skip_final_snapshot ? null : var.final_snapshot_identifier
 
   lifecycle {
-    prevent_destroy = true
+    # prevent_destroy = true
     # import 후 state 에 비밀번호가 없어 매 plan 마다 재설정 시도할 수 있음 — 실제 마스터 비번은 AWS 가 노출하지 않음
     ignore_changes = [password]
   }

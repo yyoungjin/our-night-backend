@@ -1,23 +1,35 @@
-# AWS ECR / Docker — 환경에 맞게 덮어쓰기: make ECR_REPO=... IMAGE_TAG=...
-AWS_REGION      ?= ap-northeast-2
-AWS_ACCOUNT_ID  ?= 000000000001
-# 로컬 빌드 태그와 ECR 리포지토리 이름은 별개 (ECR에는 보통 서비스명으로 생성)
+# AWS ECR / Docker
+# Alpha(개발): 000000000001  |  Prod(운영): 000000000002 — 계정별 ECR 레지스트리가 다릅니다.
+#
+# Alpha 예:
+#   IMAGE_TAG=$(git rev-parse --short HEAD) make ecr-release-alpha
+#
+# Prod 예 (AWS_PROFILE=prod 권장):
+#   IMAGE_TAG=$(git rev-parse --short HEAD) make ecr-release-prod
+#
+AWS_REGION              ?= ap-northeast-2
+AWS_ACCOUNT_ID_ALPHA    ?= 000000000001
+AWS_ACCOUNT_ID_PROD     ?= 000000000002
+AWS_ACCOUNT_ID          ?= $(AWS_ACCOUNT_ID_ALPHA)
+
 ECR_REPO        ?= ournight-api-server
 LOCAL_IMAGE     ?= ournight-api-server
 IMAGE_TAG       ?= amd64
 
-ECR_REGISTRY := $(AWS_ACCOUNT_ID).dkr.ecr.$(AWS_REGION).amazonaws.com
-ECR_IMAGE    := $(ECR_REGISTRY)/$(ECR_REPO):$(IMAGE_TAG)
+ECR_REGISTRY = $(AWS_ACCOUNT_ID).dkr.ecr.$(AWS_REGION).amazonaws.com
+ECR_IMAGE    = $(ECR_REGISTRY)/$(ECR_REPO):$(IMAGE_TAG)
 BUILD_COMMIT ?= $(shell git rev-parse HEAD 2>/dev/null || echo unknown)
 BUILD_TIME   ?= $(shell date -u +"%Y-%m-%dT%H:%M:%SZ")
 
-.PHONY: ecr-login docker-build docker-tag ecr-push ecr-release docker-buildx-push deploy-alpha terraform-plan-alpha terraform-apply-alpha
+.PHONY: ecr-login docker-build docker-tag ecr-push ecr-push-latest \
+	ecr-release ecr-release-alpha ecr-release-prod \
+	deploy-alpha terraform-plan-alpha terraform-apply-alpha
 
-# 1. ECR 로그인 (AWS CLI 자격 증명 → Docker)
+# --- 공통 단계 ---
+
 ecr-login:
 	aws ecr get-login-password --region $(AWS_REGION) | docker login --username AWS --password-stdin $(ECR_REGISTRY)
 
-# 2. 로컬 이미지 빌드 (linux/amd64, 로컬 Docker에 로드)
 docker-build:
 	docker build --platform linux/amd64 \
 		--build-arg BUILD_VERSION=$(IMAGE_TAG) \
@@ -25,16 +37,26 @@ docker-build:
 		--build-arg BUILD_TIME=$(BUILD_TIME) \
 		-t $(LOCAL_IMAGE):$(IMAGE_TAG) --load .
 
-# 3. ECR 주소로 태그
 docker-tag:
 	docker tag $(LOCAL_IMAGE):$(IMAGE_TAG) $(ECR_IMAGE)
 
-# 4. ECR로 푸시
 ecr-push:
 	docker push $(ECR_IMAGE)
 
-# 전체: 로그인 → 빌드 → 태그 → 푸시
+ecr-push-latest:
+	docker tag $(LOCAL_IMAGE):$(IMAGE_TAG) $(ECR_REGISTRY)/$(ECR_REPO):latest
+	docker push $(ECR_REGISTRY)/$(ECR_REPO):latest
+
+# 로그인 → 빌드 → 태그(:IMAGE_TAG) → 푸시 (기본: alpha 계정)
 ecr-release: ecr-login docker-build docker-tag ecr-push
+
+# Alpha(dev) ECR — AWS_PROFILE 미설정 시 기본 계정 자격 증명 사용
+ecr-release-alpha: AWS_ACCOUNT_ID = $(AWS_ACCOUNT_ID_ALPHA)
+ecr-release-alpha: ecr-release
+
+# Prod ECR — :IMAGE_TAG + :latest (deploy-prod.yml / terraform 기본 latest 와 동일)
+ecr-release-prod: AWS_ACCOUNT_ID = $(AWS_ACCOUNT_ID_PROD)
+ecr-release-prod: ecr-release ecr-push-latest
 
 # EC2에서 실행: IMAGE_TAG=<tag> make deploy-alpha
 deploy-alpha:
