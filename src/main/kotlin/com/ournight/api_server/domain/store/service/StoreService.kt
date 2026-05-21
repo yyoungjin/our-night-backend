@@ -71,6 +71,11 @@ class StoreService(
 	private val guestbookEntryRepository: GuestbookEntryRepository,
 	private val userRepository: UserRepository,
 ) {
+	private fun appendLatestNotice(store: Store, noticePayload: List<String>) {
+		val nextNotice = noticePayload.joinToString("\n")
+		if (store.notices.lastOrNull() == nextNotice) return
+		store.notices.add(nextNotice)
+	}
 
 	@Transactional
 	fun createOnboarding(user: User, command: StoreOnboardingCreateCommand): StoreOnboardingCreateResult {
@@ -209,7 +214,7 @@ class StoreService(
 		command.accountNumber?.let { store.accountNumber = it }
 		command.entranceFee?.let { store.entranceFee = it }
 		command.timeLimit?.let { store.timeLimit = it }
-		command.notice?.let { store.notices = it.toMutableList() }
+		command.notice?.let { appendLatestNotice(store, it) }
 
 		return store.id ?: error("store id is null")
 	}
@@ -239,7 +244,7 @@ class StoreService(
 			}
 		}
 		command.venueId?.let { store.venue = venueService.getVenue(it) }
-		command.notice?.let { store.notices = it.toMutableList() }
+		command.notice?.let { appendLatestNotice(store, it) }
 		command.bankName?.let { store.bankName = it }
 		command.accountNumber?.let { store.accountNumber = it }
 		command.entranceFee?.let { store.entranceFee = it }
