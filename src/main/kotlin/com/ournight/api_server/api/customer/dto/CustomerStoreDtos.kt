@@ -63,6 +63,7 @@ data class CustomerStoreDetailResponse(
     val id: UUID,
     val name: String,
     val description: String?,
+    val type: String,
     val address: String?,       // 상세 주소 (venue가 없을 수 있음)
     val bankName: String?,      // 계좌 정보 
     val accountNumber: String?, // 계좌 번호
