@@ -32,6 +32,7 @@ ecr-login:
 
 docker-build:
 	docker build --platform linux/amd64 \
+		--provenance=false --sbom=false \
 		--build-arg BUILD_VERSION=$(IMAGE_TAG) \
 		--build-arg BUILD_COMMIT=$(BUILD_COMMIT) \
 		--build-arg BUILD_TIME=$(BUILD_TIME) \
