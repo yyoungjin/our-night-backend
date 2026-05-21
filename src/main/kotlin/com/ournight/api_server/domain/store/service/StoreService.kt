@@ -34,6 +34,7 @@ import com.ournight.api_server.domain.pass.repository.PassRepository
 import com.ournight.api_server.domain.session.repository.SessionParticipantRepository
 import com.ournight.api_server.domain.session.repository.TableSessionRepository
 import com.ournight.api_server.domain.user.model.User
+import com.ournight.api_server.domain.user.repository.UserRepository
 import com.ournight.api_server.domain.venue.service.VenueService
 import com.ournight.api_server.api.host.dto.VenueCreateRequest
 import com.ournight.api_server.api.host.dto.VenueUniversityInfo
@@ -68,6 +69,7 @@ class StoreService(
 	private val storeTableZoneRepository: StoreTableZoneRepository,
 	private val storeScrapRepository: StoreScrapRepository,
 	private val guestbookEntryRepository: GuestbookEntryRepository,
+	private val userRepository: UserRepository,
 ) {
 
 	@Transactional
@@ -321,6 +323,23 @@ class StoreService(
 	fun getActiveStores(): List<Store> {
 		return storeRepository.findAll() // 활성화 여부와 관계없이 모든 스토어 반환
 			.onEach { it.initializeListViewFields() }
+	}
+
+	fun getStoresForAdminHostTransfer(): List<Store> {
+		return storeRepository.findAllForAdminHostTransfer()
+	}
+
+	@Transactional
+	fun transferHost(storeId: UUID, targetUserId: UUID): Store {
+		val store = storeRepository.findById(storeId).orElseThrow {
+			BusinessException(ErrorCode.STORE_NOT_FOUND)
+		}
+		val targetUser = userRepository.findById(targetUserId).orElseThrow {
+			BusinessException(ErrorCode.USER_NOT_FOUND)
+		}
+
+		store.host = targetUser
+		return store
 	}
 
     fun searchActiveStoresByNameOrUniversity(query: String): List<Store> {

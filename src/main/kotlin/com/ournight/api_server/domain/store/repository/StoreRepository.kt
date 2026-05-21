@@ -36,6 +36,10 @@ interface StoreRepository : JpaRepository<Store, UUID>, StoreRepositoryCustom {
         "SELECT s FROM Store s WHERE s.host = :host ORDER BY s.createdAt DESC NULLS LAST, s.id DESC",
     )
     fun findByHostOrderByNewestFirst(@Param("host") host: User): List<Store>
+
+    @EntityGraph(attributePaths = ["host"])
+    @Query("SELECT s FROM Store s ORDER BY s.createdAt DESC NULLS LAST, s.id DESC")
+    fun findAllForAdminHostTransfer(): List<Store>
 }
 
 interface StoreRepositoryCustom {
