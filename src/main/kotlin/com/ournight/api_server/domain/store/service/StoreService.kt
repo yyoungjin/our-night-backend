@@ -347,6 +347,22 @@ class StoreService(
 		return store
 	}
 
+	@Transactional
+	fun createVenueForStore(storeId: UUID, request: VenueCreateRequest): Store {
+		val store = storeRepository.findById(storeId).orElseThrow {
+			BusinessException(ErrorCode.STORE_NOT_FOUND)
+		}
+		if (store.venue != null) {
+			throw BusinessException(
+				errorCode = ErrorCode.BAD_REQUEST,
+				message = "이미 Venue가 연결된 주점입니다.",
+			)
+		}
+
+		store.venue = venueService.createVenue(request)
+		return store
+	}
+
     fun searchActiveStoresByNameOrUniversity(query: String): List<Store> {
         val normalized = query.trim()
         if (normalized.isBlank()) {
