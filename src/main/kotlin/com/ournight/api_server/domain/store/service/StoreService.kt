@@ -374,8 +374,7 @@ class StoreService(
 
         return storeRepository.searchActiveStoresByNameOrUniversityContaining(normalized)
             .filter { store ->
-                val venue = store.venue
-                store.isActive && !venue?.address.isNullOrBlank()
+                store.isActive && store.venue != null
             }
             .onEach { it.initializeBoundsListViewFields() }
     }
@@ -391,11 +390,10 @@ class StoreService(
         return storeRepository.findActiveStoresByBounds(minLat, maxLat, minLng, maxLng)
             .filter { store ->
                 val venue = store.venue
-                val hasAddress = !venue?.address.isNullOrBlank()
                 val isWithinBounds = venue != null &&
                     venue.latitude in minLat..maxLat &&
                     venue.longitude in minLng..maxLng
-                store.isActive && hasAddress && isWithinBounds
+                store.isActive && isWithinBounds
             }
             .onEach { it.initializeBoundsListViewFields() }
     }
@@ -406,11 +404,10 @@ class StoreService(
 
         return storeRepository.findActiveStoresByDate(dayStart, dayEnd)
             .filter { store ->
-                val hasAddress = !store.venue?.address.isNullOrBlank()
                 val overlaps = store.timeSlots.any { slot ->
                     slot.startTime.isBefore(dayEnd) && slot.endTime.isAfter(dayStart)
                 }
-                store.isActive && hasAddress && overlaps
+                store.isActive && store.venue != null && overlaps
             }
             .onEach { it.initializeDateListViewFields() }
     }

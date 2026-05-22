@@ -86,7 +86,6 @@ class StoreRepositoryImpl(
             .leftJoin(store.timeSlots, slot).fetchJoin()
             .where(
                 store.isActive.isTrue,
-                venue.address.trim().isNotEmpty,
                 store.name.containsIgnoreCase(query)
                     .or(university.name.containsIgnoreCase(query)),
             )
@@ -106,7 +105,6 @@ class StoreRepositoryImpl(
             .join(store.timeSlots, slot)
             .where(
                 store.isActive.isTrue,
-                venue.address.isNotEmpty,
                 slot.startTime.lt(dayEnd),
                 slot.endTime.gt(dayStart),
             )
@@ -147,7 +145,6 @@ class StoreRepositoryImpl(
             .leftJoin(store.timeSlots, slot).fetchJoin()
             .where(
                 store.isActive.isTrue,
-                venue.address.trim().isNotEmpty,
                 venue.latitude.goe(minLat),
                 venue.latitude.loe(maxLat),
                 venue.longitude.goe(minLng),
@@ -178,7 +175,6 @@ class StoreRepositoryImpl(
             .join(store.timeSlots, slot)
             .where(
                 store.isActive.isTrue,
-                venue.address.trim().isNotEmpty,
                 slot.startTime.lt(rangeEndExclusive),
                 slot.endTime.gt(rangeStart),
             )
