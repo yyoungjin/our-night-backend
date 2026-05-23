@@ -23,7 +23,8 @@ BUILD_TIME   ?= $(shell date -u +"%Y-%m-%dT%H:%M:%SZ")
 
 .PHONY: ecr-verify-account ecr-login docker-build docker-tag ecr-push ecr-push-latest \
 	ecr-release ecr-release-alpha ecr-release-prod \
-	deploy-alpha terraform-plan-alpha terraform-apply-alpha
+	deploy-alpha terraform-plan-alpha terraform-apply-alpha \
+	terraform-plan-prod terraform-apply-prod terraform-apply-prod-app
 
 # --- 공통 단계 ---
 
@@ -80,3 +81,17 @@ terraform-plan-alpha:
 
 terraform-apply-alpha:
 	./scripts/terraform-apply-alpha.sh
+
+# Terraform prod — AWS_PROFILE=prod (스크립트 기본값), IMAGE_TAG 필수
+terraform-plan-prod:
+	@test -n "$(IMAGE_TAG)" || (echo "Usage: make terraform-plan-prod IMAGE_TAG=<tag>" >&2; exit 64)
+	PLAN_ONLY=1 IMAGE_TAG=$(IMAGE_TAG) ./scripts/terraform-apply-prod.sh
+
+terraform-apply-prod:
+	@test -n "$(IMAGE_TAG)" || (echo "Usage: make terraform-apply-prod IMAGE_TAG=<tag>" >&2; exit 64)
+	IMAGE_TAG=$(IMAGE_TAG) ./scripts/terraform-apply-prod.sh
+
+# ECS 이미지만 반영 (core 생략)
+terraform-apply-prod-app:
+	@test -n "$(IMAGE_TAG)" || (echo "Usage: make terraform-apply-prod-app IMAGE_TAG=<tag>" >&2; exit 64)
+	APP_ONLY=1 IMAGE_TAG=$(IMAGE_TAG) ./scripts/terraform-apply-prod.sh
