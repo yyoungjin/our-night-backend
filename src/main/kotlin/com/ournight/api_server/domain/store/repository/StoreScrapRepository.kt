@@ -45,7 +45,6 @@ interface StoreScrapRepository : JpaRepository<StoreScrap, UUID> {
         left join fetch s.timeSlots
         where ss.user.id = :userId
           and s.isActive = true
-          and trim(v.address) <> ''
         order by ss.createdAt desc
         """
     )

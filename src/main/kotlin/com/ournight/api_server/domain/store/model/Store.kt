@@ -51,7 +51,7 @@ class Store(
 	@Column(nullable = false, length = 100)
 	var name: String,
 
-	@Column(nullable = false, length = 500)
+	@Column(nullable = false, length = 1000)
 	var description: String = "",
 
 	@Column(name = "host_contact", nullable = false, length = 50)
@@ -106,4 +106,3 @@ class Store(
 //	var usePos: Boolean = false,
 
 )
-
