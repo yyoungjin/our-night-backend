@@ -234,6 +234,7 @@ class CustomerStoreController(
             id = store.id!!,
             name = store.name,
             description = store.description,
+            type = store.type.name,
             address = store.venue?.address, // venue가 null일 수 있음
             bankName = store.bankName,
             accountNumber = store.accountNumber,

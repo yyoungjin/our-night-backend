@@ -36,6 +36,10 @@ interface StoreRepository : JpaRepository<Store, UUID>, StoreRepositoryCustom {
         "SELECT s FROM Store s WHERE s.host = :host ORDER BY s.createdAt DESC NULLS LAST, s.id DESC",
     )
     fun findByHostOrderByNewestFirst(@Param("host") host: User): List<Store>
+
+    @EntityGraph(attributePaths = ["host", "venue", "venue.university"])
+    @Query("SELECT s FROM Store s ORDER BY s.createdAt DESC NULLS LAST, s.id DESC")
+    fun findAllForAdminHostTransfer(): List<Store>
 }
 
 interface StoreRepositoryCustom {
@@ -82,7 +86,6 @@ class StoreRepositoryImpl(
             .leftJoin(store.timeSlots, slot).fetchJoin()
             .where(
                 store.isActive.isTrue,
-                venue.address.trim().isNotEmpty,
                 store.name.containsIgnoreCase(query)
                     .or(university.name.containsIgnoreCase(query)),
             )
@@ -102,7 +105,6 @@ class StoreRepositoryImpl(
             .join(store.timeSlots, slot)
             .where(
                 store.isActive.isTrue,
-                venue.address.isNotEmpty,
                 slot.startTime.lt(dayEnd),
                 slot.endTime.gt(dayStart),
             )
@@ -143,7 +145,6 @@ class StoreRepositoryImpl(
             .leftJoin(store.timeSlots, slot).fetchJoin()
             .where(
                 store.isActive.isTrue,
-                venue.address.trim().isNotEmpty,
                 venue.latitude.goe(minLat),
                 venue.latitude.loe(maxLat),
                 venue.longitude.goe(minLng),
@@ -174,7 +175,6 @@ class StoreRepositoryImpl(
             .join(store.timeSlots, slot)
             .where(
                 store.isActive.isTrue,
-                venue.address.trim().isNotEmpty,
                 slot.startTime.lt(rangeEndExclusive),
                 slot.endTime.gt(rangeStart),
             )

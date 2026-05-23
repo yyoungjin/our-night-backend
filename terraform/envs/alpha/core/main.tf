@@ -97,6 +97,10 @@ module "image_cdn" {
   route53_zone_id = aws_route53_zone.alpha_image.zone_id
   is_spa          = false
   price_class     = "PriceClass_100"
+  cors_allowed_origins = [
+    "https://alpha.ournight.co.kr",
+    "http://localhost:3000",
+  ]
 
   # import 한 기존 리소스와 동일하게 (origin_id/코멘트/OAC/태그 변경 시 CF 재배포)
   distribution_comment = "alpha runtime images (ournight-s3-alpha-runtime)"

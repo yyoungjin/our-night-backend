@@ -34,6 +34,7 @@ import com.ournight.api_server.domain.pass.repository.PassRepository
 import com.ournight.api_server.domain.session.repository.SessionParticipantRepository
 import com.ournight.api_server.domain.session.repository.TableSessionRepository
 import com.ournight.api_server.domain.user.model.User
+import com.ournight.api_server.domain.user.repository.UserRepository
 import com.ournight.api_server.domain.venue.service.VenueService
 import com.ournight.api_server.api.host.dto.VenueCreateRequest
 import com.ournight.api_server.api.host.dto.VenueUniversityInfo
@@ -68,7 +69,13 @@ class StoreService(
 	private val storeTableZoneRepository: StoreTableZoneRepository,
 	private val storeScrapRepository: StoreScrapRepository,
 	private val guestbookEntryRepository: GuestbookEntryRepository,
+	private val userRepository: UserRepository,
 ) {
+	private fun appendLatestNotice(store: Store, noticePayload: List<String>) {
+		val nextNotice = noticePayload.joinToString("\n")
+		if (store.notices.lastOrNull() == nextNotice) return
+		store.notices.add(nextNotice)
+	}
 
 	@Transactional
 	fun createOnboarding(user: User, command: StoreOnboardingCreateCommand): StoreOnboardingCreateResult {
@@ -207,7 +214,7 @@ class StoreService(
 		command.accountNumber?.let { store.accountNumber = it }
 		command.entranceFee?.let { store.entranceFee = it }
 		command.timeLimit?.let { store.timeLimit = it }
-		command.notice?.let { store.notices = it.toMutableList() }
+		command.notice?.let { appendLatestNotice(store, it) }
 
 		return store.id ?: error("store id is null")
 	}
@@ -237,7 +244,7 @@ class StoreService(
 			}
 		}
 		command.venueId?.let { store.venue = venueService.getVenue(it) }
-		command.notice?.let { store.notices = it.toMutableList() }
+		command.notice?.let { appendLatestNotice(store, it) }
 		command.bankName?.let { store.bankName = it }
 		command.accountNumber?.let { store.accountNumber = it }
 		command.entranceFee?.let { store.entranceFee = it }
@@ -323,6 +330,39 @@ class StoreService(
 			.onEach { it.initializeListViewFields() }
 	}
 
+	fun getStoresForAdminHostTransfer(): List<Store> {
+		return storeRepository.findAllForAdminHostTransfer()
+	}
+
+	@Transactional
+	fun transferHost(storeId: UUID, targetUserId: UUID): Store {
+		val store = storeRepository.findById(storeId).orElseThrow {
+			BusinessException(ErrorCode.STORE_NOT_FOUND)
+		}
+		val targetUser = userRepository.findById(targetUserId).orElseThrow {
+			BusinessException(ErrorCode.USER_NOT_FOUND)
+		}
+
+		store.host = targetUser
+		return store
+	}
+
+	@Transactional
+	fun createVenueForStore(storeId: UUID, request: VenueCreateRequest): Store {
+		val store = storeRepository.findById(storeId).orElseThrow {
+			BusinessException(ErrorCode.STORE_NOT_FOUND)
+		}
+		if (store.venue != null) {
+			throw BusinessException(
+				errorCode = ErrorCode.BAD_REQUEST,
+				message = "이미 Venue가 연결된 주점입니다.",
+			)
+		}
+
+		store.venue = venueService.createVenue(request)
+		return store
+	}
+
     fun searchActiveStoresByNameOrUniversity(query: String): List<Store> {
         val normalized = query.trim()
         if (normalized.isBlank()) {
@@ -334,8 +374,7 @@ class StoreService(
 
         return storeRepository.searchActiveStoresByNameOrUniversityContaining(normalized)
             .filter { store ->
-                val venue = store.venue
-                store.isActive && !venue?.address.isNullOrBlank()
+                store.isActive && store.venue != null
             }
             .onEach { it.initializeBoundsListViewFields() }
     }
@@ -351,11 +390,10 @@ class StoreService(
         return storeRepository.findActiveStoresByBounds(minLat, maxLat, minLng, maxLng)
             .filter { store ->
                 val venue = store.venue
-                val hasAddress = !venue?.address.isNullOrBlank()
                 val isWithinBounds = venue != null &&
                     venue.latitude in minLat..maxLat &&
                     venue.longitude in minLng..maxLng
-                store.isActive && hasAddress && isWithinBounds
+                store.isActive && isWithinBounds
             }
             .onEach { it.initializeBoundsListViewFields() }
     }
@@ -366,11 +404,10 @@ class StoreService(
 
         return storeRepository.findActiveStoresByDate(dayStart, dayEnd)
             .filter { store ->
-                val hasAddress = !store.venue?.address.isNullOrBlank()
                 val overlaps = store.timeSlots.any { slot ->
                     slot.startTime.isBefore(dayEnd) && slot.endTime.isAfter(dayStart)
                 }
-                store.isActive && hasAddress && overlaps
+                store.isActive && store.venue != null && overlaps
             }
             .onEach { it.initializeDateListViewFields() }
     }

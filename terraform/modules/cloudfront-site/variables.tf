@@ -60,3 +60,9 @@ variable "s3_tags" {
   default     = null
   description = "null 이면 Name 만 버킷명으로"
 }
+
+variable "cors_allowed_origins" {
+  type        = list(string)
+  default     = []
+  description = "비어있지 않으면 CloudFront 응답에 CORS 헤더를 추가한다. 이미지 CDN 다운로드용."
+}
