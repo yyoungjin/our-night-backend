@@ -15,7 +15,7 @@ import java.util.UUID
 
 
 @Component
-@Profile("local", "loadtest")
+@Profile("local-mock", "loadtest")
 class MockAuthFilter(
     private val userRepository: UserRepository
 ) : OncePerRequestFilter() {

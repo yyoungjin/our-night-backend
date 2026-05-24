@@ -10,7 +10,7 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 import kotlin.jvm.java
 
 @Configuration
-@Profile("local")
+@Profile("local-mock")
 class DevSecurityConfig(
     private val mockAuthFilter: MockAuthFilter
 ) {

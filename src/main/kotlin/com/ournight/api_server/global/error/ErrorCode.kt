@@ -90,6 +90,9 @@ enum class ErrorCode(
 
 	// issue관리
 	ISSUE_NOT_FOUND(HttpStatus.NOT_FOUND, "ISSUE_001", "정의된 적 없는 이슈입니다."),
-	INVALID_ISSUE_WITH_NO_QUANTITY(HttpStatus.FORBIDDEN, "ISSUE_002", "QTY 하나 이상이 없어서 환불금 계산을 할 수 없습니다.")
+	INVALID_ISSUE_WITH_NO_QUANTITY(HttpStatus.FORBIDDEN, "ISSUE_002", "QTY 하나 이상이 없어서 환불금 계산을 할 수 없습니다."),
+
+	// 대기 현황
+	WAITING_STATUS_NOT_FOUND(HttpStatus.NOT_FOUND, "WAITING_001", "존재하지 않는 대기 현황입니다.")
 	;
 }
