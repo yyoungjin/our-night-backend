@@ -8,7 +8,7 @@ data class AdminStoreHostResponse(
     val type: String,
     val isActive: Boolean,
     val hostUserId: UUID,
-    val hostKakaoId: Long,
+    val hostKakaoId: Long?,
     val hostNickname: String,
     val venue: AdminStoreVenueResponse?,
 )

@@ -43,6 +43,21 @@ interface OrderRepository : JpaRepository<Order, UUID>, OrderRepositoryCustom {
         @Param("statuses") statuses: Collection<OrderStatus>,
     ): List<Order>
 
+    @Query("""
+        SELECT o FROM Order o 
+        JOIN FETCH o.session s
+        JOIN FETCH s.table t
+        WHERE t.store.id = :storeId
+          AND o.status IN :statuses
+          AND s.id in (:sessionIds)
+        ORDER BY o.orderedAt ASC
+    """)
+    fun findAllByStoreIdAndSessionIdAndStatuses(
+        @Param("storeId") storeId: UUID,
+        @Param("sessionIds") sessionIds: Collection<UUID>,
+        @Param("statuses") statuses: Collection<OrderStatus>,
+    ): List<Order>
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("""
         SELECT o FROM Order o
@@ -203,7 +218,8 @@ interface OrderRepositoryCustom {
     fun findHallOrdersPage(
         storeId: UUID,
         status: OrderStatus,
-        timeSlotIds: Collection<UUID>,
+        activeTimeSlotIds: Collection<UUID>,
+        activeSessionIds: Collection<UUID>,
         cursor: OrderCursor?,
         limitPlusOne: Int,
     ): List<Order>
@@ -213,7 +229,8 @@ interface OrderRepositoryCustom {
     fun findKitchenOrdersPage(
         storeId: UUID,
         status: OrderStatus,
-        timeSlotIds: Collection<UUID>,
+        activeTimeSlotIds: Collection<UUID>,
+        activeSessionIds: Collection<UUID>,
         cursor: OrderCursor?,
         limitPlusOne: Int
     ): List<Order>
@@ -221,7 +238,8 @@ interface OrderRepositoryCustom {
     fun findByStoreIdAndIds(
         storeId: UUID,
         orderIds: Collection<UUID>,
-        timeSlotIds: Collection<UUID>,
+        activeTimeSlotIds: Collection<UUID>,
+        activeSessionIds: Collection<UUID>,
     ): List<Order>
 
 }
@@ -274,18 +292,21 @@ class OrderRepositoryImpl(
     override fun findHallOrdersPage(
         storeId: UUID,
         status: OrderStatus,
-        timeSlotIds: Collection<UUID>,
+        activeTimeSlotIds: Collection<UUID>,
+        activeSessionIds: Collection<UUID>,
         cursor: OrderCursor?,
         limitPlusOne: Int,
     ): List<Order> {
-        if (timeSlotIds.isEmpty()) return emptyList()
+        val operationalPredicate = operationalOrderPredicate(activeTimeSlotIds, activeSessionIds)
+            ?: return emptyList()
+
         return queryFactory
             .selectFrom(order)
             .join(order.session, tableSession).fetchJoin()
             .join(tableSession.table, storeTable).fetchJoin()
             .where(
                 storeTable.store.id.eq(storeId),
-                order.timeSlot.id.`in`(timeSlotIds),
+                operationalPredicate,
                 order.status.eq(status),
                 hallCursorPredicate(cursor)
             )
@@ -313,18 +334,21 @@ class OrderRepositoryImpl(
     override fun findKitchenOrdersPage(
         storeId: UUID,
         status: OrderStatus,
-        timeSlotIds: Collection<UUID>,
+        activeTimeSlotIds: Collection<UUID>,
+        activeSessionIds: Collection<UUID>,
         cursor: OrderCursor?,
         limitPlusOne: Int
     ): List<Order> {
-        if (timeSlotIds.isEmpty()) return emptyList()
+        val operationalPredicate = operationalOrderPredicate(activeTimeSlotIds, activeSessionIds)
+            ?: return emptyList()
+
         return queryFactory
             .selectFrom(order)
             .join(order.session, tableSession).fetchJoin()
             .join(tableSession.table, storeTable).fetchJoin()
             .where(
                 storeTable.store.id.eq(storeId),
-                order.timeSlot.id.`in`(timeSlotIds),
+                operationalPredicate,
                 order.status.eq(status),
                 kitchenCursorPredicate(cursor)
             )
@@ -342,19 +366,43 @@ class OrderRepositoryImpl(
     override fun findByStoreIdAndIds(
         storeId: UUID,
         orderIds: Collection<UUID>,
-        timeSlotIds: Collection<UUID>,
+        activeTimeSlotIds: Collection<UUID>,
+        activeSessionIds: Collection<UUID>,
     ): List<Order> {
-        if (orderIds.isEmpty() || timeSlotIds.isEmpty()) return emptyList()
+        if (orderIds.isEmpty()) return emptyList()
+
+        val operationalPredicate = operationalOrderPredicate(activeTimeSlotIds, activeSessionIds)
+            ?: return emptyList()
+
         return queryFactory
             .selectFrom(order)
             .join(order.session, tableSession).fetchJoin()
             .join(tableSession.table, storeTable).fetchJoin()
             .where(
                 storeTable.store.id.eq(storeId),
-                order.timeSlot.id.`in`(timeSlotIds),
+                operationalPredicate,
                 order.id.`in`(orderIds),
             )
             .orderBy(order.orderedAt.desc(), order.id.desc())
             .fetch()
+    }
+
+    private fun operationalOrderPredicate(
+        activeTimeSlotIds: Collection<UUID>,
+        activeSessionIds: Collection<UUID>,
+    ): BooleanExpression? {
+        val activeSlotPredicate = activeTimeSlotIds
+            .takeIf { it.isNotEmpty() }
+            ?.let { order.timeSlot.id.`in`(it) }
+        val activeSessionPredicate = activeSessionIds
+            .takeIf { it.isNotEmpty() }
+            ?.let { tableSession.id.`in`(it) }
+
+        return when {
+            activeSlotPredicate != null && activeSessionPredicate != null ->
+                activeSlotPredicate.or(activeSessionPredicate)
+            activeSlotPredicate != null -> activeSlotPredicate
+            else -> activeSessionPredicate
+        }
     }
 }

@@ -46,7 +46,7 @@ class AuthService (
         )
 
         val userId = user.id!!
-        val accessToken = jwtTokenProvider.createAccessToken(userId, user.role)
+        val accessToken = jwtTokenProvider.createAccessToken(userId, user.role, user.authType)
         val refreshToken = jwtTokenProvider.createRefreshToken(userId)
 
         refreshTokenRepository.save(RefreshToken.from(userId, refreshToken))
@@ -74,7 +74,7 @@ class AuthService (
             BusinessException(ErrorCode.USER_NOT_FOUND)
         }
 
-        val newAccessToken = jwtTokenProvider.createAccessToken(user.id!!, user.role)
+        val newAccessToken = jwtTokenProvider.createAccessToken(user.id!!, user.role, user.authType)
 
         // 동일 계정 다중 POS 사용을 위해 refresh token은 사용자당 1개가 아니라
         // 로그인 세션별로 유지한다. reissue에서는 access token만 갱신한다.

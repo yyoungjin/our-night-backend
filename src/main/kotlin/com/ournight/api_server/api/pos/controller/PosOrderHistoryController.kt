@@ -24,8 +24,9 @@ class PosOrderHistoryController(
     fun listActiveOrders(
         @LoginUser user: User,
         @PathVariable storeId: UUID,
+        @RequestParam(required = false) slotId: UUID?,
     ): PosTableOrderSummaryListResponse =
-        posOrderQueryService.listActiveTables(storeId)
+        posOrderQueryService.listActiveTables(storeId, slotId)
 
     @GetMapping("/active/{tableId}")
     @CheckStoreOwner

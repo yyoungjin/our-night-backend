@@ -64,11 +64,12 @@ class BaseDevSeedServiceTest {
                         kakaoId = src.kakaoId,
                         nickname = src.nickname,
                         role = src.role,
+                        authType = src.authType,
                     )
                 } else {
                     src
                 }
-                usersByKakao[saved.kakaoId] = saved
+                saved.kakaoId?.let { usersByKakao[it] = saved }
                 saved
             }
 

@@ -6,7 +6,7 @@ import java.util.UUID
 data class AdminPassView(
     val passId: UUID,
     val userId: UUID,
-    val kakaoId: Long,
+    val kakaoId: Long?,
     val nickname: String,
     val storeId: UUID,
     val storeName: String,
