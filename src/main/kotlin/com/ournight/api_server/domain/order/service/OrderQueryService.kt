@@ -72,8 +72,17 @@ class OrderQueryService(
     }
 
 
-    fun listUserOrders(userId: UUID, storeId: UUID): List<UserOrderResponse> {
-        val orders = orderRepository.findUserOrders(userId, storeId)
+    fun listUserOrders(userId: UUID, storeId: UUID, tableId: UUID? = null): List<UserOrderResponse> {
+        val orders = if (tableId != null) {
+            orderRepository.findUserOrdersInSession(userId, storeId, tableId, SessionStatus.ACTIVE)
+        } else {
+            orderRepository.findUserOrders(userId, storeId)
+        }
+
+        return toUserOrderResponses(orders)
+    }
+
+    private fun toUserOrderResponses(orders: List<Order>): List<UserOrderResponse> {
         if (orders.isEmpty()) return emptyList()
 
         val orderIds = orders.mapNotNull { it.id }

@@ -55,8 +55,8 @@ class OrderService(
     fun getServingPendingItems(storeId: UUID): List<HallServingResponse> =
         query.getServingPendingItems(storeId)
 
-    fun listUserOrders(userId: UUID, storeId: UUID): List<UserOrderResponse> =
-        query.listUserOrders(userId, storeId)
+    fun listUserOrders(userId: UUID, storeId: UUID, tableId: UUID? = null): List<UserOrderResponse> =
+        query.listUserOrders(userId, storeId, tableId)
 
     fun findRoundsByTable(storeId: UUID, tableId: UUID): List<OrderRoundResponse> =
         query.findRoundsByTable(storeId, tableId)

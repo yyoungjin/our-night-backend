@@ -124,6 +124,25 @@ interface OrderRepository : JpaRepository<Order, UUID>, OrderRepositoryCustom {
     @Query("""
         select distinct o
         from Order o
+        join o.session s
+        join s.participants sp
+        join sp.pass p
+        where p.user.id = :userId
+          and s.table.store.id = :storeId
+          and s.table.id = :tableId
+          and s.status = :sessionStatus
+        order by o.orderedAt desc, o.sessionOrderSequence desc
+    """)
+    fun findUserOrdersInSession(
+        @Param("userId") userId: UUID,
+        @Param("storeId") storeId: UUID,
+        @Param("tableId") tableId: UUID,
+        @Param("sessionStatus") sessionStatus: SessionStatus,
+    ): List<Order>
+
+    @Query("""
+        select distinct o
+        from Order o
         left join fetch o.orderItems oi
         left join fetch oi.menu m
         where o.session.id = :sessionId
