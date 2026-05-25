@@ -304,7 +304,7 @@ class SessionService(
             addParticipant(session, pass)
         }
 
-        // publishTableSummary(tableId)
+        publishTableSummary(tableId)
         return participant
     }
 

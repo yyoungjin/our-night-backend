@@ -1,18 +1,18 @@
 package com.ournight.api_server.domain.notification.service
 
+import com.fasterxml.jackson.databind.ObjectMapper
 import com.ournight.api_server.domain.notification.PosStreamKey
 import com.ournight.api_server.global.error.ErrorCode
 import com.ournight.api_server.global.error.exception.BusinessException
 import jakarta.annotation.PostConstruct
+import jakarta.annotation.PreDestroy
 import org.slf4j.LoggerFactory
 import org.springframework.data.domain.Range
 import org.springframework.data.redis.connection.stream.MapRecord
 import org.springframework.data.redis.connection.stream.ReadOffset
+import org.springframework.data.redis.connection.stream.StreamReadOptions
 import org.springframework.data.redis.connection.stream.StreamOffset
 import org.springframework.data.redis.core.StringRedisTemplate
-import org.springframework.data.redis.stream.StreamListener
-import org.springframework.data.redis.stream.StreamMessageListenerContainer
-import org.springframework.data.redis.stream.Subscription
 import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.stereotype.Service
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter
@@ -23,11 +23,13 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.Executors
+import java.util.concurrent.Future
+import java.util.concurrent.TimeUnit
 
 @Service
 class SseNotificationService(
     private val redisTemplate: StringRedisTemplate,
-    private val streamContainer: StreamMessageListenerContainer<String, MapRecord<String, String, String>>,
+    private val objectMapper: ObjectMapper,
 ) {
     private val logger = LoggerFactory.getLogger(javaClass)
 
@@ -55,17 +57,23 @@ class SseNotificationService(
     )
 
     private val emitters = ConcurrentHashMap<String, CopyOnWriteArrayList<SseEmitter>>()
-    private val subscriptions = ConcurrentHashMap<String, Subscription>()
+    private val streamReaders = ConcurrentHashMap<String, Future<*>>()
     private val queues = ConcurrentHashMap<String, ArrayBlockingQueue<SseMsg>>()
     private fun queueOf(chanKey: String) = queues.computeIfAbsent(chanKey) { ArrayBlockingQueue(2000) }
 
     private val replayQueues = ConcurrentHashMap<SseEmitter, ArrayBlockingQueue<SseMsg>>()
     private fun replayQueueOf(emitter: SseEmitter) =
         replayQueues.computeIfAbsent(emitter) { ArrayBlockingQueue(500) }
+    private val outboundQueues = ConcurrentHashMap<SseEmitter, ArrayBlockingQueue<SseMsg>>()
+    private fun outboundQueueOf(emitter: SseEmitter) =
+        outboundQueues.computeIfAbsent(emitter) { ArrayBlockingQueue(500) }
     private val connectionIds = ConcurrentHashMap<SseEmitter, String>()
 
     private val senderWorkers = 16
     private val senderExec = Executors.newFixedThreadPool(senderWorkers)
+    private val emitterSenderExec = Executors.newCachedThreadPool()
+    private val streamReaderExec = Executors.newCachedThreadPool()
+    private val emitterSenderTasks = ConcurrentHashMap<SseEmitter, Future<*>>()
     private fun shard(chanKey: String) = (chanKey.hashCode() and Int.MAX_VALUE) % senderWorkers
     private val activeFlag = ConcurrentHashMap<String, Boolean>()
     private val activeKeys = Array(senderWorkers) { ConcurrentLinkedQueue<String>() }
@@ -98,7 +106,7 @@ class SseNotificationService(
         markActive(chanKey)
         logger.info("[SSE-CONNECT] storeId={} connectionId={} lastEventId={}", storeIdStr, safeConnectionId, lastEventId)
 
-        sendToEmitter(emitter, "connect", "connected", "0-0")
+        enqueueOutbound(chanKey, emitter, SseMsg("connect", "connected", "0-0"))
 
         if (!lastEventId.isNullOrBlank()) {
             replayMissingEvents(sKey, lastEventId, emitter)
@@ -115,36 +123,17 @@ class SseNotificationService(
         }
     }
 
-    private fun startRedisSubscription(chanKey: String, streamKey: String) {
-        subscriptions.compute(chanKey) { _, existing ->
+    private fun startRedisReader(chanKey: String, streamKey: String) {
+        streamReaders.compute(chanKey) { _, existing ->
             if (existing != null) return@compute existing
 
-            val listener = StreamListener<String, MapRecord<String, String, String>> { message ->
-                try {
-                    val type = message.value["type"] ?: "UNKNOWN"
-                    val payload = message.value["payload"] ?: "{}"
-                    val id = message.id.toString()
-                    if (type !in knownEventNames) {
-                        logger.warn("Unknown SSE event type: type={} id={} streamKey={}", type, id, streamKey)
-                        enqueue(chanKey, SseMsg("RELOAD_REQUIRED", "{}", id))
-                        return@StreamListener
-                    }
-
-                    enqueue(chanKey, SseMsg(type, payload, id))
-                } catch (e: Exception) {
-                    logger.error("Error processing redis message", e)
-                }
-            }
-
             try {
-                val subscription = streamContainer.receive(
-                    StreamOffset.create(streamKey, ReadOffset.latest()),
-                    listener
-                )
-                logger.info("Redis Subscription Started: chanKey=$chanKey")
-                subscription
+                val startId = currentStreamTailId(streamKey)
+                val task = streamReaderExec.submit { readStreamLoop(chanKey, streamKey, startId) }
+                logger.info("Redis Stream Reader Started: chanKey={} streamKey={} startId={}", chanKey, streamKey, startId)
+                task
             } catch (e: Exception) {
-                logger.error("Failed to start redis subscription", e)
+                logger.error("Failed to start redis stream reader", e)
                 null
             }
         }
@@ -152,9 +141,94 @@ class SseNotificationService(
 
     @PostConstruct
     fun init() {
-        streamContainer.start()
         startSenders()
     }
+
+    @PreDestroy
+    fun shutdown() {
+        logger.info("[SSE-SHUTDOWN] notifying active emitters before service stop")
+        emitters.forEach { (chanKey, list) ->
+            list.forEach { emitter ->
+                sendToEmitter(emitter, "RELOAD_REQUIRED", "{}", "0-0")
+                emitter.complete()
+                unregisterEmitter(chanKey, emitter, "shutdown")
+            }
+        }
+        streamReaders.values.forEach { it.cancel(true) }
+        emitterSenderTasks.values.forEach { it.cancel(true) }
+        streamReaderExec.shutdownNow()
+        emitterSenderExec.shutdownNow()
+        senderExec.shutdownNow()
+    }
+
+    private fun readStreamLoop(chanKey: String, streamKey: String, initialLastSeenId: String) {
+        var lastSeenId = initialLastSeenId
+        val options = StreamReadOptions.empty()
+            .count(100)
+            .block(Duration.ofSeconds(2))
+
+        while (!Thread.currentThread().isInterrupted && emitters.containsKey(chanKey)) {
+            try {
+                val records = redisTemplate.opsForStream<String, String>().read(
+                    options,
+                    StreamOffset.create(streamKey, ReadOffset.from(lastSeenId))
+                ) ?: emptyList()
+
+                for (record in records) {
+                    lastSeenId = record.id.toString()
+                    enqueueRecord(chanKey, streamKey, record)
+                }
+            } catch (e: InterruptedException) {
+                Thread.currentThread().interrupt()
+            } catch (e: Exception) {
+                logger.warn("Redis stream read failed: chanKey={} streamKey={} lastSeenId={}", chanKey, streamKey, lastSeenId)
+                enqueue(chanKey, SseMsg("RELOAD_REQUIRED", "{}", "0-0"))
+                Thread.sleep(1000)
+            }
+        }
+
+        logger.info("Redis Stream Reader Stopped: chanKey={} streamKey={} lastSeenId={}", chanKey, streamKey, lastSeenId)
+    }
+
+    private fun enqueueRecord(chanKey: String, streamKey: String, message: MapRecord<String, String, String>) {
+        try {
+            val type = message.value["type"] ?: "UNKNOWN"
+            val payload = message.value["payload"] ?: "{}"
+            val id = message.id.toString()
+            if (type !in knownEventNames) {
+                logger.warn("Unknown SSE event type: type={} id={} streamKey={}", type, id, streamKey)
+                enqueue(chanKey, SseMsg("RELOAD_REQUIRED", "{}", id))
+                return
+            }
+
+            enqueue(chanKey, SseMsg(type, payloadWithOutboxEventId(payload, message.value["eventId"]), id))
+        } catch (e: Exception) {
+            logger.error("Error processing redis message", e)
+        }
+    }
+
+    private fun payloadWithOutboxEventId(payload: String, outboxEventId: String?): String {
+        if (outboxEventId.isNullOrBlank()) return payload
+
+        return try {
+            val node = objectMapper.readTree(payload)
+            if (!node.isObject) return payload
+
+            (node as com.fasterxml.jackson.databind.node.ObjectNode)
+                .put("__outboxEventId", outboxEventId)
+            objectMapper.writeValueAsString(node)
+        } catch (_: Exception) {
+            payload
+        }
+    }
+
+    private fun currentStreamTailId(streamKey: String): String =
+        try {
+            val info = redisTemplate.opsForStream<String, String>().info(streamKey)
+            info.lastGeneratedId() ?: info.lastEntryId() ?: "0-0"
+        } catch (_: Exception) {
+            "0-0"
+        }
 
     private fun startSenders() {
         repeat(senderWorkers) { idx ->
@@ -223,7 +297,7 @@ class SseNotificationService(
 
     private fun broadcastNow(chanKey: String, msg: SseMsg) {
         emitters[chanKey]?.forEach { emitter ->
-            sendToEmitter(emitter, msg.name, msg.data, msg.id)
+            enqueueOutbound(chanKey, emitter, msg)
         }
     }
 
@@ -242,13 +316,15 @@ class SseNotificationService(
             var n = 0
             while (n++ < limitPerEmitter) {
                 val msg = q.poll() ?: break
-                sendToEmitter(emitter, msg.name, msg.data, msg.id)
+                enqueueOutbound(chanKey, emitter, msg)
             }
         }
     }
 
     private fun registerEmitter(chanKey: String, emitter: SseEmitter, streamKey: String, connectionId: String) {
         connectionIds[emitter] = connectionId
+        outboundQueueOf(emitter)
+        startEmitterSender(chanKey, emitter, connectionId)
         emitter.onCompletion { unregisterEmitter(chanKey, emitter, "completion") }
         emitter.onTimeout { emitter.complete(); unregisterEmitter(chanKey, emitter, "timeout") }
         emitter.onError {
@@ -262,18 +338,51 @@ class SseNotificationService(
             newList
         }
 
-        startRedisSubscription(chanKey, streamKey)
+        startRedisReader(chanKey, streamKey)
+    }
+
+    private fun startEmitterSender(chanKey: String, emitter: SseEmitter, connectionId: String) {
+        val task = emitterSenderExec.submit {
+            while (!Thread.currentThread().isInterrupted && outboundQueues.containsKey(emitter)) {
+                val msg = try {
+                    outboundQueues[emitter]?.poll(30, TimeUnit.SECONDS)
+                } catch (e: InterruptedException) {
+                    Thread.currentThread().interrupt()
+                    null
+                } ?: continue
+
+                if (!sendToEmitter(emitter, msg.name, msg.data, msg.id)) {
+                    unregisterEmitter(chanKey, emitter, "send-failed")
+                    break
+                }
+            }
+            logger.info("[SSE-SENDER-STOP] storeId={} connectionId={}", chanKey, connectionId)
+        }
+        emitterSenderTasks[emitter] = task
+    }
+
+    private fun enqueueOutbound(chanKey: String, emitter: SseEmitter, msg: SseMsg) {
+        val q = outboundQueues[emitter] ?: return
+        if (q.offer(msg)) return
+
+        logger.warn("[SSE-SLOW-CONSUMER] storeId={} connectionId={} outbound queue overflow", chanKey, connectionIds[emitter])
+        q.clear()
+        q.offer(SseMsg("RELOAD_REQUIRED", "{}", "0-0"))
+        emitter.complete()
+        unregisterEmitter(chanKey, emitter, "slow-consumer")
     }
 
     private fun unregisterEmitter(chanKey: String, emitter: SseEmitter, reason: String) {
         val connectionId = connectionIds.remove(emitter)
         replayQueues.remove(emitter)?.clear()
+        outboundQueues.remove(emitter)?.clear()
+        emitterSenderTasks.remove(emitter)?.cancel(true)
         logger.info("[SSE-DISCONNECT] storeId={} connectionId={} reason={}", chanKey, connectionId, reason)
 
         emitters.computeIfPresent(chanKey) { _, list ->
             list.remove(emitter)
             if (list.isEmpty()) {
-                cancelSubscription(chanKey)
+                cancelStreamReader(chanKey)
                 queues.remove(chanKey)?.clear()
                 activeFlag.remove(chanKey)
                 null
@@ -283,13 +392,13 @@ class SseNotificationService(
         }
     }
 
-    private fun cancelSubscription(chanKey: String) {
-        subscriptions.computeIfPresent(chanKey) { _, sub ->
+    private fun cancelStreamReader(chanKey: String) {
+        streamReaders.computeIfPresent(chanKey) { _, task ->
             try {
-                sub.cancel()
-                logger.info("Redis Subscription Cancelled: chanKey=$chanKey")
+                task.cancel(true)
+                logger.info("Redis Stream Reader Cancelled: chanKey={}", chanKey)
             } catch (e: Exception) {
-                logger.warn("Cancel failed: chanKey=$chanKey", e)
+                logger.warn("Cancel failed: chanKey={}", chanKey, e)
             }
             null
         }
@@ -322,7 +431,7 @@ class SseNotificationService(
                     emitter,
                     SseMsg(
                         type,
-                        data["payload"] ?: "{}",
+                        payloadWithOutboxEventId(data["payload"] ?: "{}", data["eventId"]),
                         record.id.toString()
                     )
                 )
@@ -362,7 +471,7 @@ class SseNotificationService(
         sendToEmitter(emitter, "RELOAD_REQUIRED", "{}", "0-0")
     }
 
-    private fun sendToEmitter(emitter: SseEmitter, name: String, data: String, id: String) {
+    private fun sendToEmitter(emitter: SseEmitter, name: String, data: String, id: String): Boolean {
         try {
             emitter.send(
                 SseEmitter.event()
@@ -371,9 +480,11 @@ class SseNotificationService(
                     .data(data)
                     .reconnectTime(2000)
             )
+            return true
         } catch (e: Exception) {
             logger.debug("Failed to send SSE event: ${e.message}")
             emitter.completeWithError(e)
+            return false
         }
     }
 }
