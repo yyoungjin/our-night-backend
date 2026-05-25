@@ -384,8 +384,10 @@ class OrderBusinessRequirementsTest {
         assertThat(exception.errorCode).isEqualTo(ErrorCode.TIMESLOT_EXPIRED)
     }
 
+
+    // 현재 active slot 주문만 보여주는 게 아니라 이전 slot이 끝났어도 session.status = ACTIVE면 사이드바 “이용 중”에 남아야 한다.
     @Test
-    fun `active POS order summary only counts orders in the current active time slot`() {
+    fun `active POS order summary keeps ended time slot sessions in use`() {
         val fixture = fixture()
         val tableSessionRepository = mock(TableSessionRepository::class.java)
         val orderRepository = mock(OrderRepository::class.java)
@@ -423,7 +425,435 @@ class OrderBusinessRequirementsTest {
 
         assertThat(response.timeSlotId).isEqualTo(fixture.currentSlot.id)
         assertThat(currentTable.itemCount).isEqualTo(1)
-        assertThat(oldTable.itemCount).isZero()
+        assertThat(oldTable.itemCount).isEqualTo(1)
+        assertThat(oldTable.timeOver).isTrue()
+    }
+
+    // 사이드바에서 과거 날짜/slot을 선택했을 때도, 그 slot에 아직 열린 세션이 있으면 “이용 중 테이블” 탭에서 보여야 한다.
+    @Test
+    fun `active POS order summary can be filtered to an ended slot with open sessions`() {
+        val fixture = fixture()
+        val tableSessionRepository = mock(TableSessionRepository::class.java)
+        val orderRepository = mock(OrderRepository::class.java)
+        val issueRepository = mock(IssueRepository::class.java)
+
+        `when`(tableSessionRepository.findAllActiveSessionsWithParticipantsByStoreId(fixture.store.id!!))
+            .thenReturn(listOf(fixture.currentSession, fixture.oldSession))
+        `when`(orderRepository.findBySessionIds(listOf(fixture.oldSession.id!!)))
+            .thenReturn(listOf(fixture.oldOrder))
+        `when`(issueRepository.findAllByStatusAndOrderIds(IssueStatus.EXECUTED, listOf(fixture.oldOrder.id!!)))
+            .thenReturn(emptyList())
+
+        val service = OrderQueryService(
+            orderRepository = orderRepository,
+            orderItemRepository = mock(OrderItemRepository::class.java),
+            tableSessionRepository = tableSessionRepository,
+            storeTableRepository = mock(StoreTableRepository::class.java),
+            issueRepository = issueRepository,
+            storeTimeSlotService = storeTimeSlotServiceReturningSlots(
+                fixture.store,
+                listOf(fixture.currentSlot),
+                listOf(fixture.oldSlot),
+            ),
+            sessionTimeResolver = sessionTimeResolver,
+            clock = clock,
+        )
+
+        val response = service.listActiveTables(fixture.store.id!!, fixture.oldSlot.id!!)
+
+        assertThat(response.timeSlotId).isEqualTo(fixture.oldSlot.id)
+        assertThat(response.tables).hasSize(1)
+        assertThat(response.tables.single().tableId).isEqualTo(fixture.oldTable.id)
+        assertThat(response.tables.single().itemCount).isEqualTo(1)
+        assertThat(response.tables.single().timeOver).isTrue()
+    }
+
+    // 현재 active timeslot이 아예 없어도 열린 session의 주문은 홀 주문서 목록에 보여야 한다.
+    @Test
+    fun `hall order list includes active session orders even when their time slot ended`() {
+        val fixture = fixture()
+        val tableSessionRepository = mock(TableSessionRepository::class.java)
+        val orderRepository = mock(OrderRepository::class.java)
+
+        `when`(tableSessionRepository.findAllActiveSessionsWithParticipantsByStoreId(fixture.store.id!!))
+            .thenReturn(listOf(fixture.oldSession))
+        `when`(
+            orderRepository.findHallOrdersPage(
+                fixture.store.id!!,
+                OrderStatus.CONFIRMED,
+                emptyList(),
+                listOf(fixture.oldSession.id!!),
+                null,
+                11,
+            )
+        ).thenReturn(listOf(fixture.oldOrder))
+        `when`(orderRepository.findItemsByOrderIds(listOf(fixture.oldOrder.id!!)))
+            .thenReturn(fixture.oldOrder.orderItems)
+
+        val service = OrderQueryService(
+            orderRepository = orderRepository,
+            orderItemRepository = mock(OrderItemRepository::class.java),
+            tableSessionRepository = tableSessionRepository,
+            storeTableRepository = mock(StoreTableRepository::class.java),
+            issueRepository = mock(IssueRepository::class.java),
+            storeTimeSlotService = storeTimeSlotServiceWithNoActiveSlot(fixture.store),
+            sessionTimeResolver = sessionTimeResolver,
+            clock = clock,
+        )
+
+        val result = service.listHallOrders(
+            storeId = fixture.store.id!!,
+            status = OrderStatus.CONFIRMED,
+            cursor = null,
+            limit = 10,
+        )
+
+        assertThat(result.items).hasSize(1)
+        assertThat(result.items.single().orderId).isEqualTo(fixture.oldOrder.id)
+        assertThat(result.items.single().tableId).isEqualTo(fixture.oldTable.id)
+    }
+
+    @Test
+    fun `kitchen order list includes active session orders even when their time slot ended`() {
+        val fixture = fixture()
+        val tableSessionRepository = mock(TableSessionRepository::class.java)
+        val orderRepository = mock(OrderRepository::class.java)
+        val orderItemRepository = mock(OrderItemRepository::class.java)
+
+        `when`(tableSessionRepository.findAllActiveSessionsWithParticipantsByStoreId(fixture.store.id!!))
+            .thenReturn(listOf(fixture.oldSession))
+        `when`(
+            orderRepository.findKitchenOrdersPage(
+                fixture.store.id!!,
+                OrderStatus.CONFIRMED,
+                emptyList(),
+                listOf(fixture.oldSession.id!!),
+                null,
+                11,
+            )
+        ).thenReturn(listOf(fixture.oldOrder))
+        `when`(orderItemRepository.findKitchenItemsByOrderIds(listOf(fixture.oldOrder.id!!)))
+            .thenReturn(fixture.oldOrder.orderItems)
+
+        val service = OrderQueryService(
+            orderRepository = orderRepository,
+            orderItemRepository = orderItemRepository,
+            tableSessionRepository = tableSessionRepository,
+            storeTableRepository = mock(StoreTableRepository::class.java),
+            issueRepository = mock(IssueRepository::class.java),
+            storeTimeSlotService = storeTimeSlotServiceWithNoActiveSlot(fixture.store),
+            sessionTimeResolver = sessionTimeResolver,
+            clock = clock,
+        )
+
+        val result = service.listKitchenOrders(
+            storeId = fixture.store.id!!,
+            status = OrderStatus.CONFIRMED,
+            cursor = null,
+            limit = 10,
+        )
+
+        assertThat(result.items).hasSize(1)
+        assertThat(result.items.single().orderId).isEqualTo(fixture.oldOrder.id)
+        assertThat(result.items.single().tableId).isEqualTo(fixture.oldTable.id)
+    }
+
+    @Test
+    fun `serving queue includes active session items even when their time slot ended`() {
+        val fixture = fixture()
+        val tableSessionRepository = mock(TableSessionRepository::class.java)
+        val orderItemRepository = mock(OrderItemRepository::class.java)
+
+        `when`(tableSessionRepository.findAllActiveSessionsWithParticipantsByStoreId(fixture.store.id!!))
+            .thenReturn(listOf(fixture.oldSession))
+        `when`(
+            orderItemRepository.findAllServingPendingBySessionIds(
+                fixture.store.id!!,
+                listOf(fixture.oldSession.id!!),
+                OrderStatus.CONFIRMED,
+                listOf(OrderItemStatus.READY, OrderItemStatus.COOKED),
+            )
+        ).thenReturn(fixture.oldOrder.orderItems)
+
+        val service = OrderQueryService(
+            orderRepository = mock(OrderRepository::class.java),
+            orderItemRepository = orderItemRepository,
+            tableSessionRepository = tableSessionRepository,
+            storeTableRepository = mock(StoreTableRepository::class.java),
+            issueRepository = mock(IssueRepository::class.java),
+            storeTimeSlotService = storeTimeSlotServiceWithNoActiveSlot(fixture.store),
+            sessionTimeResolver = sessionTimeResolver,
+            clock = clock,
+        )
+
+        val result = service.getServingPendingItems(fixture.store.id!!)
+
+        assertThat(result).hasSize(1)
+        assertThat(result.single().orderId).isEqualTo(fixture.oldOrder.id)
+        assertThat(result.single().tableId).isEqualTo(fixture.oldTable.id)
+    }
+
+    @Test
+    fun `payment queue includes active session orders even when their time slot ended`() {
+        val fixture = fixture()
+        fixture.oldOrder.status = OrderStatus.PENDING_PAYMENT
+        val tableSessionRepository = mock(TableSessionRepository::class.java)
+        val orderRepository = mock(OrderRepository::class.java)
+
+        `when`(tableSessionRepository.findAllActiveSessionsWithParticipantsByStoreId(fixture.store.id!!))
+            .thenReturn(listOf(fixture.oldSession))
+        `when`(
+            orderRepository.findAllByStoreIdAndSessionIdAndStatuses(
+                fixture.store.id!!,
+                listOf(fixture.oldSession.id!!),
+                listOf(OrderStatus.PENDING_PAYMENT, OrderStatus.PAYMENT_REQUESTED),
+            )
+        ).thenReturn(listOf(fixture.oldOrder))
+
+        val service = OrderQueryService(
+            orderRepository = orderRepository,
+            orderItemRepository = mock(OrderItemRepository::class.java),
+            tableSessionRepository = tableSessionRepository,
+            storeTableRepository = mock(StoreTableRepository::class.java),
+            issueRepository = mock(IssueRepository::class.java),
+            storeTimeSlotService = storeTimeSlotServiceWithNoActiveSlot(fixture.store),
+            sessionTimeResolver = sessionTimeResolver,
+            clock = clock,
+        )
+
+        val result = service.getPendingPaymentOrders(fixture.store.id!!)
+
+        assertThat(result).hasSize(1)
+        assertThat(result.single().orderId).isEqualTo(fixture.oldOrder.id)
+        assertThat(result.single().tableId).isEqualTo(fixture.oldTable.id)
+    }
+
+    @Test
+    fun `kitchen done tab shows completed active session orders with cooking items`() {
+        val fixture = fixture()
+        fixture.oldOrder.status = OrderStatus.COMPLETED
+        val tableSessionRepository = mock(TableSessionRepository::class.java)
+        val orderRepository = mock(OrderRepository::class.java)
+        val orderItemRepository = mock(OrderItemRepository::class.java)
+
+        `when`(tableSessionRepository.findAllActiveSessionsWithParticipantsByStoreId(fixture.store.id!!))
+            .thenReturn(listOf(fixture.oldSession))
+        `when`(
+            orderRepository.findKitchenOrdersPage(
+                fixture.store.id!!,
+                OrderStatus.COMPLETED,
+                emptyList(),
+                listOf(fixture.oldSession.id!!),
+                null,
+                11,
+            )
+        ).thenReturn(listOf(fixture.oldOrder))
+        `when`(orderItemRepository.findKitchenItemsByOrderIds(listOf(fixture.oldOrder.id!!)))
+            .thenReturn(fixture.oldOrder.orderItems)
+
+        val service = OrderQueryService(
+            orderRepository = orderRepository,
+            orderItemRepository = orderItemRepository,
+            tableSessionRepository = tableSessionRepository,
+            storeTableRepository = mock(StoreTableRepository::class.java),
+            issueRepository = mock(IssueRepository::class.java),
+            storeTimeSlotService = storeTimeSlotServiceWithNoActiveSlot(fixture.store),
+            sessionTimeResolver = sessionTimeResolver,
+            clock = clock,
+        )
+
+        val result = service.listKitchenOrders(
+            storeId = fixture.store.id!!,
+            status = OrderStatus.COMPLETED,
+            cursor = null,
+            limit = 10,
+        )
+
+        assertThat(result.items).hasSize(1)
+        assertThat(result.items.single().orderId).isEqualTo(fixture.oldOrder.id)
+        assertThat(result.items.single().items).hasSize(1)
+        assertThat(result.items.single().items.single().requiresCooking).isTrue()
+    }
+
+    @Test
+    fun `kitchen done tab hides completed active session orders without cooking items`() {
+        val fixture = fixture()
+        fixture.oldOrder.status = OrderStatus.COMPLETED
+        val tableSessionRepository = mock(TableSessionRepository::class.java)
+        val orderRepository = mock(OrderRepository::class.java)
+        val orderItemRepository = mock(OrderItemRepository::class.java)
+
+        `when`(tableSessionRepository.findAllActiveSessionsWithParticipantsByStoreId(fixture.store.id!!))
+            .thenReturn(listOf(fixture.oldSession))
+        `when`(
+            orderRepository.findKitchenOrdersPage(
+                fixture.store.id!!,
+                OrderStatus.COMPLETED,
+                emptyList(),
+                listOf(fixture.oldSession.id!!),
+                null,
+                11,
+            )
+        ).thenReturn(listOf(fixture.oldOrder))
+        `when`(orderItemRepository.findKitchenItemsByOrderIds(listOf(fixture.oldOrder.id!!)))
+            .thenReturn(emptyList())
+
+        val service = OrderQueryService(
+            orderRepository = orderRepository,
+            orderItemRepository = orderItemRepository,
+            tableSessionRepository = tableSessionRepository,
+            storeTableRepository = mock(StoreTableRepository::class.java),
+            issueRepository = mock(IssueRepository::class.java),
+            storeTimeSlotService = storeTimeSlotServiceWithNoActiveSlot(fixture.store),
+            sessionTimeResolver = sessionTimeResolver,
+            clock = clock,
+        )
+
+        val result = service.listKitchenOrders(
+            storeId = fixture.store.id!!,
+            status = OrderStatus.COMPLETED,
+            cursor = null,
+            limit = 10,
+        )
+
+        assertThat(result.items).isEmpty()
+    }
+
+    @Test
+    fun `hall done tab shows completed active session orders`() {
+        val fixture = fixture()
+        fixture.oldOrder.status = OrderStatus.COMPLETED
+        val tableSessionRepository = mock(TableSessionRepository::class.java)
+        val orderRepository = mock(OrderRepository::class.java)
+
+        `when`(tableSessionRepository.findAllActiveSessionsWithParticipantsByStoreId(fixture.store.id!!))
+            .thenReturn(listOf(fixture.oldSession))
+        `when`(
+            orderRepository.findHallOrdersPage(
+                fixture.store.id!!,
+                OrderStatus.COMPLETED,
+                emptyList(),
+                listOf(fixture.oldSession.id!!),
+                null,
+                11,
+            )
+        ).thenReturn(listOf(fixture.oldOrder))
+        `when`(orderRepository.findItemsByOrderIds(listOf(fixture.oldOrder.id!!)))
+            .thenReturn(fixture.oldOrder.orderItems)
+
+        val service = OrderQueryService(
+            orderRepository = orderRepository,
+            orderItemRepository = mock(OrderItemRepository::class.java),
+            tableSessionRepository = tableSessionRepository,
+            storeTableRepository = mock(StoreTableRepository::class.java),
+            issueRepository = mock(IssueRepository::class.java),
+            storeTimeSlotService = storeTimeSlotServiceWithNoActiveSlot(fixture.store),
+            sessionTimeResolver = sessionTimeResolver,
+            clock = clock,
+        )
+
+        val result = service.listHallOrders(
+            storeId = fixture.store.id!!,
+            status = OrderStatus.COMPLETED,
+            cursor = null,
+            limit = 10,
+        )
+
+        assertThat(result.items).hasSize(1)
+        assertThat(result.items.single().orderId).isEqualTo(fixture.oldOrder.id)
+        assertThat(result.items.single().status).isEqualTo(OrderStatus.COMPLETED)
+    }
+
+    @Test
+    fun `kitchen in progress tab shows confirmed active session orders with cooking items`() {
+        val fixture = fixture()
+        fixture.oldOrder.status = OrderStatus.CONFIRMED
+        val tableSessionRepository = mock(TableSessionRepository::class.java)
+        val orderRepository = mock(OrderRepository::class.java)
+        val orderItemRepository = mock(OrderItemRepository::class.java)
+
+        `when`(tableSessionRepository.findAllActiveSessionsWithParticipantsByStoreId(fixture.store.id!!))
+            .thenReturn(listOf(fixture.oldSession))
+        `when`(
+            orderRepository.findKitchenOrdersPage(
+                fixture.store.id!!,
+                OrderStatus.CONFIRMED,
+                emptyList(),
+                listOf(fixture.oldSession.id!!),
+                null,
+                11,
+            )
+        ).thenReturn(listOf(fixture.oldOrder))
+        `when`(orderItemRepository.findKitchenItemsByOrderIds(listOf(fixture.oldOrder.id!!)))
+            .thenReturn(fixture.oldOrder.orderItems)
+
+        val service = OrderQueryService(
+            orderRepository = orderRepository,
+            orderItemRepository = orderItemRepository,
+            tableSessionRepository = tableSessionRepository,
+            storeTableRepository = mock(StoreTableRepository::class.java),
+            issueRepository = mock(IssueRepository::class.java),
+            storeTimeSlotService = storeTimeSlotServiceWithNoActiveSlot(fixture.store),
+            sessionTimeResolver = sessionTimeResolver,
+            clock = clock,
+        )
+
+        val result = service.listKitchenOrders(
+            storeId = fixture.store.id!!,
+            status = OrderStatus.CONFIRMED,
+            cursor = null,
+            limit = 10,
+        )
+
+        assertThat(result.items).hasSize(1)
+        assertThat(result.items.single().orderId).isEqualTo(fixture.oldOrder.id)
+        assertThat(result.items.single().status).isEqualTo(OrderStatus.CONFIRMED)
+        assertThat(result.items.single().items.single().requiresCooking).isTrue()
+    }
+
+    @Test
+    fun `hall in progress tab shows confirmed active session orders`() {
+        val fixture = fixture()
+        fixture.oldOrder.status = OrderStatus.CONFIRMED
+        val tableSessionRepository = mock(TableSessionRepository::class.java)
+        val orderRepository = mock(OrderRepository::class.java)
+
+        `when`(tableSessionRepository.findAllActiveSessionsWithParticipantsByStoreId(fixture.store.id!!))
+            .thenReturn(listOf(fixture.oldSession))
+        `when`(
+            orderRepository.findHallOrdersPage(
+                fixture.store.id!!,
+                OrderStatus.CONFIRMED,
+                emptyList(),
+                listOf(fixture.oldSession.id!!),
+                null,
+                11,
+            )
+        ).thenReturn(listOf(fixture.oldOrder))
+        `when`(orderRepository.findItemsByOrderIds(listOf(fixture.oldOrder.id!!)))
+            .thenReturn(fixture.oldOrder.orderItems)
+
+        val service = OrderQueryService(
+            orderRepository = orderRepository,
+            orderItemRepository = mock(OrderItemRepository::class.java),
+            tableSessionRepository = tableSessionRepository,
+            storeTableRepository = mock(StoreTableRepository::class.java),
+            issueRepository = mock(IssueRepository::class.java),
+            storeTimeSlotService = storeTimeSlotServiceWithNoActiveSlot(fixture.store),
+            sessionTimeResolver = sessionTimeResolver,
+            clock = clock,
+        )
+
+        val result = service.listHallOrders(
+            storeId = fixture.store.id!!,
+            status = OrderStatus.CONFIRMED,
+            cursor = null,
+            limit = 10,
+        )
+
+        assertThat(result.items).hasSize(1)
+        assertThat(result.items.single().orderId).isEqualTo(fixture.oldOrder.id)
+        assertThat(result.items.single().status).isEqualTo(OrderStatus.CONFIRMED)
     }
 
     private fun orderCreationService(
@@ -463,7 +893,11 @@ class OrderBusinessRequirementsTest {
         return storeTimeSlotServiceReturningSlots(slot.store, listOf(slot))
     }
 
-    private fun storeTimeSlotServiceReturningSlots(store: Store, slots: List<StoreTimeSlot>): StoreTimeSlotService {
+    private fun storeTimeSlotServiceReturningSlots(
+        store: Store,
+        slots: List<StoreTimeSlot>,
+        additionalKnownSlots: List<StoreTimeSlot> = emptyList(),
+    ): StoreTimeSlotService {
         val storeTimeSlotRepository = mock(StoreTimeSlotRepository::class.java)
         `when`(
             storeTimeSlotRepository.findAllByStore_IdAndStartTimeLessThanEqualAndEndTimeGreaterThan(
@@ -472,6 +906,11 @@ class OrderBusinessRequirementsTest {
                 now,
             )
         ).thenReturn(slots)
+
+        (slots + additionalKnownSlots).forEach { slot ->
+            `when`(storeTimeSlotRepository.findByIdAndStore_Id(slot.id!!, store.id!!))
+                .thenReturn(slot)
+        }
 
         return StoreTimeSlotService(
             storeTimeSlotRepository = storeTimeSlotRepository,

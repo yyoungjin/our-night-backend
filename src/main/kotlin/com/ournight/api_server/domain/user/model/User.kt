@@ -18,8 +18,8 @@ class User (
     @Column(updatable = false, nullable = false)
     val id: UUID? = null,
 
-    @Column(nullable = false, unique = true)
-    val kakaoId: Long,
+    @Column(nullable = true, unique = true)
+    val kakaoId: Long? = null,
 
     @Column(nullable = false)
     var nickname: String,
@@ -27,7 +27,12 @@ class User (
     @Enumerated(EnumType.STRING)
     var role: UserRole = UserRole.USER,
 
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    var authType: UserAuthType = UserAuthType.KAKAO,
 
 )
 
-enum class UserRole { USER, ADMIN }
+enum class UserRole { USER, ADMIN, GUEST }
+
+enum class UserAuthType { KAKAO, GUEST }

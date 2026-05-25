@@ -49,6 +49,15 @@ class AdminUserController(
         )
     }
 
+    private fun User.toAdminUserResponse(): AdminUserResponse {
+        return AdminUserResponse(
+            userId = id!!,
+            kakaoId = kakaoId,
+            nickname = nickname,
+            role = role.name,
+        )
+    }
+
     @GetMapping
     @PreAuthorize("hasRole('ADMIN')")
     @Suppress("UNUSED_PARAMETER")
@@ -56,15 +65,8 @@ class AdminUserController(
         @LoginUser user: User,
     ): ResponseEntity<List<AdminUserResponse>> {
         val list = userRepository.findAll()
-            .sortedBy { it.kakaoId }
-            .map { u ->
-                AdminUserResponse(
-                    userId = u.id!!,
-                    kakaoId = u.kakaoId,
-                    nickname = u.nickname,
-                    role = u.role.name,
-                )
-            }
+            .sortedWith(compareBy<User> { it.kakaoId == null }.thenBy { it.kakaoId })
+            .map { it.toAdminUserResponse() }
         return ResponseEntity.ok(list)
     }
 
@@ -79,13 +81,6 @@ class AdminUserController(
         user.role = UserRole.ADMIN
         val saved = userRepository.save(user)
 
-        return ResponseEntity.ok(
-            AdminUserResponse(
-                userId = saved.id!!,
-                kakaoId = saved.kakaoId,
-                nickname = saved.nickname,
-                role = saved.role.name,
-            ),
-        )
+        return ResponseEntity.ok(saved.toAdminUserResponse())
     }
 }

@@ -113,6 +113,25 @@ interface OrderItemRepository : JpaRepository<OrderItem, UUID> {
         @Param("itemStatuses") itemStatuses: Collection<OrderItemStatus>,
     ): List<OrderItem>
 
+    @Query("""
+        select oi
+        from OrderItem oi
+        join fetch oi.order o
+        join fetch o.session s
+        join fetch s.table t
+        join fetch oi.menu m
+        where t.store.id = :storeId
+          and o.status = :orderStatus
+          and s.id in (:sessionIds)
+          and oi.status in :itemStatuses
+    """)
+    fun findAllServingPendingBySessionIds(
+        @Param("storeId") storeId: UUID,
+        @Param("sessionIds") sessionIds: Collection<UUID>,
+        @Param("orderStatus") orderStatus: OrderStatus,
+        @Param("itemStatuses") itemStatuses: Collection<OrderItemStatus>,
+    ): List<OrderItem>
+
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query(
         """

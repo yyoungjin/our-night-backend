@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestMapping
+import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
 import java.util.UUID
 
@@ -34,9 +35,10 @@ class CustomerOrderController(
     @GetMapping
     fun getMyOrders(
         @LoginUser user: User,
-        @PathVariable storeId: UUID
+        @PathVariable storeId: UUID,
+        @RequestParam(required = false) tableId: UUID?,
     ): ResponseEntity<List<UserOrderResponse>> {
-        val response = orderService.listUserOrders(user.id!!, storeId)
+        val response = orderService.listUserOrders(user.id!!, storeId, tableId)
         return ResponseEntity.ok(response)
     }
 

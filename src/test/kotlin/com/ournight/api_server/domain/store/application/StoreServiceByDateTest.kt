@@ -2,6 +2,7 @@ package com.ournight.api_server.domain.store.application
 
 import com.ournight.api_server.domain.call.repository.CallOptionRepository
 import com.ournight.api_server.domain.call.repository.CallRequestRepository
+import com.ournight.api_server.domain.guestbook.repository.GuestbookEntryRepository
 import com.ournight.api_server.domain.order.repository.IssueRepository
 import com.ournight.api_server.domain.order.repository.MenuSalesSummaryRepository
 import com.ournight.api_server.domain.order.repository.OrderItemChangeRepository
@@ -24,6 +25,7 @@ import com.ournight.api_server.domain.store.repository.StoreScrapRepository
 import com.ournight.api_server.domain.store.repository.StoreTableZoneRepository
 import com.ournight.api_server.domain.university.model.University
 import com.ournight.api_server.domain.user.model.User
+import com.ournight.api_server.domain.user.repository.UserRepository
 import com.ournight.api_server.domain.venue.model.Venue
 import com.ournight.api_server.domain.venue.service.VenueService
 import com.ournight.api_server.global.error.ErrorCode
@@ -65,6 +67,8 @@ class StoreServiceByDateTest {
             storeTableRepository = Mockito.mock(StoreTableRepository::class.java),
             storeTableZoneRepository = Mockito.mock(StoreTableZoneRepository::class.java),
             storeScrapRepository = Mockito.mock(StoreScrapRepository::class.java),
+            guestbookEntryRepository = Mockito.mock(GuestbookEntryRepository::class.java),
+            userRepository = Mockito.mock(UserRepository::class.java),
         )
     }
 
