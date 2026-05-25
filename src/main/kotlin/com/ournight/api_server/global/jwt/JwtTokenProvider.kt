@@ -1,5 +1,6 @@
 package com.ournight.api_server.global.jwt
 
+import com.ournight.api_server.domain.user.model.UserAuthType
 import com.ournight.api_server.domain.user.model.UserRole
 import io.jsonwebtoken.Claims
 import io.jsonwebtoken.Jwts
@@ -25,9 +26,14 @@ class JwtTokenProvider(
 
     // access token 생성
 
-    fun createAccessToken(userId: UUID, role: UserRole): String {
+    fun createAccessToken(
+        userId: UUID,
+        role: UserRole,
+        authType: UserAuthType = UserAuthType.KAKAO,
+    ): String {
         val claims = Jwts.claims().setSubject(userId.toString()) // UUID를 String으로 변환
         claims["roles"] = role.name
+        claims["authType"] = authType.name
         val now = Date()
         val validity = Date(now.time + accessTokenValidity)
 
