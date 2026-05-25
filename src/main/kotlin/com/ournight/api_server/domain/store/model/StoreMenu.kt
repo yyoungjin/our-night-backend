@@ -66,6 +66,9 @@ class StoreMenu(
 	@Column(nullable = false)
 	var status: StoreMenuStatus = StoreMenuStatus.ON_SALE,
 
+	@Column(name = "is_deleted", nullable = false)
+	var isDeleted: Boolean = false,
+
 	@Column(name = "requires_cooking", nullable = false)
 	var requiresCooking: Boolean = true,
 
@@ -80,9 +83,8 @@ class StoreMenu(
 	var updatedAt: Instant = Instant.EPOCH
 ) {
 	fun validateOrderable() {
-		if (this.status == StoreMenuStatus.NOT_AVAILABLE) {
+		if (this.isDeleted || this.status == StoreMenuStatus.NOT_AVAILABLE) {
 			throw IllegalStateException("메뉴 '${this.name}'은(는) 현재 주문 불가능합니다.")
 		}
 	}
 }
-

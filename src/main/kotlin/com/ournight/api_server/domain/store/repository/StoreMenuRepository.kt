@@ -23,6 +23,7 @@ interface StoreMenuRepository : JpaRepository<StoreMenu, UUID> {
 		LEFT JOIN FETCH m.badges b
 		WHERE m.store.id = :storeId
 		  AND m.id = :menuId
+		  AND m.isDeleted = false
 	""")
 	fun findByStoreIdAndIdWithCategoryAndBadges(
 		@Param("storeId") storeId: UUID,
@@ -34,7 +35,7 @@ interface StoreMenuRepository : JpaRepository<StoreMenu, UUID> {
         FROM StoreMenu m
         WHERE m.store.id = :storeId
           AND m.id IN :menuIds
-          AND m.status = :status
+          AND (m.status = :status OR m.isDeleted = true)
     """)
 	fun findUnavailableMenuIds(
 		@Param("storeId") storeId: UUID,
@@ -54,6 +55,7 @@ interface StoreMenuRepository : JpaRepository<StoreMenu, UUID> {
 		from StoreMenu sm
 		where sm.store.id = :storeId
 		  and sm.id in :menuIds
+		  and sm.isDeleted = false
 	""")
 	fun findAllByStoreIdAndIds(storeId: UUID, menuIds: List<UUID>): List<StoreMenu>
 
@@ -63,6 +65,7 @@ interface StoreMenuRepository : JpaRepository<StoreMenu, UUID> {
 		from StoreMenu sm
 		where sm.store.id = :storeId
 		  and sm.id in :menuIds
+		  and sm.isDeleted = false
 	""")
 	fun findAllByStoreIdAndIdsForUpdate(
 		@Param("storeId") storeId: UUID,
@@ -75,6 +78,7 @@ interface StoreMenuRepository : JpaRepository<StoreMenu, UUID> {
 		from StoreMenu sm
 		where sm.store.id = :storeId
 		  and sm.id = :menuId
+		  and sm.isDeleted = false
 	""")
 	fun findByStoreIdAndIdForUpdate(
 		@Param("storeId") storeId: UUID,

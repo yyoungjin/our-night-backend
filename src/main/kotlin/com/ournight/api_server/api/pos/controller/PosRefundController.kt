@@ -1,6 +1,7 @@
 package com.ournight.api_server.api.pos.controller
 
 import com.ournight.api_server.api.host.dto.IssueSummaryResponse
+import com.ournight.api_server.api.host.dto.IssueActionRequest
 import com.ournight.api_server.domain.order.model.AdjustmentReasonType
 import com.ournight.api_server.domain.order.service.IssueService
 import com.ournight.api_server.domain.user.model.User
@@ -45,6 +46,17 @@ class PosRefundController(
         @RequestParam slotId: UUID,
     ): List<IssueSummaryResponse> {
         return issueService.getHistoryIssues(storeId, slotId)
+    }
+
+    @PostMapping("/{issueId}/actions")
+    @CheckStoreOwner
+    fun act(
+        @LoginUser user: User,
+        @PathVariable("storeId") storeId: UUID,
+        @PathVariable("issueId") issueId: UUID,
+        @RequestBody request: IssueActionRequest,
+    ): IssueSummaryResponse {
+        return issueService.act(storeId, issueId, request)
     }
 
     @PostMapping("/order-items/{orderItemId}")

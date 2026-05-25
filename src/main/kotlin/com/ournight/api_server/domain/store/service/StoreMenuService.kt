@@ -57,6 +57,7 @@ class StoreMenuService(
 				categoryId = category.id,
 				categoryName = category.name,
 				items = category.menus
+					.filterNot { it.isDeleted }
 					.map { menu ->
 						CustomerMenuResponse(
 							menuId = menu.id!!,
@@ -118,6 +119,9 @@ class StoreMenuService(
 	fun updateMenu(id: UUID, request: StoreMenuUpdateRequest): StoreMenu {
 		val menu = storeMenuRepository.findByIdOrNull(id)
 			?: throw BusinessException(ErrorCode.MENU_NOT_FOUND)
+		if (menu.isDeleted) {
+			throw BusinessException(ErrorCode.MENU_NOT_FOUND)
+		}
 
 		if (request.categoryId != null && request.categoryId != menu.category.id) {
 			val newCategory = storeMenuCategoryRepository.findByIdOrNull(request.categoryId)
@@ -146,18 +150,21 @@ class StoreMenuService(
 	}
 
 	@Transactional
-	fun deleteMenu(id: UUID): Boolean {
+	fun deleteMenu(storeId: UUID, id: UUID): Boolean {
 		val menu = storeMenuRepository.findByIdOrNull(id) ?: return false
-		val storeId = menu.store.id!!
+		if (menu.store.id != storeId) {
+			throw BusinessException(ErrorCode.MENU_NOT_FOUND)
+		}
 
-		storeMenuRepository.delete(menu)
+		menu.isDeleted = true
+		menu.status = StoreMenuStatus.NOT_AVAILABLE
 		eventPublisher.publishEvent(PosReloadRequiredEvent(storeId))
 		return true
 	}
 
 	// 단건 조회
 	fun getMenuById(menuId: UUID): StoreMenu? {
-		return storeMenuRepository.findByIdOrNull(menuId)
+		return storeMenuRepository.findByIdOrNull(menuId)?.takeUnless { it.isDeleted }
 	}
 
 	// 호스트 메뉴 수정용 단건 조회
@@ -259,6 +266,7 @@ class StoreMenuService(
 					name = category.name,
 					sequence = category.sequence,
 					menus = category.menus
+						.filterNot { it.isDeleted }
 						.sortedBy { it.sequence }
 						.map { menu ->
 							StoreMenuResult(
@@ -292,7 +300,7 @@ class StoreMenuService(
 				},
 			menus = categories
 				.flatMap { category ->
-					category.menus.map { menu ->
+					category.menus.filterNot { it.isDeleted }.map { menu ->
 						menu.toKitchenMenuSummaryResponse()
 					}
 				}

@@ -133,7 +133,7 @@ class HostMenuController(
         @PathVariable storeId: UUID,
         @PathVariable menuId: UUID
     ): ResponseEntity<Void> {
-        return if (storeMenuService.deleteMenu(menuId)) {
+        return if (storeMenuService.deleteMenu(storeId, menuId)) {
             ResponseEntity.noContent().build()
         } else {
             ResponseEntity.notFound().build()
