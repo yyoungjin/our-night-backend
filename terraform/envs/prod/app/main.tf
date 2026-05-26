@@ -53,4 +53,11 @@ module "ecs_api" {
   response_time_warning_threshold_seconds  = 0.6
   response_time_warning_period_seconds     = 60
   response_time_warning_evaluation_periods = 1
+
+  enable_ecs_resource_warning_alarms    = true
+  cpu_warning_threshold_percent         = 60
+  memory_warning_threshold_percent      = 75
+  resource_warning_period_seconds       = 60
+  resource_warning_evaluation_periods   = 1
+  enable_scaling_activity_notifications = true
 }
