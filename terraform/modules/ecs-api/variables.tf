@@ -60,6 +60,60 @@ variable "ecs_max_capacity" {
   default = 4
 }
 
+variable "enable_response_time_scale_out" {
+  type        = bool
+  default     = false
+  description = "Enable ECS scale-out when ALB target response time is high."
+}
+
+variable "response_time_scale_out_threshold_seconds" {
+  type        = number
+  default     = 1
+  description = "Scale out when ALB TargetResponseTime average is above this many seconds."
+}
+
+variable "response_time_scale_out_period_seconds" {
+  type        = number
+  default     = 60
+  description = "CloudWatch alarm period for ALB TargetResponseTime."
+}
+
+variable "response_time_scale_out_evaluation_periods" {
+  type        = number
+  default     = 2
+  description = "Number of consecutive periods above threshold before scale-out."
+}
+
+variable "response_time_scale_out_cooldown_seconds" {
+  type        = number
+  default     = 180
+  description = "Cooldown after response-time based scale-out."
+}
+
+variable "enable_response_time_warning_alarm" {
+  type        = bool
+  default     = false
+  description = "Enable warning notification when ALB target response time is elevated."
+}
+
+variable "response_time_warning_threshold_seconds" {
+  type        = number
+  default     = 0.6
+  description = "Notify when ALB TargetResponseTime average is above this many seconds."
+}
+
+variable "response_time_warning_period_seconds" {
+  type        = number
+  default     = 60
+  description = "CloudWatch alarm period for response time warning."
+}
+
+variable "response_time_warning_evaluation_periods" {
+  type        = number
+  default     = 1
+  description = "Number of consecutive periods above threshold before warning."
+}
+
 # CloudWatch
 variable "log_retention_days" {
   type    = number

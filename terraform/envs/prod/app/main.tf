@@ -42,4 +42,15 @@ module "ecs_api" {
   ecs_min_capacity   = 1
   ecs_max_capacity   = 4
   log_retention_days = 14
+
+  enable_response_time_scale_out             = true
+  response_time_scale_out_threshold_seconds  = 0.8
+  response_time_scale_out_period_seconds     = 60
+  response_time_scale_out_evaluation_periods = 2
+  response_time_scale_out_cooldown_seconds   = 180
+
+  enable_response_time_warning_alarm       = true
+  response_time_warning_threshold_seconds  = 0.6
+  response_time_warning_period_seconds     = 60
+  response_time_warning_evaluation_periods = 1
 }

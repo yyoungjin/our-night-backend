@@ -4,3 +4,6 @@ output "ecs_service_name" { value = aws_ecs_service.api.name }
 output "redis_host" { value = aws_elasticache_cluster.redis.cache_nodes[0].address }
 output "redis_port" { value = aws_elasticache_cluster.redis.port }
 output "container_name" { value = local.n.container }
+output "response_time_warning_sns_topic_arn" {
+  value = var.enable_response_time_warning_alarm ? aws_sns_topic.response_time_warning[0].arn : null
+}

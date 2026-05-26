@@ -3,45 +3,53 @@ data "aws_region" "current" {}
 
 locals {
   legacy_names = {
-    alb_sg         = "ournight-alb-sg"
-    ecs_task_sg    = "ournight-ecs-task-sg"
-    redis_sg       = "ournight-redis-sg"
-    alb            = "ournight-api-alb"
-    target_group   = "ournight-api-ecs-tg"
-    ecs_cluster    = "ournight-api-cluster"
-    log_group      = "/ecs/ournight-api"
-    execution_role = "ournight-ecs-task-execution-role"
-    execution_ssm  = "ournight-ecs-task-execution-ssm"
-    task_role      = "ournight-ecs-task-role"
-    task_s3_policy = "ournight-ecs-task-s3"
-    task_family    = "ournight-api"
-    ecs_service    = "ournight-api-service"
-    container      = "ournight-api"
-    cpu_policy     = "ournight-api-cpu-target-tracking"
-    memory_policy  = "ournight-api-memory-target-tracking"
-    redis_subnet   = "ournight-redis-subnet"
-    redis_cluster  = "ournight-redis"
+    alb_sg                      = "ournight-alb-sg"
+    ecs_task_sg                 = "ournight-ecs-task-sg"
+    redis_sg                    = "ournight-redis-sg"
+    alb                         = "ournight-api-alb"
+    target_group                = "ournight-api-ecs-tg"
+    ecs_cluster                 = "ournight-api-cluster"
+    log_group                   = "/ecs/ournight-api"
+    execution_role              = "ournight-ecs-task-execution-role"
+    execution_ssm               = "ournight-ecs-task-execution-ssm"
+    task_role                   = "ournight-ecs-task-role"
+    task_s3_policy              = "ournight-ecs-task-s3"
+    task_family                 = "ournight-api"
+    ecs_service                 = "ournight-api-service"
+    container                   = "ournight-api"
+    cpu_policy                  = "ournight-api-cpu-target-tracking"
+    memory_policy               = "ournight-api-memory-target-tracking"
+    response_time_policy        = "ournight-api-response-time-step-scaling"
+    response_time_alarm         = "ournight-api-high-response-time"
+    response_time_warning_alarm = "ournight-api-response-time-warning"
+    response_time_warning_topic = "ournight-api-response-time-warning"
+    redis_subnet                = "ournight-redis-subnet"
+    redis_cluster               = "ournight-redis"
   }
 
   n = var.use_legacy_ournight_names ? local.legacy_names : {
-    alb_sg         = "${var.name_prefix}-alb-sg"
-    ecs_task_sg    = "${var.name_prefix}-ecs-task-sg"
-    redis_sg       = "${var.name_prefix}-redis-sg"
-    alb            = "${var.name_prefix}-alb"
-    target_group   = "${var.name_prefix}-tg"
-    ecs_cluster    = "${var.name_prefix}-cluster"
-    log_group      = "/ecs/${var.name_prefix}"
-    execution_role = "${var.name_prefix}-ecs-execution-role"
-    execution_ssm  = "${var.name_prefix}-ecs-execution-ssm"
-    task_role      = "${var.name_prefix}-ecs-task-role"
-    task_s3_policy = "${var.name_prefix}-ecs-task-s3"
-    task_family    = "${var.name_prefix}-api"
-    ecs_service    = "${var.name_prefix}-service"
-    container      = "${var.name_prefix}-api"
-    cpu_policy     = "${var.name_prefix}-cpu-tracking"
-    memory_policy  = "${var.name_prefix}-memory-tracking"
-    redis_subnet   = "${var.name_prefix}-redis-subnet"
-    redis_cluster  = "${var.name_prefix}-redis"
+    alb_sg                      = "${var.name_prefix}-alb-sg"
+    ecs_task_sg                 = "${var.name_prefix}-ecs-task-sg"
+    redis_sg                    = "${var.name_prefix}-redis-sg"
+    alb                         = "${var.name_prefix}-alb"
+    target_group                = "${var.name_prefix}-tg"
+    ecs_cluster                 = "${var.name_prefix}-cluster"
+    log_group                   = "/ecs/${var.name_prefix}"
+    execution_role              = "${var.name_prefix}-ecs-execution-role"
+    execution_ssm               = "${var.name_prefix}-ecs-execution-ssm"
+    task_role                   = "${var.name_prefix}-ecs-task-role"
+    task_s3_policy              = "${var.name_prefix}-ecs-task-s3"
+    task_family                 = "${var.name_prefix}-api"
+    ecs_service                 = "${var.name_prefix}-service"
+    container                   = "${var.name_prefix}-api"
+    cpu_policy                  = "${var.name_prefix}-cpu-tracking"
+    memory_policy               = "${var.name_prefix}-memory-tracking"
+    response_time_policy        = "${var.name_prefix}-response-time-step-scaling"
+    response_time_alarm         = "${var.name_prefix}-high-response-time"
+    response_time_warning_alarm = "${var.name_prefix}-response-time-warning"
+    response_time_warning_topic = "${var.name_prefix}-response-time-warning"
+    redis_subnet                = "${var.name_prefix}-redis-subnet"
+    redis_cluster               = "${var.name_prefix}-redis"
   }
 
   app_environment = [
@@ -418,6 +426,72 @@ resource "aws_appautoscaling_policy" "memory" {
   target_tracking_scaling_policy_configuration {
     target_value = 75
     predefined_metric_specification { predefined_metric_type = "ECSServiceAverageMemoryUtilization" }
+  }
+}
+
+resource "aws_appautoscaling_policy" "response_time_scale_out" {
+  count              = var.enable_response_time_scale_out ? 1 : 0
+  name               = local.n.response_time_policy
+  policy_type        = "StepScaling"
+  resource_id        = aws_appautoscaling_target.api.resource_id
+  scalable_dimension = aws_appautoscaling_target.api.scalable_dimension
+  service_namespace  = aws_appautoscaling_target.api.service_namespace
+
+  step_scaling_policy_configuration {
+    adjustment_type         = "ChangeInCapacity"
+    cooldown                = var.response_time_scale_out_cooldown_seconds
+    metric_aggregation_type = "Average"
+
+    step_adjustment {
+      metric_interval_lower_bound = 0
+      scaling_adjustment          = 1
+    }
+  }
+}
+
+resource "aws_cloudwatch_metric_alarm" "high_response_time" {
+  count               = var.enable_response_time_scale_out ? 1 : 0
+  alarm_name          = local.n.response_time_alarm
+  alarm_description   = "Scale out ${aws_ecs_service.api.name} when ALB target response time is high."
+  namespace           = "AWS/ApplicationELB"
+  metric_name         = "TargetResponseTime"
+  statistic           = "Average"
+  period              = var.response_time_scale_out_period_seconds
+  evaluation_periods  = var.response_time_scale_out_evaluation_periods
+  threshold           = var.response_time_scale_out_threshold_seconds
+  comparison_operator = "GreaterThanThreshold"
+  treat_missing_data  = "notBreaching"
+  alarm_actions       = [aws_appautoscaling_policy.response_time_scale_out[0].arn]
+
+  dimensions = {
+    LoadBalancer = aws_lb.api.arn_suffix
+    TargetGroup  = aws_lb_target_group.api.arn_suffix
+  }
+}
+
+resource "aws_sns_topic" "response_time_warning" {
+  count = var.enable_response_time_warning_alarm ? 1 : 0
+  name  = local.n.response_time_warning_topic
+}
+
+resource "aws_cloudwatch_metric_alarm" "response_time_warning" {
+  count               = var.enable_response_time_warning_alarm ? 1 : 0
+  alarm_name          = local.n.response_time_warning_alarm
+  alarm_description   = "Notify when ${aws_ecs_service.api.name} ALB target response time is elevated."
+  namespace           = "AWS/ApplicationELB"
+  metric_name         = "TargetResponseTime"
+  statistic           = "Average"
+  period              = var.response_time_warning_period_seconds
+  evaluation_periods  = var.response_time_warning_evaluation_periods
+  threshold           = var.response_time_warning_threshold_seconds
+  comparison_operator = "GreaterThanThreshold"
+  treat_missing_data  = "notBreaching"
+  alarm_actions       = [aws_sns_topic.response_time_warning[0].arn]
+  ok_actions          = [aws_sns_topic.response_time_warning[0].arn]
+
+  dimensions = {
+    LoadBalancer = aws_lb.api.arn_suffix
+    TargetGroup  = aws_lb_target_group.api.arn_suffix
   }
 }
 
