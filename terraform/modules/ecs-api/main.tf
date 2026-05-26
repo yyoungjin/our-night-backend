@@ -23,6 +23,9 @@ locals {
     response_time_alarm         = "ournight-api-high-response-time"
     response_time_warning_alarm = "ournight-api-response-time-warning"
     response_time_warning_topic = "ournight-api-response-time-warning"
+    cpu_warning_alarm           = "ournight-api-cpu-warning"
+    memory_warning_alarm        = "ournight-api-memory-warning"
+    scaling_event_rule          = "ournight-api-scaling-activity"
     redis_subnet                = "ournight-redis-subnet"
     redis_cluster               = "ournight-redis"
   }
@@ -48,6 +51,9 @@ locals {
     response_time_alarm         = "${var.name_prefix}-high-response-time"
     response_time_warning_alarm = "${var.name_prefix}-response-time-warning"
     response_time_warning_topic = "${var.name_prefix}-response-time-warning"
+    cpu_warning_alarm           = "${var.name_prefix}-cpu-warning"
+    memory_warning_alarm        = "${var.name_prefix}-memory-warning"
+    scaling_event_rule          = "${var.name_prefix}-scaling-activity"
     redis_subnet                = "${var.name_prefix}-redis-subnet"
     redis_cluster               = "${var.name_prefix}-redis"
   }
@@ -493,6 +499,142 @@ resource "aws_cloudwatch_metric_alarm" "response_time_warning" {
     LoadBalancer = aws_lb.api.arn_suffix
     TargetGroup  = aws_lb_target_group.api.arn_suffix
   }
+}
+
+resource "aws_cloudwatch_metric_alarm" "cpu_warning" {
+  count               = var.enable_ecs_resource_warning_alarms && var.enable_response_time_warning_alarm ? 1 : 0
+  alarm_name          = local.n.cpu_warning_alarm
+  alarm_description   = "Notify when ${aws_ecs_service.api.name} CPU utilization is high."
+  namespace           = "AWS/ECS"
+  metric_name         = "CPUUtilization"
+  statistic           = "Average"
+  period              = var.resource_warning_period_seconds
+  evaluation_periods  = var.resource_warning_evaluation_periods
+  threshold           = var.cpu_warning_threshold_percent
+  comparison_operator = "GreaterThanThreshold"
+  treat_missing_data  = "notBreaching"
+  alarm_actions       = [aws_sns_topic.response_time_warning[0].arn]
+  ok_actions          = [aws_sns_topic.response_time_warning[0].arn]
+
+  dimensions = {
+    ClusterName = aws_ecs_cluster.api.name
+    ServiceName = aws_ecs_service.api.name
+  }
+}
+
+resource "aws_cloudwatch_metric_alarm" "memory_warning" {
+  count               = var.enable_ecs_resource_warning_alarms && var.enable_response_time_warning_alarm ? 1 : 0
+  alarm_name          = local.n.memory_warning_alarm
+  alarm_description   = "Notify when ${aws_ecs_service.api.name} memory utilization is high."
+  namespace           = "AWS/ECS"
+  metric_name         = "MemoryUtilization"
+  statistic           = "Average"
+  period              = var.resource_warning_period_seconds
+  evaluation_periods  = var.resource_warning_evaluation_periods
+  threshold           = var.memory_warning_threshold_percent
+  comparison_operator = "GreaterThanThreshold"
+  treat_missing_data  = "notBreaching"
+  alarm_actions       = [aws_sns_topic.response_time_warning[0].arn]
+  ok_actions          = [aws_sns_topic.response_time_warning[0].arn]
+
+  dimensions = {
+    ClusterName = aws_ecs_cluster.api.name
+    ServiceName = aws_ecs_service.api.name
+  }
+}
+
+resource "aws_cloudwatch_event_rule" "scaling_activity" {
+  count       = var.enable_scaling_activity_notifications && var.enable_response_time_warning_alarm ? 1 : 0
+  name        = local.n.scaling_event_rule
+  description = "Notify when Application Auto Scaling changes desired count for ${aws_ecs_service.api.name}."
+
+  event_pattern = jsonencode({
+    source      = ["aws.application-autoscaling"]
+    detail-type = ["Application Auto Scaling Scaling Activity State Change"]
+    detail = {
+      serviceNamespace  = ["ecs"]
+      scalableDimension = ["ecs:service:DesiredCount"]
+      resourceId        = [aws_appautoscaling_target.api.resource_id]
+      statusCode        = ["Successful", "Failed"]
+    }
+  })
+}
+
+resource "aws_cloudwatch_event_target" "scaling_activity_sns" {
+  count     = var.enable_scaling_activity_notifications && var.enable_response_time_warning_alarm ? 1 : 0
+  rule      = aws_cloudwatch_event_rule.scaling_activity[0].name
+  target_id = "sns"
+  arn       = aws_sns_topic.response_time_warning[0].arn
+
+  input_transformer {
+    input_paths = {
+      detail_description = "$.detail.description"
+      detail_cause       = "$.detail.cause"
+      detail_status      = "$.detail.statusCode"
+      detail_message     = "$.detail.statusMessage"
+      time               = "$.time"
+    }
+
+    input_template = <<EOF
+{
+  "version": "1.0",
+  "source": "custom",
+  "content": {
+    "textType": "client-markdown",
+    "title": ":chart_with_upwards_trend: ECS 오토스케일링 이벤트",
+    "description": "*Service:* ${aws_ecs_service.api.name}\n*Time:* <time>\n*Status:* <detail_status>\n*Activity:* <detail_description>\n*Cause:* <detail_cause>\n*Message:* <detail_message>",
+    "keywords": ["prod", "ecs", "autoscaling"]
+  }
+}
+EOF
+  }
+}
+
+resource "aws_sns_topic_policy" "response_time_warning_eventbridge" {
+  count = var.enable_scaling_activity_notifications && var.enable_response_time_warning_alarm ? 1 : 0
+  arn   = aws_sns_topic.response_time_warning[0].arn
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Sid    = "AllowAccountOwnerManageTopic"
+        Effect = "Allow"
+        Principal = {
+          AWS = "arn:aws:iam::${data.aws_caller_identity.current.account_id}:root"
+        }
+        Action = [
+          "sns:GetTopicAttributes",
+          "sns:SetTopicAttributes",
+          "sns:AddPermission",
+          "sns:RemovePermission",
+          "sns:DeleteTopic",
+          "sns:Subscribe",
+          "sns:ListSubscriptionsByTopic",
+          "sns:Publish"
+        ]
+        Resource = aws_sns_topic.response_time_warning[0].arn
+      },
+      {
+        Sid    = "AllowCloudWatchAlarmPublish"
+        Effect = "Allow"
+        Principal = {
+          Service = "cloudwatch.amazonaws.com"
+        }
+        Action   = "sns:Publish"
+        Resource = aws_sns_topic.response_time_warning[0].arn
+      },
+      {
+        Sid    = "AllowEventBridgePublish"
+        Effect = "Allow"
+        Principal = {
+          Service = "events.amazonaws.com"
+        }
+        Action   = "sns:Publish"
+        Resource = aws_sns_topic.response_time_warning[0].arn
+      }
+    ]
+  })
 }
 
 # ---------------------------------------------------

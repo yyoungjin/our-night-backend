@@ -114,6 +114,42 @@ variable "response_time_warning_evaluation_periods" {
   description = "Number of consecutive periods above threshold before warning."
 }
 
+variable "enable_ecs_resource_warning_alarms" {
+  type        = bool
+  default     = false
+  description = "Enable Slack/SNS warnings for ECS CPU and memory utilization."
+}
+
+variable "cpu_warning_threshold_percent" {
+  type        = number
+  default     = 60
+  description = "Notify when ECS service CPUUtilization average is above this percent."
+}
+
+variable "memory_warning_threshold_percent" {
+  type        = number
+  default     = 75
+  description = "Notify when ECS service MemoryUtilization average is above this percent."
+}
+
+variable "resource_warning_period_seconds" {
+  type        = number
+  default     = 60
+  description = "CloudWatch alarm period for ECS CPU and memory warning alarms."
+}
+
+variable "resource_warning_evaluation_periods" {
+  type        = number
+  default     = 1
+  description = "Number of consecutive periods above threshold before ECS resource warning."
+}
+
+variable "enable_scaling_activity_notifications" {
+  type        = bool
+  default     = false
+  description = "Publish Application Auto Scaling events for this ECS service to the warning SNS topic."
+}
+
 # CloudWatch
 variable "log_retention_days" {
   type    = number
