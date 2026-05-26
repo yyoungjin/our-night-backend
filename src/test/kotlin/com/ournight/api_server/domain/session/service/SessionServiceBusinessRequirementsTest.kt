@@ -1,6 +1,10 @@
 package com.ournight.api_server.domain.session.service
 
 import com.ournight.api_server.domain.notification.service.TableSummaryEventFactory
+import com.ournight.api_server.domain.order.model.CartItem
+import com.ournight.api_server.domain.order.model.CartMeta
+import com.ournight.api_server.domain.order.model.CartSnapshot
+import com.ournight.api_server.domain.order.repository.CartRedisRepository
 import com.ournight.api_server.domain.order.repository.OrderRepository
 import com.ournight.api_server.domain.pass.model.Pass
 import com.ournight.api_server.domain.pass.model.PassStatus
@@ -366,6 +370,40 @@ class SessionServiceBusinessRequirementsTest {
     }
 
     @Test
+    fun `qr entry does not close an incompatible active table session with cart items`() {
+        val fixture = fixture()
+        val previousSlot = StoreTimeSlot(
+            id = UUID.randomUUID(),
+            store = fixture.store,
+            startTime = now.minusHours(4),
+            endTime = now.minusHours(2),
+        )
+        val existingSession = tableSession(
+            table = fixture.table,
+            slot = previousSlot,
+            expiresAt = now.plusMinutes(60),
+        )
+        val tableSessionRepository = mock(TableSessionRepository::class.java)
+        val cartRedisRepository = mock(CartRedisRepository::class.java)
+        val service = qrEntryService(
+            fixture = fixture,
+            tableSessionRepository = tableSessionRepository,
+            cartRedisRepository = cartRedisRepository,
+            existingTableSession = existingSession,
+        )
+        `when`(cartRedisRepository.getSnapshotAtomic(fixture.table.id!!))
+            .thenReturn(cartSnapshotWithItem())
+
+        val exception = assertFailsWith<BusinessException> {
+            service.enterByQr(fixture.table.id!!, fixture.user.id!!)
+        }
+
+        assertThat(exception.errorCode).isEqualTo(ErrorCode.SESSION_REQUIRES_CLEAR)
+        assertThat(existingSession.status).isEqualTo(SessionStatus.ACTIVE)
+        verify(tableSessionRepository, never()).save(ArgumentMatchers.any(TableSession::class.java))
+    }
+
+    @Test
     fun `session expiration is recalculated when participants change`() {
         val fixture = fixture()
         val session = TableSession(
@@ -412,6 +450,7 @@ class SessionServiceBusinessRequirementsTest {
         storeTableService: StoreTableService = mock(StoreTableService::class.java),
         storeTableRepository: StoreTableRepository = mock(StoreTableRepository::class.java),
         orderRepository: OrderRepository = mock(OrderRepository::class.java),
+        cartRedisRepository: CartRedisRepository = mock(CartRedisRepository::class.java),
         slot: StoreTimeSlot = fixture().slot,
     ): SessionService {
         val tableSummaryEventFactory = TableSummaryEventFactory(
@@ -427,6 +466,7 @@ class SessionServiceBusinessRequirementsTest {
             sessionParticipantRepository = sessionParticipantRepository,
             passRepository = passRepository,
             orderRepository = orderRepository,
+            cartRedisRepository = cartRedisRepository,
             storeTableService = storeTableService,
             storeTimeSlotService = storeTimeSlotServiceReturning(slot),
             storeTableRepository = storeTableRepository,
@@ -441,6 +481,7 @@ class SessionServiceBusinessRequirementsTest {
         fixture: Fixture,
         tableSessionRepository: TableSessionRepository,
         orderRepository: OrderRepository = mock(OrderRepository::class.java),
+        cartRedisRepository: CartRedisRepository = mock(CartRedisRepository::class.java),
         existingParticipant: SessionParticipant? = null,
         existingTableSession: TableSession? = null,
     ): SessionService {
@@ -473,6 +514,8 @@ class SessionServiceBusinessRequirementsTest {
                 .thenReturn(emptyList())
             `when`(orderRepository.existsBySessionId(existingTableSession.id!!))
                 .thenReturn(false)
+            `when`(cartRedisRepository.getSnapshotAtomic(fixture.table.id!!))
+                .thenReturn(emptyCartSnapshot())
         }
         `when`(tableSessionRepository.findSimpleActiveSessionByTableId(fixture.table.id!!))
             .thenReturn(existingTableSession)
@@ -485,7 +528,22 @@ class SessionServiceBusinessRequirementsTest {
             storeTableService = storeTableService,
             storeTableRepository = storeTableRepository,
             orderRepository = orderRepository,
+            cartRedisRepository = cartRedisRepository,
             slot = fixture.slot,
+        )
+    }
+
+    private fun emptyCartSnapshot(): CartSnapshot {
+        return CartSnapshot(
+            meta = CartMeta(v = 0, locked = false, orderId = null, orderStatus = null),
+            items = emptyList(),
+        )
+    }
+
+    private fun cartSnapshotWithItem(menuId: UUID = UUID.randomUUID()): CartSnapshot {
+        return CartSnapshot(
+            meta = CartMeta(v = 1, locked = false, orderId = null, orderStatus = null),
+            items = listOf(CartItem(menuId = menuId, qty = 1)),
         )
     }
 

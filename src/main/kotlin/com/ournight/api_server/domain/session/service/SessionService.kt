@@ -9,6 +9,7 @@ import com.ournight.api_server.domain.notification.event.OrdersReassignedToSessi
 import com.ournight.api_server.domain.notification.service.PosNotificationPublisher
 import com.ournight.api_server.domain.notification.service.TableSummaryEventFactory
 import com.ournight.api_server.domain.order.model.OrderStatus
+import com.ournight.api_server.domain.order.repository.CartRedisRepository
 import com.ournight.api_server.domain.order.repository.OrderRepository
 import com.ournight.api_server.domain.pass.model.Pass
 import com.ournight.api_server.domain.pass.repository.PassRepository
@@ -41,6 +42,7 @@ class SessionService(
     private val sessionParticipantRepository: SessionParticipantRepository,
     private val passRepository: PassRepository,
     private val orderRepository: OrderRepository,
+    private val cartRedisRepository: CartRedisRepository,
     private val storeTableService: StoreTableService,
     private val storeTimeSlotService: StoreTimeSlotService,
     private val storeTableRepository: StoreTableRepository,
@@ -323,6 +325,11 @@ class SessionService(
     private fun closeOrderlessSessionOrRequireClear(session: TableSession, now: LocalDateTime) {
         val hasAnyOrder = orderRepository.existsBySessionId(session.id!!)
         if (hasAnyOrder) {
+            throw BusinessException(ErrorCode.SESSION_REQUIRES_CLEAR)
+        }
+
+        val hasCartItems = cartRedisRepository.getSnapshotAtomic(session.table.id!!).items.isNotEmpty()
+        if (hasCartItems) {
             throw BusinessException(ErrorCode.SESSION_REQUIRES_CLEAR)
         }
 
