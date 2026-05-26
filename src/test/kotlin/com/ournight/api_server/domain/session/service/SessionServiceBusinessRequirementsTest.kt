@@ -106,7 +106,7 @@ class SessionServiceBusinessRequirementsTest {
     }
 
     @Test
-    fun `qr entry does not close and replace an active table session from another time slot`() {
+    fun `qr entry closes and replaces an orderless active table session from another time slot`() {
         val fixture = fixture()
         val previousSlot = StoreTimeSlot(
             id = UUID.randomUUID(),
@@ -120,23 +120,34 @@ class SessionServiceBusinessRequirementsTest {
             expiresAt = now.plusMinutes(60),
         )
         val tableSessionRepository = mock(TableSessionRepository::class.java)
+        var savedSession: TableSession? = null
+        `when`(tableSessionRepository.save(ArgumentMatchers.any(TableSession::class.java)))
+            .thenAnswer { invocation ->
+                val session = invocation.getArgument<TableSession>(0)
+                TableSession(
+                    id = UUID.randomUUID(),
+                    table = session.table,
+                    timeSlot = session.timeSlot,
+                    status = session.status,
+                    startedAt = session.startedAt,
+                    expiresAt = session.expiresAt,
+                ).also { savedSession = it }
+            }
         val service = qrEntryService(
             fixture = fixture,
             tableSessionRepository = tableSessionRepository,
             existingTableSession = existingSession,
         )
 
-        val exception = assertFailsWith<BusinessException> {
-            service.enterByQr(fixture.table.id!!, fixture.user.id!!)
-        }
+        service.enterByQr(fixture.table.id!!, fixture.user.id!!)
 
-        assertThat(exception.errorCode).isEqualTo(ErrorCode.SESSION_REQUIRES_CLEAR)
-        assertThat(existingSession.status).isEqualTo(SessionStatus.ACTIVE)
-        verify(tableSessionRepository, never()).save(ArgumentMatchers.any(TableSession::class.java))
+        assertThat(existingSession.status).isEqualTo(SessionStatus.CLOSED)
+        assertThat(savedSession).isNotNull
+        assertThat(savedSession!!.status).isEqualTo(SessionStatus.ACTIVE)
     }
 
     @Test
-    fun `qr entry does not close and replace a time over active table session`() {
+    fun `qr entry closes and replaces an orderless time over active table session`() {
         val fixture = fixture()
         val endedSlot = StoreTimeSlot(
             id = UUID.randomUUID(),
@@ -150,19 +161,30 @@ class SessionServiceBusinessRequirementsTest {
             expiresAt = now.plusMinutes(60),
         )
         val tableSessionRepository = mock(TableSessionRepository::class.java)
+        var savedSession: TableSession? = null
+        `when`(tableSessionRepository.save(ArgumentMatchers.any(TableSession::class.java)))
+            .thenAnswer { invocation ->
+                val session = invocation.getArgument<TableSession>(0)
+                TableSession(
+                    id = UUID.randomUUID(),
+                    table = session.table,
+                    timeSlot = session.timeSlot,
+                    status = session.status,
+                    startedAt = session.startedAt,
+                    expiresAt = session.expiresAt,
+                ).also { savedSession = it }
+            }
         val service = qrEntryService(
             fixture = fixture,
             tableSessionRepository = tableSessionRepository,
             existingTableSession = existingSession,
         )
 
-        val exception = assertFailsWith<BusinessException> {
-            service.enterByQr(fixture.table.id!!, fixture.user.id!!)
-        }
+        service.enterByQr(fixture.table.id!!, fixture.user.id!!)
 
-        assertThat(exception.errorCode).isEqualTo(ErrorCode.SESSION_REQUIRES_CLEAR)
-        assertThat(existingSession.status).isEqualTo(SessionStatus.ACTIVE)
-        verify(tableSessionRepository, never()).save(ArgumentMatchers.any(TableSession::class.java))
+        assertThat(existingSession.status).isEqualTo(SessionStatus.CLOSED)
+        assertThat(savedSession).isNotNull
+        assertThat(savedSession!!.status).isEqualTo(SessionStatus.ACTIVE)
     }
 
     @Test
@@ -257,7 +279,7 @@ class SessionServiceBusinessRequirementsTest {
     }
 
     @Test
-    fun `qr entry does not close an incompatible active table session with remaining participants`() {
+    fun `qr entry closes an incompatible orderless active table session with remaining participants`() {
         val fixture = fixture()
         val previousSlot = StoreTimeSlot(
             id = UUID.randomUUID(),
@@ -281,20 +303,31 @@ class SessionServiceBusinessRequirementsTest {
             )
         )
         val tableSessionRepository = mock(TableSessionRepository::class.java)
+        var savedSession: TableSession? = null
+        `when`(tableSessionRepository.save(ArgumentMatchers.any(TableSession::class.java)))
+            .thenAnswer { invocation ->
+                val session = invocation.getArgument<TableSession>(0)
+                TableSession(
+                    id = UUID.randomUUID(),
+                    table = session.table,
+                    timeSlot = session.timeSlot,
+                    status = session.status,
+                    startedAt = session.startedAt,
+                    expiresAt = session.expiresAt,
+                ).also { savedSession = it }
+            }
         val service = qrEntryService(
             fixture = fixture,
             tableSessionRepository = tableSessionRepository,
             existingTableSession = existingSession,
         )
 
-        val exception = assertFailsWith<BusinessException> {
-            service.enterByQr(fixture.table.id!!, fixture.user.id!!)
-        }
+        service.enterByQr(fixture.table.id!!, fixture.user.id!!)
 
-        assertThat(exception.errorCode).isEqualTo(ErrorCode.SESSION_REQUIRES_CLEAR)
-        assertThat(existingSession.status).isEqualTo(SessionStatus.ACTIVE)
+        assertThat(existingSession.status).isEqualTo(SessionStatus.CLOSED)
         assertThat(existingSession.participants).hasSize(1)
-        verify(tableSessionRepository, never()).save(ArgumentMatchers.any(TableSession::class.java))
+        assertThat(savedSession).isNotNull
+        assertThat(savedSession!!.status).isEqualTo(SessionStatus.ACTIVE)
     }
 
     @Test
@@ -313,22 +346,15 @@ class SessionServiceBusinessRequirementsTest {
         )
         val tableSessionRepository = mock(TableSessionRepository::class.java)
         val orderRepository = mock(OrderRepository::class.java)
-        `when`(
-            orderRepository.existsBySessionIdAndStatuses(
-                existingSession.id!!,
-                setOf(
-                    com.ournight.api_server.domain.order.model.OrderStatus.PAYMENT_REQUESTED,
-                    com.ournight.api_server.domain.order.model.OrderStatus.PENDING_PAYMENT,
-                    com.ournight.api_server.domain.order.model.OrderStatus.CONFIRMED,
-                )
-            )
-        ).thenReturn(true)
         val service = qrEntryService(
             fixture = fixture,
             tableSessionRepository = tableSessionRepository,
             orderRepository = orderRepository,
             existingTableSession = existingSession,
         )
+        `when`(
+            orderRepository.existsBySessionId(existingSession.id!!)
+        ).thenReturn(true)
 
         val exception = assertFailsWith<BusinessException> {
             service.enterByQr(fixture.table.id!!, fixture.user.id!!)
@@ -429,6 +455,10 @@ class SessionServiceBusinessRequirementsTest {
         `when`(passRepository.findByUserIdAndTimeSlotId(fixture.user.id!!, fixture.slot.id!!))
             .thenReturn(fixture.pass)
         `when`(sessionParticipantRepository.findByPassId(fixture.pass.id!!)).thenReturn(existingParticipant)
+        `when`(sessionParticipantRepository.save(ArgumentMatchers.any(SessionParticipant::class.java)))
+            .thenAnswer { invocation ->
+                invocation.getArgument<SessionParticipant>(0)
+            }
         if (existingParticipant != null) {
             val previousSession = existingParticipant.session
             `when`(storeTableRepository.findById(previousSession.table.id!!))
@@ -441,6 +471,8 @@ class SessionServiceBusinessRequirementsTest {
         if (existingTableSession != null) {
             `when`(sessionParticipantRepository.findAllBySessionId(existingTableSession.id!!))
                 .thenReturn(emptyList())
+            `when`(orderRepository.existsBySessionId(existingTableSession.id!!))
+                .thenReturn(false)
         }
         `when`(tableSessionRepository.findSimpleActiveSessionByTableId(fixture.table.id!!))
             .thenReturn(existingTableSession)

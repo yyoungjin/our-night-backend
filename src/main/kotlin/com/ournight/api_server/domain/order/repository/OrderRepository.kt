@@ -193,7 +193,12 @@ interface OrderRepository : JpaRepository<Order, UUID>, OrderRepositoryCustom {
     """)
     fun findBySessionIds(@Param("sessionIds") sessionIds: List<UUID>): List<Order>
 
-
+    @Query("""
+        select count(o) > 0
+        from Order o
+        where o.session.id = :sessionId
+    """)
+    fun existsBySessionId(@Param("sessionId") sessionId: UUID): Boolean
 
     @Query("""
         select case when count(o) > 0 then true else false end

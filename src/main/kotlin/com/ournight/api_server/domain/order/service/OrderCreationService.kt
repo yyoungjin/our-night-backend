@@ -84,6 +84,8 @@ class OrderCreationService(
             throw BusinessException(ErrorCode.FORBIDDEN_USER_IN_SESSION)
         }
 
+        session.table.occupy()
+
         val menuIds = items.map { it.menuId }
 
         val menuMap = loadOrderableMenusForUpdate(storeId, menuIds)
@@ -160,6 +162,8 @@ class OrderCreationService(
         if (sessionTimeResolver.resolve(session, now).timeOver) {
             throw BusinessException(ErrorCode.PASS_NOT_ORDERABLE)
         }
+
+        session.table.occupy()
 
         val menuIds = request.items.map { it.menuId }.distinct()
 

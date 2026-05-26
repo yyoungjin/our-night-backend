@@ -31,6 +31,7 @@ import com.ournight.api_server.domain.session.model.TableSession
 import com.ournight.api_server.domain.session.repository.TableSessionRepository
 import com.ournight.api_server.domain.session.service.SessionTimeResolver
 import com.ournight.api_server.domain.store.dao.StoreTableRepository
+import com.ournight.api_server.domain.store.model.StoreTableStatus
 import com.ournight.api_server.domain.store.model.StoreTimeSlot
 import com.ournight.api_server.domain.store.service.StoreTimeSlotService
 import com.ournight.api_server.global.error.ErrorCode
@@ -392,13 +393,24 @@ class OrderQueryService(
 
         val allActiveSessions = tableSessionRepository.findAllActiveSessionsWithParticipantsByStoreId(storeId)
         val requestedSlot = slotId?.let { storeTimeSlotService.getSlot(storeId, it) }
-        val sessions = requestedSlot
+        val scopedSessions = requestedSlot
             ?.let { slot -> allActiveSessions.filter { session -> session.timeSlot.id == slot.id } }
             ?: allActiveSessions
         val timeSlotId = requestedSlot?.id
             ?: storeTimeSlotService.findActiveSlotOrNull(storeId)?.id
-            ?: sessions.maxByOrNull { session -> session.timeSlot.endTime }?.timeSlot?.id
+            ?: scopedSessions.maxByOrNull { session -> session.timeSlot.endTime }?.timeSlot?.id
             ?: throw BusinessException(ErrorCode.ACTIVE_TIME_SLOT_NOT_FOUND)
+
+        val candidateSessionIds = scopedSessions.mapNotNull { it.id }
+        val orders = if (candidateSessionIds.isEmpty()) {
+            emptyList()
+        } else {
+            orderRepository.findBySessionIds(candidateSessionIds)
+        }
+        val orderedSessionIds = orders.mapNotNull { it.session.id }.toSet()
+        val sessions = scopedSessions.filter { session ->
+            session.table.status == StoreTableStatus.OCCUPIED || session.id in orderedSessionIds
+        }
 
         val tables = sessions
             .map { it.table }
@@ -410,13 +422,6 @@ class OrderQueryService(
 
         val sessionIdByTableId = sessions.associate { session ->
             session.table.id!! to session.id
-        }
-
-        val sessionIds = sessions.mapNotNull { it.id }
-        val orders = if (sessionIds.isEmpty()) {
-            emptyList()
-        } else {
-            orderRepository.findBySessionIds(sessionIds)
         }
 
         val orderIds = orders.mapNotNull { it.id }

@@ -181,7 +181,8 @@ class SessionService(
         )
 
         val saved = sessionParticipantRepository.save(participant)
-        refreshSessionExpiresAt(session)
+        session.addParticipant(saved)
+        extendSessionExpiresAt(session, pass.expiresAt)
         return saved
     }
 
@@ -253,9 +254,6 @@ class SessionService(
                     !sessionTimeResolver.resolve(currentSession, now).timeOver
 
             if (currentSessionCanContinue) {
-                if (table.status != StoreTableStatus.OCCUPIED) {
-                    table.status = StoreTableStatus.OCCUPIED
-                }
                 return existingParticipant
             }
         }
@@ -275,18 +273,15 @@ class SessionService(
                     !sessionTimeResolver.resolve(existingTableSession, now).timeOver
 
             if (!tableSessionCanContinue) {
-                throw BusinessException(ErrorCode.SESSION_REQUIRES_CLEAR)
+                closeOrderlessSessionOrRequireClear(existingTableSession, now)
             }
         }
 
         val session = if (existingTableSession != null) {
             if (tableSessionCanContinue) {
-                if (table.status != StoreTableStatus.OCCUPIED) {
-                    table.status = StoreTableStatus.OCCUPIED
-                }
                 existingTableSession
             } else {
-                throw BusinessException(ErrorCode.SESSION_REQUIRES_CLEAR)
+                createCustomerSession(table, activeSlot, pass, now)
             }
         } else {
             createCustomerSession(table, activeSlot, pass, now)
@@ -314,7 +309,6 @@ class SessionService(
         pass: Pass,
         now: LocalDateTime,
     ): TableSession {
-        table.status = StoreTableStatus.OCCUPIED
         return tableSessionRepository.save(
             TableSession(
                 table = table,
@@ -324,6 +318,15 @@ class SessionService(
                 expiresAt = pass.expiresAt ?: now.plusMinutes(table.store.timeLimit.toLong()),
             )
         )
+    }
+
+    private fun closeOrderlessSessionOrRequireClear(session: TableSession, now: LocalDateTime) {
+        val hasAnyOrder = orderRepository.existsBySessionId(session.id!!)
+        if (hasAnyOrder) {
+            throw BusinessException(ErrorCode.SESSION_REQUIRES_CLEAR)
+        }
+
+        session.close(now)
     }
 
     @Transactional
