@@ -36,13 +36,19 @@ class RequestTracingFilter : OncePerRequestFilter() {
         val uri = request.requestURI
 
         MDC.put("requestId", requestId)
+        MDC.put("httpMethod", method)
+        MDC.put("httpPath", uri)
         response.setHeader(REQUEST_ID_HEADER, requestId)
 
+        MDC.put("eventType", "http_request_started")
         log.info("[HTTP-IN] {} {}", method, uri)
+        MDC.remove("eventType")
 
         try {
             filterChain.doFilter(request, response)
         } catch (e: Exception) {
+            MDC.put("eventType", "http_request_failed")
+            MDC.put("errorType", e.javaClass.simpleName)
             log.error(
                 "[HTTP-ERR] {} {} ex={}",
                 method,
@@ -50,11 +56,17 @@ class RequestTracingFilter : OncePerRequestFilter() {
                 e.javaClass.simpleName,
                 e
             )
+            MDC.remove("eventType")
+            MDC.remove("errorType")
             throw e
         } finally {
             val elapsed = System.currentTimeMillis() - start
+            MDC.put("eventType", "http_request_completed")
+            MDC.put("httpStatus", response.status.toString())
+            MDC.put("durationMs", elapsed.toString())
 
             if (elapsed >= 3000) {
+                MDC.put("slowRequest", "true")
                 log.warn(
                     "[HTTP-OUT] {} {} status={} {}ms SLOW",
                     method,
@@ -62,6 +74,7 @@ class RequestTracingFilter : OncePerRequestFilter() {
                     response.status,
                     elapsed
                 )
+                MDC.remove("slowRequest")
             } else {
                 log.info(
                     "[HTTP-OUT] {} {} status={} {}ms",
@@ -73,6 +86,11 @@ class RequestTracingFilter : OncePerRequestFilter() {
             }
 
             MDC.remove("requestId")
+            MDC.remove("eventType")
+            MDC.remove("httpMethod")
+            MDC.remove("httpPath")
+            MDC.remove("httpStatus")
+            MDC.remove("durationMs")
         }
     }
 
