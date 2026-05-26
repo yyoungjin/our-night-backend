@@ -63,7 +63,7 @@ enum class ErrorCode(
 
 	// 메뉴
 	CATEGORY_NOT_FOUND(HttpStatus.NOT_FOUND, "MENU_001", "존재하지 않는 카테고리입니다."),
-	CATEGORY_NOT_EMPTY(HttpStatus.UNAUTHORIZED, "MENU_002", "카테고리 내에 아직 메뉴가 있습니다."),
+	CATEGORY_NOT_EMPTY(HttpStatus.CONFLICT, "MENU_002", "카테고리 내에 아직 메뉴가 있습니다."),
 	MENU_NOT_FOUND(HttpStatus.NOT_FOUND, "MENU_003", "존재하지 않는 메뉴입니다."),
 
 	// 카트/주문
