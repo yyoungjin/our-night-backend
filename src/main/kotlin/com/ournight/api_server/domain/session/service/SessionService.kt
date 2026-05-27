@@ -276,6 +276,7 @@ class SessionService(
 
             if (!tableSessionCanContinue) {
                 closeOrderlessSessionOrRequireClear(existingTableSession, now)
+                tableSessionRepository.flush()
             }
         }
 
