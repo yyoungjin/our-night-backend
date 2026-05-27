@@ -33,4 +33,6 @@ interface StoreMenuCategoryRepository : JpaRepository<StoreMenuCategory, UUID> {
 
     fun findAllByStoreIdOrderBySequenceAsc(storeId: UUID): List<StoreMenuCategory>
 
+    fun findFirstByStoreIdAndIdNotOrderBySequenceAsc(storeId: UUID, categoryId: UUID): StoreMenuCategory?
+
 }

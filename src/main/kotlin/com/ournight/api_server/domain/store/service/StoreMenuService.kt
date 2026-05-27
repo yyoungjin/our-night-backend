@@ -212,10 +212,21 @@ class StoreMenuService(
 
 		if (c.store.id != storeId) throw BusinessException(ErrorCode.CATEGORY_STORE_MISMATCH)
 
-	if (c.menus.isNotEmpty()) throw BusinessException(ErrorCode.CATEGORY_NOT_EMPTY)
+		val menus = storeMenuRepository.findMenusByCategoryAndStore(categoryId, storeId)
+		if (menus.any { !it.isDeleted }) throw BusinessException(ErrorCode.CATEGORY_NOT_EMPTY)
 
-	storeMenuCategoryRepository.delete(c)
-	eventPublisher.publishEvent(PosReloadRequiredEvent(storeId))
+		if (menus.isNotEmpty()) {
+			val fallbackCategory = storeMenuCategoryRepository.findFirstByStoreIdAndIdNotOrderBySequenceAsc(storeId, categoryId)
+				?: throw BusinessException(ErrorCode.CATEGORY_NOT_EMPTY)
+
+			menus.forEach { menu ->
+				menu.category = fallbackCategory
+			}
+			storeMenuRepository.saveAll(menus)
+		}
+
+		storeMenuCategoryRepository.delete(c)
+		eventPublisher.publishEvent(PosReloadRequiredEvent(storeId))
 	}
 
 	@Transactional
